@@ -1,0 +1,20 @@
+# Review server: everything sits behind one shared password (the demo lists its
+# sign-in accounts), with automatic HTTPS when a domain is set.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	encode gzip
+	basic_auth {
+		{$REVIEW_USER} {$REVIEW_HASH}
+	}
+	reverse_proxy api:8080
+}
+
+{$CBS_ADDRESS} {
+	basic_auth {
+		{$REVIEW_USER} {$REVIEW_HASH}
+	}
+	reverse_proxy cbs:8090
+}

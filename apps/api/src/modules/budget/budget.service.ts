@@ -36,13 +36,15 @@ export async function lineAvailability(c: Db, lineId: string, excludeDocId?: num
   return { allotment, reserved, available: allotment - reserved };
 }
 
-export async function listLines(u: AuthUser) {
-  const f = scopeFilter(u, "b", 2);
+/** Lines of the given year, or by default every year up to the current one (future budgets are prepared, not yet spendable). */
+export async function listLines(u: AuthUser, year?: number) {
+  const f = scopeFilter(u, "b", 3);
+  const yearSql = year && Number.isInteger(year) ? "b.year = $2" : "b.year <= $2";
   const r = await db().query(
     `SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment,
             COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($1)), 0)::float8 AS reserved
-       FROM budget_lines b WHERE ${f.sql} ORDER BY b.id`,
-    [RESERVING, ...f.vals],
+       FROM budget_lines b WHERE ${yearSql} AND ${f.sql} ORDER BY b.id`,
+    [RESERVING, year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
   );
   return r.rows.map(x => ({ ...x, available: x.allotment - x.reserved }));
 }

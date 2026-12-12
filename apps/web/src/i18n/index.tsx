@@ -17,6 +17,8 @@ interface I18n {
   num: (n: number | null | undefined, digits?: number) => string;
   pct: (n: number | null | undefined) => string;
   date: (d: string | Date) => string;
+  /** A calendar date without time (YYYY-MM-DD or ISO), shown in the user's language. */
+  day: (d: string) => string;
   /** Pick the name in the current language from an object with name_en/name_ar/name_fr (or a custom prefix). */
   name: (o: any, prefix?: string) => string;
 }
@@ -49,6 +51,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       num: (n, digits = 0) => (n === null || n === undefined ? "—" : new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: digits }).format(n)),
       pct: n => (n === null || n === undefined ? "—" : new Intl.NumberFormat(LOCALE[lang], { style: "percent", maximumFractionDigits: 1 }).format(n)),
       date: d => df.format(typeof d === "string" ? new Date(d) : d),
+      day: d => new Intl.DateTimeFormat(LOCALE[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(d.length === 10 ? d + "T00:00:00Z" : d)),
       name: (o, prefix = "name_") => (o ? o[`${prefix}${lang}`] ?? o[`${prefix}en`] ?? "" : ""),
     };
   }, [lang]);

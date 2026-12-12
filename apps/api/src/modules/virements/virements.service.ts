@@ -48,6 +48,7 @@ export async function requestVirement(u: AuthUser, input: { fromLine: string; to
     if (u.role === "SPENDING_UNIT" && from.spending_unit_id !== u.orgId) throw forbidden("virement.not_your_line");
     if (u.role === "MINISTRY_APPROVER" && from.ministry_id !== u.orgId) throw forbidden("virement.not_your_line");
     if (from.currency !== to.currency) throw badRequest("virement.currency_mismatch");
+    if (from.year !== to.year || from.year > new Date().getFullYear()) throw badRequest("virement.year_mismatch");
     if (lim.protectedChapters.includes(chapter(from.economic))) throw badRequest("virement.protected_chapter", { chapter: chapter(from.economic) });
     const avail = await lineAvailability(c, from.id);
     if (avail.available < amount) throw conflict("virement.insufficient_funds", { available: avail.available, amount });

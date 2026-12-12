@@ -190,3 +190,12 @@ tr.total td { font-weight: 700; background: var(--sunk); }
 .foot img { vertical-align: -3px; }
 
 .btn.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--brand-navy)); }
+
+/* GRP screens */
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .grid4 { grid-template-columns: 1fr 1fr; } }
+fieldset.bp-row { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; display: grid; gap: 10px; }
+fieldset.bp-row legend { font-weight: 600; padding: 0 6px; }
+.row-end { display: flex; justify-content: flex-end; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.neg { color: var(--bad); }
+td input.n { text-align: end; max-width: 160px; }

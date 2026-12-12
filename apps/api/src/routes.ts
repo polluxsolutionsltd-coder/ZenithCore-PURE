@@ -25,6 +25,7 @@ import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/e
 import { rateTable, redenomination } from "./modules/currency/currency.service.js";
 import { load } from "./modules/loaders/loaders.service.js";
 import { packInfo } from "./packs/index.js";
+import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
 import http from "node:http";
 
 const MONITOR = ["ADMIN", "AUDITOR", "TREASURY_HQ"];
@@ -54,7 +55,18 @@ export function buildRoutes(): Router {
   }, { auth: false });
 
   // Budget
-  r.get("/api/budget-lines", ctx => listLines(ctx.user!));
+  r.get("/api/budget-lines", ctx => listLines(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+
+  // GRP 1 – Budget preparation
+  r.get("/api/budget-calls", ctx => listCalls(ctx.user!));
+  r.post("/api/budget-calls", ctx => createCall(ctx.user!, ctx.body));
+  r.get("/api/budget-calls/ministries", ctx => ministries(ctx.user!));
+  r.get("/api/budget-calls/units", ctx => units(ctx.user!));
+  r.post("/api/budget-calls/:id/enact", ctx => enact(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/budget-submissions/:id", ctx => getSubmission(ctx.user!, id(ctx.params.id)));
+  r.post("/api/budget-submissions/:id/lines", ctx => saveLines(ctx.user!, id(ctx.params.id), ctx.body.lines));
+  r.post("/api/budget-submissions/:id/submit", ctx => submitBudget(ctx.user!, id(ctx.params.id)));
+  r.post("/api/budget-submissions/:id/decision", ctx => decideSubmission(ctx.user!, id(ctx.params.id), ctx.body));
 
   // Payment requests (D1)
   r.get("/api/documents", ctx => listDocuments(ctx.user!, ctx.query.get("scope") ?? "all"));

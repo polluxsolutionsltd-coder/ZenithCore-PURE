@@ -43,7 +43,9 @@ test("monitoring: deep health and Prometheus metrics", async () => {
   assert.equal(h.ready, true);
   assert.equal(h.checks.database.ok, true);
   assert.equal(h.checks.cbs.ok, true);
-  assert.match(h.checks.schema, /^004_/);
+  { const fs = await import("node:fs"), path = await import("node:path");
+    const latest = fs.readdirSync(path.resolve(import.meta.dirname, "../src/db/migrations")).filter(f => f.endsWith(".sql")).sort().at(-1);
+    assert.equal(h.checks.schema, latest, "deep health reports the latest migration"); }
   const m = await fetch(app.base + "/api/metrics").then(r => r.text());
   assert.match(m, /zc_http_requests_total\{method="GET",status="2xx"\} \d+/);
   assert.match(m, /zc_http_request_duration_seconds_bucket\{le="\+Inf"\} \d+/);

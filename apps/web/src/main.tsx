@@ -13,6 +13,7 @@ import { AuditWorkspace, ChangePassword, DelegationsPage, ReportsPage, UsersPage
 import { HelpdeskPage, PayrollPage, ReceiptsPage } from "./pages/Services";
 import { PublicPortal } from "./pages/Public";
 import { DataLoadPage, VirementsPage } from "./pages/Syria";
+import { BudgetPrepPage, SubmissionPage } from "./pages/BudgetPrep";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -49,6 +50,7 @@ function App() {
 
   const logout = () => { session.token = null; session.mustChange = false; setMe(null); window.location.hash = "/inbox"; };
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
+  const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
   let page: React.ReactNode;
   if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <VirementsPage role={me.role} />;
   else if (route === "/inbox") page = <DocumentList scope="inbox" />;
@@ -65,6 +67,8 @@ function App() {
   else if (route === "/payroll") page = <PayrollPage role={me.role} />;
   else if (route === "/password") page = <ChangePassword onDone={() => { window.location.hash = "/inbox"; }} />;
   else if (route === "/virements") page = <VirementsPage role={me.role} />;
+  else if (route === "/budget-prep") page = <BudgetPrepPage role={me.role} />;
+  else if (subMatch) page = <SubmissionPage id={Number(subMatch[1])} role={me.role} />;
   else if (route === "/data-load") page = <DataLoadPage />;
   else if (route === "/rules") page = <RulesPage canEdit={me.role === "ADMIN"} />;
   else if (route === "/payments") page = <PaymentsPage />;

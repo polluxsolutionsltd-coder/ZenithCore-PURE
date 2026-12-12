@@ -163,6 +163,7 @@ export async function createDocument(u: AuthUser, input: any) {
     }
     const line = (await c.query("SELECT * FROM budget_lines WHERE id = $1", [input.budgetLineId])).rows[0];
     if (!line || line.spending_unit_id !== u.orgId) throw badRequest("document.line_not_allowed");
+    if (line.year > new Date().getFullYear()) throw badRequest("document.line_not_open", { year: line.year });
     const unit = (await c.query("SELECT * FROM orgs WHERE id = $1", [u.orgId])).rows[0];
     const rto = (await c.query("SELECT id FROM orgs WHERE kind = 'REGIONAL_TREASURY' AND governorate = $1", [unit.governorate])).rows[0];
     if (!rto) throw badRequest("document.no_regional_treasury");
