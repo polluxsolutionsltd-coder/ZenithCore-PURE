@@ -14,6 +14,7 @@ import { HelpdeskPage, PayrollPage, ReceiptsPage } from "./pages/Services";
 import { PublicPortal } from "./pages/Public";
 import { DataLoadPage, VirementsPage } from "./pages/Syria";
 import { BudgetPrepPage, SubmissionPage } from "./pages/BudgetPrep";
+import { LedgerPage } from "./pages/Ledger";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -52,7 +53,9 @@ function App() {
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
   const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
   let page: React.ReactNode;
-  if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <VirementsPage role={me.role} />;
+  if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
+  else if (route === "/inbox" && me.role === "ACCOUNTANT") page = <LedgerPage role={me.role} />;
+  else if (route === "/ledger") page = <LedgerPage role={me.role} />;
   else if (route === "/inbox") page = <DocumentList scope="inbox" />;
   else if (route === "/documents") page = <DocumentList scope="all" />;
   else if (route === "/documents/new") page = <NewDocument />;

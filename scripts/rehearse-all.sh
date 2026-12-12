@@ -28,8 +28,9 @@ run D1      scripts/e2e-d1.mjs    "$API" "$OUT/d1"
 run D2/D3   scripts/e2e-d2d3.mjs  "$API" "$CBS" "$OUT/d2d3"
 run D4/D5   scripts/e2e-d4d5.mjs  "$API" "$OUT/d4d5"
 run Syria   scripts/e2e-syria.mjs "$API" "$OUT/syria"
-for f in scripts/e2e-grp-*.mjs; do
+# product modules: FMIS items and GRP modules, each with its own rehearsal
+for f in scripts/e2e-fmis-*.mjs scripts/e2e-grp-*.mjs; do
   [ -e "$f" ] || continue
-  run "GRP $(basename "$f" .mjs | sed 's/e2e-grp-//')" "$f" "$API" "$OUT/$(basename "$f" .mjs)"
+  run "$(basename "$f" .mjs | sed 's/e2e-//')" "$f" "$API" "$OUT/$(basename "$f" .mjs)"
 done
 echo "All rehearsals passed."

@@ -25,6 +25,7 @@ import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/e
 import { rateTable, redenomination } from "./modules/currency/currency.service.js";
 import { load } from "./modules/loaders/loaders.service.js";
 import { packInfo } from "./packs/index.js";
+import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
 import http from "node:http";
 
@@ -56,6 +57,21 @@ export function buildRoutes(): Router {
 
   // Budget
   r.get("/api/budget-lines", ctx => listLines(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+
+  // FMIS 1 – General ledger
+  r.get("/api/ledger/accounts", ctx => listAccounts(ctx.user!));
+  r.post("/api/ledger/accounts", ctx => addAccount(ctx.user!, ctx.body));
+  r.get("/api/ledger/accounts/:code/entries", ctx => accountEntries(ctx.user!, decodeURIComponent(ctx.params.code), ctx.query.get("from") ?? undefined, ctx.query.get("to") ?? undefined));
+  r.get("/api/ledger/trial-balance", async ctx => {
+    const tb = await trialBalance(ctx.user!, ctx.query.get("from") ?? undefined, ctx.query.get("to") ?? undefined);
+    return maybeCsv(ctx, tb.rows, `trial-balance-${tb.from}-${tb.to}`, ["code", "class", "name_en", "name_ar", "opening", "debits", "credits", "closing"]) === undefined ? undefined : tb;
+  });
+  r.get("/api/ledger/periods", ctx => listPeriods(ctx.user!));
+  r.post("/api/ledger/periods/:period/close", ctx => closePeriod(ctx.user!, ctx.params.period));
+  r.get("/api/ledger/vouchers", ctx => listVouchers(ctx.user!));
+  r.post("/api/ledger/vouchers", ctx => createVoucher(ctx.user!, ctx.body));
+  r.post("/api/ledger/vouchers/:id/decision", ctx => decideVoucher(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/ledger/vouchers/:id/reverse", ctx => reverseVoucher(ctx.user!, id(ctx.params.id), ctx.body));
 
   // GRP 1 – Budget preparation
   r.get("/api/budget-calls", ctx => listCalls(ctx.user!));

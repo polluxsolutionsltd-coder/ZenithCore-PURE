@@ -55,6 +55,7 @@ const USERS: [string, string, string, string, string][] = [
   ["helpdesk.mof", "HELPDESK", "MOF", "Dima Haddad", "ديما حداد"],
   ["hr.mof", "HR_OFFICER", "MOF", "Fadi Sabbagh", "فادي صباغ"],
   ["budget.mof", "BUDGET_DIRECTOR", "MOF", "Rami Atassi", "رامي الأتاسي"],
+  ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Salma Hijazi", "سلمى حجازي"],
 ];
 
 const LINES: [string, string, string, string, string, string, string, string, string, number][] = [
@@ -120,6 +121,22 @@ export const syria: CountryPack = {
     await seedRevenue(c, ctx.demo);
     await c.query("UPDATE budget_lines SET original_allotment = allotment WHERE original_allotment IS NULL");
     await seedSyrianRules(c, year);
+    // accounts for manual entries (the rest of the chart comes from the budget, bank accounts and revenue codes)
+    const accounts: [string, string, string, string, string][] = [
+      ["ADV:STAFF", "ASSET", "Staff advances", "سلف العاملين", "Avances au personnel"],
+      ["REC:SUSPENSE", "ASSET", "Suspense – items to clear", "حساب معلق – بنود قيد التسوية", "Compte d’attente"],
+      ["PAY:TAX-WITHHELD", "LIABILITY", "Income tax withheld on salaries", "ضريبة الدخل المقتطعة من الرواتب", "Impôt retenu sur les salaires"],
+      ["NET:ACCUMULATED", "NET_ASSETS", "Accumulated surplus or deficit", "الفائض أو العجز المتراكم", "Excédent ou déficit cumulé"],
+    ];
+    for (const a of accounts) await c.query("INSERT INTO gl_accounts (code, class, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4,$5)", a);
+    if (ctx.demo) {
+      // SAMPLE opening balances brought over from the legacy system, dated the first day of last month,
+      // so the ledger has a past period to review and close in a demonstration
+      const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+      const vd = d.toISOString().slice(0, 10);
+      const ob: [string, number, number][] = [["BANK:SY-CBS-TSA-0001", 1_200_000_000, 0], ["BANK:SY-CBS-COL-0001", 85_000_000, 0], ["ADV:STAFF", 3_500_000, 0], ["NET:ACCUMULATED", 0, 1_288_500_000]];
+      for (const [acct, dr, cr] of ob) await c.query("INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date) VALUES ('OB-LEGACY',$1,$2,$3,'opening_balance','OB-LEGACY','Opening balance from the legacy system (sample)',$4)", [acct, dr, cr, vd]);
+    }
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };

@@ -25,6 +25,7 @@ const USERS: [string, string, string, string, string][] = [
   ["treasury.hq", "TREASURY_HQ", "TRE-HQ", "Treasury HQ", "الخزينة المركزية"],
   ["budget.mof", "BUDGET_DIRECTOR", "MOF", "Budget director", "مدير الموازنة"],
   ["hr.mof", "HR_OFFICER", "MOF", "HR officer", "موظف الموارد البشرية"],
+  ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Accountant", "المحاسب"],
   ["auditor", "AUDITOR", "AUD", "Auditor", "المدقق"],
 ];
 
