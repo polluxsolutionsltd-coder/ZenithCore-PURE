@@ -1,5 +1,6 @@
 # ZenithCore FMIS 4.0 – one image for the API and the CBS payment sandbox.
-FROM node:22-alpine
+# Pinned: Alpine 3.24 still ships postgresql16-client (3.25 does not); keep in step with the postgres:16 server
+FROM node:22-alpine3.24
 
 # PostgreSQL 16 client tools and bash for scripts/backup.sh and scripts/restore.sh
 RUN apk add --no-cache postgresql16-client bash coreutils
