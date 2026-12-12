@@ -24,6 +24,7 @@ import { decideVirement, listVirements, requestVirement } from "./modules/vireme
 import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/esign.service.js";
 import { rateTable, redenomination } from "./modules/currency/currency.service.js";
 import { load } from "./modules/loaders/loaders.service.js";
+import { packInfo } from "./packs/index.js";
 import http from "node:http";
 
 const MONITOR = ["ADMIN", "AUDITOR", "TREASURY_HQ"];
@@ -89,6 +90,8 @@ export function buildRoutes(): Router {
   r.get("/api/virements", ctx => listVirements(ctx.user!));
   r.post("/api/virements", ctx => requestVirement(ctx.user!, ctx.body));
   r.post("/api/virements/:id/decision", ctx => decideVirement(ctx.user!, id(ctx.params.id), ctx.body));
+  // the configured country: name, currency, and the legal basis of each configurable feature
+  r.get("/api/pack", () => packInfo(), { auth: false });
   r.get("/api/currency", async () => ({ redenomination: await redenomination(), rates: await rateTable() }));
   r.post("/api/loaders/:kind", ctx => {
     if (!["budget", "employees"].includes(ctx.params.kind)) throw badRequest("load.unknown_kind");

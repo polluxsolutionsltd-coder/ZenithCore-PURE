@@ -54,10 +54,8 @@ jobs:
           npm run db:seed
           DEMO_MODE=1 CBS_URL=http://localhost:8090 JWT_SECRET=ci-only-secret npm start > api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/api/health/deep && break; sleep 2; done
-      - run: node scripts/e2e-d1.mjs http://localhost:8080 shots/d1
-      - run: npm run db:seed && node scripts/e2e-d2d3.mjs http://localhost:8080 http://localhost:8090 shots/d2d3
-      - run: npm run db:seed && node scripts/e2e-d4d5.mjs http://localhost:8080 shots/d4d5
-      - run: npm run db:seed && node scripts/e2e-syria.mjs http://localhost:8080 shots/syria
+      - name: Demo always green (every rehearsal, including GRP modules)
+        run: API=http://localhost:8080 CBS=http://localhost:8090 OUT=shots scripts/rehearse-all.sh
       - name: Backup and restore drill
         run: |
           sudo apt-get install -y postgresql-client-16 >/dev/null || true

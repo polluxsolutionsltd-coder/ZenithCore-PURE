@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# The "demo always green" gate: runs every browser rehearsal against a freshly
+# seeded server, in order. Run it before pushing any change, product or demo.
+#
+#   scripts/rehearse-all.sh                 # starts CBS sandbox + API itself
+#   API=http://host:8080 CBS=http://host:8090 scripts/rehearse-all.sh   # use running servers
+#
+# Needs DATABASE_URL (the API's database) and a built web app (npm run build:web).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+API="${API:-}"; CBS="${CBS:-}"; OUT="${OUT:-shots}"
+started=()
+# each server runs in its own process group so npm and its children stop together
+cleanup() { for p in "${started[@]:-}"; do [ -n "$p" ] && kill -- "-$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+
+if [ -z "$API" ]; then
+  API=http://localhost:8080; CBS=http://localhost:8090
+  if curl -sf "$API/api/health" >/dev/null; then echo "Something is already listening on $API: stop it or set API=…" >&2; exit 1; fi
+  setsid npm run -s start:cbs > "${OUT}-cbs.log" 2>&1 & started+=($!)
+  npm run -s db:seed >/dev/null
+  DEMO_MODE=1 CBS_URL="$CBS" JWT_SECRET="${JWT_SECRET:-rehearsal-only-secret}" setsid npm -s start > "${OUT}-api.log" 2>&1 & started+=($!)
+  for i in $(seq 1 60); do curl -sf "$API/api/health/deep" >/dev/null && break; sleep 1; done
+fi
+
+run() { local name=$1; shift; echo "── $name"; npm run -s db:seed >/dev/null; node "$@"; }
+run D1      scripts/e2e-d1.mjs    "$API" "$OUT/d1"
+run D2/D3   scripts/e2e-d2d3.mjs  "$API" "$CBS" "$OUT/d2d3"
+run D4/D5   scripts/e2e-d4d5.mjs  "$API" "$OUT/d4d5"
+run Syria   scripts/e2e-syria.mjs "$API" "$OUT/syria"
+for f in scripts/e2e-grp-*.mjs; do
+  [ -e "$f" ] || continue
+  run "GRP $(basename "$f" .mjs | sed 's/e2e-grp-//')" "$f" "$API" "$OUT/$(basename "$f" .mjs)"
+done
+echo "All rehearsals passed."
