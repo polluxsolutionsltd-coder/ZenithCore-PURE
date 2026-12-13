@@ -59,6 +59,7 @@ const USERS: [string, string, string, string, string][] = [
   ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Salma Hijazi", "سلمى حجازي"],
   ["proc.health", "PROCUREMENT_OFFICER", "MIN-0203", "Tarek Sayegh", "طارق صايغ"],
   ["proc.education", "PROCUREMENT_OFFICER", "MIN-0410", "Reem Jabri", "ريم جابري"],
+  ["stores.health", "STORES_OFFICER", "MIN-0203", "Hani Mardini", "هاني مارديني"],
 ];
 
 const LINES: [string, string, string, string, string, string, string, string, string, number][] = [
@@ -144,6 +145,7 @@ export const syria: CountryPack = {
       for (const [acct, dr, cr] of ob) await c.query("INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date) VALUES ('OB-LEGACY',$1,$2,$3,'opening_balance','OB-LEGACY','Opening balance from the legacy system (sample)',$4)", [acct, dr, cr, vd]);
     }
     if (ctx.demo) await seedSuppliers(c);
+    if (ctx.demo) await seedAssetsAndStores(c, year);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };
@@ -267,6 +269,12 @@ async function seedSyrianRules(c: any, year: number) {
     { upTo: 15_000_000, method: "RFQ", minBids: 3, minDays: 0 },
     { upTo: null, method: "OPEN_TENDER", minBids: 1, minDays: 21 },
   ] }, `${year}-01-01`, "SAMPLE thresholds in new pounds – to confirm under Law 51/2004; World Bank Procurement Regulations apply to Bank-financed contracts");
+  await rule("FIXED_ASSETS", null, { threshold: 500_000, classes: [
+    { code: "MED_EQUIP", economic: ["3121"], lifeYears: 8, name: { en: "Medical equipment", ar: "التجهيزات الطبية", fr: "Équipement médical" } },
+    { code: "BUILDINGS", economic: ["3112"], lifeYears: 40, name: { en: "Buildings and works", ar: "المباني والأعمال", fr: "Bâtiments et ouvrages" } },
+    { code: "VEHICLES", economic: ["3131"], lifeYears: 5, name: { en: "Vehicles", ar: "المركبات", fr: "Véhicules" } },
+    { code: "IT_EQUIP", economic: ["3141"], lifeYears: 4, name: { en: "IT equipment", ar: "تجهيزات المعلوماتية", fr: "Matériel informatique" } },
+  ] }, `${year}-01-01`, "SAMPLE classes, useful lives and threshold – to confirm with the Ministry of Finance accounting rules");
   await rule("FX_RATE", "USD", { sypPerUnit: 110 }, `${year}-01-01`, "SAMPLE rate in new pounds – use the Central Bank of Syria rate");
   await rule("TSA_DEBIT_ACCOUNT", "CUR:USD", { account: "SY-CBS-USD-0001" }, `${year}-01-01`, "Donor designated account (USD)");
   await c.query("INSERT INTO bank_accounts (id, kind, name_en, name_ar, name_fr, currency, central_government) VALUES ($1,'DONOR',$2,$3,$4,'USD',FALSE)",
@@ -325,4 +333,41 @@ async function seedSuppliers(c: any) {
     await c.query("INSERT INTO suppliers (ref, name, tax_id, iban, created_by) VALUES ($1,$2,$3,$4,$5)", [`SUP-${String(i + 1).padStart(6, "0")}`, name, tax, iban, by]);
   }
   await c.query("SELECT setval('supplier_ref_seq', $1)", [suppliers.length]);
+}
+
+/**
+ * SAMPLE asset register and stores for demonstrations: assets brought from the legacy
+ * register with depreciation to the end of last year, and a few stock items with
+ * opening receipts. Invented values.
+ */
+async function seedAssetsAndStores(c: any, year: number) {
+  const { insertAsset, assetRule } = await import("../../modules/assets/assets.service.js");
+  const by = (await c.query("SELECT id, username FROM users WHERE username = 'stores.health'")).rows[0];
+  const rule = await assetRule(c);
+  const cls = (code: string) => rule.classes.find((k: any) => k.code === code)!;
+  const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+  const vd = d.toISOString().slice(0, 10); // brought over with the opening balances
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  const before = d.toISOString().slice(0, 7); // accumulated depreciation is to the end of the month before
+  const assets: [string, string, string, number, string, number][] = [
+    ["MED_EQUIP", "X-ray unit, digital radiography", "Al-Mouwasat Hospital, radiology", 9_600_000, `${year - 3}-03-15`, 3_300_000],
+    ["MED_EQUIP", "Anaesthesia workstation", "Al-Mujtahed Hospital, theatre 2", 4_800_000, `${year - 2}-06-01`, 1_050_000],
+    ["VEHICLES", "Ambulance, 4x4", "Damascus Health Directorate, garage", 7_200_000, `${year - 1}-02-10`, 1_320_000],
+    ["BUILDINGS", "Primary health centre, Mezzeh", "Mezzeh, Damascus", 60_000_000, `${year - 6}-01-01`, 9_000_000],
+  ];
+  for (const [k, desc, loc, cost, acq, acc] of assets) await insertAsset(c, by, {
+    class: cls(k), description: desc, ministryId: "MIN-0203", unitId: "SU-0203-01", location: loc, cost, acquiredOn: acq,
+    openingDepreciation: acc, depreciatedTo: before, source: "LEGACY", valueDate: vd,
+  });
+  const items: [string, string, string, number, number, number][] = [
+    ["MED-INS-10", "Insulin, 10 ml vial", "vial", 200, 600, 42_000],
+    ["MED-GLV-100", "Surgical gloves, box of 100", "box", 50, 140, 38_500],
+    ["MED-SYR-5", "Syringe 5 ml, sterile", "piece", 2_000, 5_000, 350],
+  ];
+  for (const [code, name, unit, reorder, qty, cost] of items) {
+    const it = (await c.query("INSERT INTO stock_items (ministry_id, code, name, unit, reorder_level, created_by) VALUES ('MIN-0203',$1,$2,$3,$4,$5) RETURNING id", [code, name, unit, reorder, by.id])).rows[0];
+    const n = (await c.query("SELECT nextval('stock_ref_seq') AS n")).rows[0].n;
+    await c.query("INSERT INTO stock_moves (ref, item_id, kind, qty, value, note, created_by) VALUES ($1,$2,'RECEIPT',$3,$4,'Opening stock count (sample)',$5)",
+      [`GRN-${year}-${String(n).padStart(6, "0")}`, it.id, qty, qty * cost, by.id]);
+  }
 }

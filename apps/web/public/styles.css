@@ -216,3 +216,6 @@ tr.group th { background: var(--sunk); text-align: start; font-size: .84rem; }
 .cashbars .mo { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--muted); }
 .cashbars .bars { display: flex; gap: 2px; align-items: flex-end; block-size: 110px; inline-size: 100%; justify-content: center; }
 .cashbars .bars i { inline-size: 28%; min-block-size: 1px; border-radius: 2px 2px 0 0; }
+/* FMIS 4 statements */
+.field.inline { display: flex; align-items: center; gap: 8px; } .field.inline select { width: auto; }
+td.indent { padding-inline-start: 28px; }

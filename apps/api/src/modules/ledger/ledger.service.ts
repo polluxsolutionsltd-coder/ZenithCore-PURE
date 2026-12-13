@@ -28,7 +28,7 @@ const isDate = (d: any) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d
 /** Class of a posting key by its prefix (the chart may also list keys explicitly). */
 export function classOf(key: string): Class | null {
   const p = key.split(":")[0];
-  return ({ EXP: "EXPENSE", BANK: "ASSET", ADV: "ASSET", REC: "ASSET", REV: "REVENUE", GOV: "LIABILITY", PAY: "LIABILITY", DEP: "LIABILITY", NET: "NET_ASSETS" } as Record<string, Class>)[p] ?? null;
+  return ({ EXP: "EXPENSE", BANK: "ASSET", ADV: "ASSET", REC: "ASSET", FA: "ASSET", ACD: "ASSET", REV: "REVENUE", GOV: "LIABILITY", PAY: "LIABILITY", DEP: "LIABILITY", NET: "NET_ASSETS" } as Record<string, Class>)[p] ?? null;
 }
 
 /**

@@ -31,6 +31,9 @@ import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, 
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
 import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
+import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
+import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } from "./modules/assets/stores.service.js";
+import { budgetStatement, cashStatement, closeYear, notes, yearEnd, years } from "./modules/statements/statements.service.js";
 import http from "node:http";
 
 const MONITOR = ["ADMIN", "AUDITOR", "TREASURY_HQ"];
@@ -103,6 +106,35 @@ export function buildRoutes(): Router {
   r.get("/api/commitments/:id", ctx => getCommitment(ctx.user!, id(ctx.params.id)));
   r.post("/api/commitments/:id/visa", ctx => decideVisa(ctx.user!, id(ctx.params.id), ctx.body));
   r.post("/api/commitments/:id/close", ctx => closeCommitment(ctx.user!, id(ctx.params.id), ctx.body));
+  // GRP 4 – Fixed assets and stores
+  r.get("/api/assets", async ctx => maybeCsv(ctx, await listAssets(ctx.user!), "asset-register",
+    ["tag", "class", "description", "ministry_id", "location", "custodian", "source", "document_ref", "acquired_on", "life_years", "cost", "accumulated", "nbv", "status", "disposed_on"]));
+  r.get("/api/assets/classes", () => assetRule());
+  r.get("/api/assets/candidates", ctx => candidates(ctx.user!));
+  r.post("/api/assets/capitalise", ctx => capitalise(ctx.user!, ctx.body));
+  r.post("/api/assets/legacy", ctx => registerLegacy(ctx.user!, ctx.body));
+  r.post("/api/assets/:id/dispose", ctx => requestDisposal(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/assets/:id/disposal-decision", ctx => decideDisposal(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/depreciation", ctx => depreciationRuns(ctx.user!));
+  r.post("/api/depreciation/:period/run", ctx => runDepreciation(ctx.user!, ctx.params.period));
+  r.get("/api/stock/items", ctx => listItems(ctx.user!));
+  r.post("/api/stock/items", ctx => createItem(ctx.user!, ctx.body));
+  r.get("/api/stock/units", ctx => issueUnits(ctx.user!));
+  r.get("/api/stock/items/:id/moves", ctx => itemMoves(ctx.user!, id(ctx.params.id)));
+  r.post("/api/stock/receipts", ctx => receive(ctx.user!, ctx.body));
+  r.post("/api/stock/issues", ctx => issue(ctx.user!, ctx.body));
+  r.post("/api/stock/adjustments", ctx => adjust(ctx.user!, ctx.body));
+
+  // FMIS 4 – Financial statements and year-end close
+  r.get("/api/statements/years", ctx => years(ctx.user!));
+  r.get("/api/statements/cash", ctx => cashStatement(ctx.user!, ctx.query.get("year")));
+  r.get("/api/statements/budget", async ctx => {
+    const st = await budgetStatement(ctx.user!, ctx.query.get("year"));
+    return ctx.query.get("format") === "csv" ? maybeCsv(ctx, st.rows, `budget-vs-actual-${st.year}`, ["line", "ministry_id", "economic", "name_en", "name_ar", "currency", "original", "final", "actual", "difference", "committed"]) : st;
+  });
+  r.get("/api/statements/notes", ctx => notes(ctx.user!, ctx.query.get("year")));
+  r.get("/api/year-end/:year", ctx => yearEnd(ctx.user!, ctx.params.year));
+  r.post("/api/year-end/:year/close", ctx => closeYear(ctx.user!, ctx.params.year));
   r.get("/api/hr/grades", ctx => grades(ctx.user!));
   r.get("/api/hr/positions", ctx => positions(ctx.user!));
   r.post("/api/hr/positions", ctx => createPosition(ctx.user!, ctx.body));

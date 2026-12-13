@@ -32,6 +32,8 @@ function Notifications() {
     else if (String(n.key).startsWith("release.")) window.location.hash = "/releases";
     else if (String(n.key).startsWith("hr.")) window.location.hash = "/hr";
     else if (String(n.key).startsWith("proc.")) window.location.hash = "/procurement";
+    else if (String(n.key).startsWith("asset.")) window.location.hash = "/assets";
+    else if (String(n.key).startsWith("stock.")) window.location.hash = "/assets/stores";
     else if (String(n.key).startsWith("commit.")) window.location.hash = "/procurement/commitments";
   };
   return (
@@ -61,6 +63,8 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/documents", "nav.requests", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/documents/new", "nav.new", me.role === "SPENDING_UNIT"],
     ["/procurement", "nav.procurement", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/assets", "nav.assets", ["STORES_OFFICER", "MINISTRY_APPROVER", "ACCOUNTANT", "TREASURY_HQ", "AUDITOR", "ADMIN"].includes(me.role)],
+    ["/statements", "nav.statements", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/ledger", "nav.ledger", ["ACCOUNTANT", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/hr", "nav.hr", ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/releases", "nav.releases", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
@@ -96,7 +100,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
           </a>
           <nav className="nav" aria-label="main">
             {links.filter(l => l[2]).map(([href, key]) => (
-              <a key={href} href={`#${href}`} aria-current={route === href || (href === "/documents" && route.startsWith("/documents/") && route !== "/documents/new") || (href === "/procurement" && route.startsWith("/procurement/")) ? "page" : undefined}>{t(key)}</a>
+              <a key={href} href={`#${href}`} aria-current={route === href || (href === "/documents" && route.startsWith("/documents/") && route !== "/documents/new") || (href !== "/documents" && href.length > 1 && route.startsWith(href + "/")) ? "page" : undefined}>{t(key)}</a>
             ))}
           </nav>
           <div className="tools">
