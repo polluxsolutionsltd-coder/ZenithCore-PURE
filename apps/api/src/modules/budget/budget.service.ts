@@ -26,14 +26,17 @@ export function scopeFilter(u: AuthUser, alias: string, start: number): { sql: s
 
 export async function lineAvailability(c: Db, lineId: string, excludeDocId?: number) {
   const r = await c.query(
-    `SELECT b.allotment::numeric AS allotment,
+    `SELECT b.allotment::numeric AS allotment, b.released::numeric AS released,
             COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($2) AND d.id <> $3), 0) AS reserved
        FROM budget_lines b WHERE b.id = $1`,
     [lineId, RESERVING, excludeDocId ?? -1],
   );
   if (!r.rows[0]) throw notFound("budget.line_not_found");
   const allotment = Number(r.rows[0].allotment), reserved = Number(r.rows[0].reserved);
-  return { allotment, reserved, available: allotment - reserved };
+  // under release control (released not NULL) only what has been released can be spent
+  const released = r.rows[0].released === null ? null : Number(r.rows[0].released);
+  const ceiling = released === null ? allotment : Math.min(released, allotment);
+  return { allotment, released, reserved, available: ceiling - reserved };
 }
 
 /** Lines of the given year, or by default every year up to the current one (future budgets are prepared, not yet spendable). */
@@ -41,10 +44,10 @@ export async function listLines(u: AuthUser, year?: number) {
   const f = scopeFilter(u, "b", 3);
   const yearSql = year && Number.isInteger(year) ? "b.year = $2" : "b.year <= $2";
   const r = await db().query(
-    `SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment,
+    `SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released,
             COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($1)), 0)::float8 AS reserved
        FROM budget_lines b WHERE ${yearSql} AND ${f.sql} ORDER BY b.id`,
     [RESERVING, year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
   );
-  return r.rows.map(x => ({ ...x, available: x.allotment - x.reserved }));
+  return r.rows.map(x => ({ ...x, available: (x.released === null ? x.allotment : Math.min(x.released, x.allotment)) - x.reserved }));
 }

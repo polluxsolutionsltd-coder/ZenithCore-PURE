@@ -120,6 +120,8 @@ export const syria: CountryPack = {
     await seedBanking(c, ctx.demo);
     await seedRevenue(c, ctx.demo);
     await c.query("UPDATE budget_lines SET original_allotment = allotment WHERE original_allotment IS NULL");
+    // SAMPLE: capital spending on medical equipment is under quarterly release control; 40% released so far
+    await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
     await seedSyrianRules(c, year);
     // accounts for manual entries (the rest of the chart comes from the budget, bank accounts and revenue codes)
     const accounts: [string, string, string, string, string][] = [

@@ -25,6 +25,7 @@ import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/e
 import { rateTable, redenomination } from "./modules/currency/currency.service.js";
 import { load } from "./modules/loaders/loaders.service.js";
 import { packInfo } from "./packs/index.js";
+import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, saveCashPlan } from "./modules/releases/releases.service.js";
 import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
 import http from "node:http";
@@ -72,6 +73,14 @@ export function buildRoutes(): Router {
   r.post("/api/ledger/vouchers", ctx => createVoucher(ctx.user!, ctx.body));
   r.post("/api/ledger/vouchers/:id/decision", ctx => decideVoucher(ctx.user!, id(ctx.params.id), ctx.body));
   r.post("/api/ledger/vouchers/:id/reverse", ctx => reverseVoucher(ctx.user!, id(ctx.params.id), ctx.body));
+
+  // FMIS 2 – Allotment release and cash plan
+  r.get("/api/warrants", ctx => listWarrants(ctx.user!));
+  r.post("/api/warrants", ctx => createWarrant(ctx.user!, ctx.body));
+  r.post("/api/warrants/:id/decision", ctx => decideWarrant(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/releases/position", ctx => releasePosition(ctx.user!, ctx.query.get("ministry") ?? undefined));
+  r.get("/api/cash-plan", ctx => cashPlanReport(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+  r.post("/api/cash-plan", ctx => saveCashPlan(ctx.user!, ctx.body));
 
   // GRP 1 – Budget preparation
   r.get("/api/budget-calls", ctx => listCalls(ctx.user!));

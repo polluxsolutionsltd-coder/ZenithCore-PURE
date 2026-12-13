@@ -86,8 +86,9 @@ export async function decideVirement(u: AuthUser, id: number, input: { decision:
     if (input.decision === "approve") {
       const avail = await lineAvailability(c, v.from_line);
       if (avail.available < amount) throw conflict("virement.insufficient_funds", { available: avail.available, amount });
-      await c.query("UPDATE budget_lines SET allotment = allotment - $2 WHERE id = $1", [v.from_line, amount]);
-      await c.query("UPDATE budget_lines SET allotment = allotment + $2 WHERE id = $1", [v.to_line, amount]);
+      // on lines under release control the released amount moves with the allotment
+      await c.query("UPDATE budget_lines SET allotment = allotment - $2, released = released - $2 WHERE id = $1", [v.from_line, amount]);
+      await c.query("UPDATE budget_lines SET allotment = allotment + $2, released = released + $2 WHERE id = $1", [v.to_line, amount]);
     }
     const status = input.decision === "approve" ? "APPROVED" : "REJECTED";
     const sig = await signDecision(c, u.id, { type: "virement", virementId: v.id, ref: v.ref, from: v.from_line, to: v.to_line, amount: amount.toFixed(2), decision: status, level: v.level });

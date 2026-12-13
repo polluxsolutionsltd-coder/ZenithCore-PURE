@@ -228,8 +228,9 @@ export async function enact(u: AuthUser, callId: number, input: { enactmentRef: 
     let total = 0;
     for (const l of lines) {
       const id = enactedLineId(call.year, l.spending_unit_id, l.economic, l.fund);
-      await c.query(`INSERT INTO budget_lines (id, year, ministry_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)`,
+      // enacted lines start under release control with nothing released: warrants release them by quarter
+      await c.query(`INSERT INTO budget_lines (id, year, ministry_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, released)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,0)`,
         [id, call.year, l.ministry_id, l.spending_unit_id, l.fund, l.economic, l.functional, l.programme, l.name_en, l.name_ar, l.name_fr, l.approved_amount]);
       total += Number(l.approved_amount);
     }
