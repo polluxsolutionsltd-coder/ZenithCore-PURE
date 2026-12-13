@@ -3,6 +3,7 @@
  * record is active in the same ministry (the ghost-worker control), plus
  * biometric enrolment. Feeds indicators 4 and 7.
  */
+import { onUnpaidLeave } from "../hr/hr.service.js";
 import { db, tx } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
 import { audit } from "../audit/audit.service.js";
@@ -44,8 +45,10 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
       `SELECT p.employee_no, p.monthly_gross, m.status AS moad_status, m.ministry_id AS moad_ministry
          FROM payroll_employees p LEFT JOIN moad_registry m ON m.national_id = p.national_id
         WHERE p.active AND p.paid_via_module AND p.ministry_id = $1 ORDER BY p.employee_no`, [m.id])).rows;
+    const unpaid = await onUnpaidLeave(c, input.period); // HR: approved unpaid leave covering the whole month
     const lines = emps.map(e => {
-      const exclusion = !e.moad_status ? "NOT_IN_REGISTRY" : e.moad_status !== "ACTIVE" ? "NOT_ACTIVE_IN_REGISTRY" : e.moad_ministry !== m.id ? "DIFFERENT_MINISTRY" : null;
+      const exclusion = !e.moad_status ? "NOT_IN_REGISTRY" : e.moad_status !== "ACTIVE" ? "NOT_ACTIVE_IN_REGISTRY" : e.moad_ministry !== m.id ? "DIFFERENT_MINISTRY"
+        : unpaid.has(e.employee_no) ? "ON_UNPAID_LEAVE" : null;
       const gross = Number(e.monthly_gross), tax = incomeTax(gross, taxRule);
       return { no: e.employee_no, gross, tax, net: Math.round((gross - tax) * 100) / 100, exclusion };
     });

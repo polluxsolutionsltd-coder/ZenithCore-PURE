@@ -30,6 +30,7 @@ function Notifications() {
     else if (String(n.key).startsWith("budgetprep.")) window.location.hash = "/budget-prep";
     else if (String(n.key).startsWith("ledger.")) window.location.hash = "/ledger";
     else if (String(n.key).startsWith("release.")) window.location.hash = "/releases";
+    else if (String(n.key).startsWith("hr.")) window.location.hash = "/hr";
   };
   return (
     <div className="notif">
@@ -58,6 +59,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/documents", "nav.requests", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/documents/new", "nav.new", me.role === "SPENDING_UNIT"],
     ["/ledger", "nav.ledger", ["ACCOUNTANT", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/hr", "nav.hr", ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/releases", "nav.releases", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/budget-prep", "nav.budget_prep", ["BUDGET_DIRECTOR", "MINISTRY_APPROVER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/virements", "nav.virements", ["SPENDING_UNIT", "MINISTRY_APPROVER", "BUDGET_DIRECTOR", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],

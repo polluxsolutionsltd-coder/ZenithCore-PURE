@@ -16,6 +16,7 @@ import { DataLoadPage, VirementsPage } from "./pages/Syria";
 import { BudgetPrepPage, SubmissionPage } from "./pages/BudgetPrep";
 import { LedgerPage } from "./pages/Ledger";
 import { ReleasesPage } from "./pages/Releases";
+import { HRPage } from "./pages/HR";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -58,6 +59,7 @@ function App() {
   else if (route === "/inbox" && me.role === "ACCOUNTANT") page = <LedgerPage role={me.role} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;
   else if (route === "/releases") page = <ReleasesPage role={me.role} />;
+  else if (route === "/hr") page = <HRPage role={me.role} />;
   else if (route === "/inbox") page = <DocumentList scope="inbox" />;
   else if (route === "/documents") page = <DocumentList scope="all" />;
   else if (route === "/documents/new") page = <NewDocument />;

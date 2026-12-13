@@ -49,6 +49,8 @@ export const template: CountryPack = {
       ["VISA_THRESHOLD", { amount: 1_000_000 }], ["TSA_DEBIT_ACCOUNT", { account: "TSA-0001" }], ["REJECTION_REASON_MIN", { chars: 10 }],
       ["REC_DEADLINE_DAYS", { days: 30 }], ["HELPDESK_SLA_DAYS", { days: 5 }],
     ];
+    await c.query("INSERT INTO hr_grades (code, name_en, name_ar, name_fr, min_gross, max_gross) VALUES ('G1','Grade 1','الفئة 1','Catégorie 1',1000,5000)");
+    rules.push(["LEAVE", { weekend: [0, 6], entitlements: { ANNUAL: 25, SICK: 10 }, unpaid: [] }]);
     for (const [key, value] of rules) await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ($1,$2,$3,'Template value','seed')", [key, value, `${ctx.year}-01-01`]);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length + 1 : 1, lines: lines.length };
   },

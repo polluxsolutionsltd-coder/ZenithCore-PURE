@@ -54,6 +54,7 @@ const USERS: [string, string, string, string, string][] = [
   ["cashier.damascus", "REVENUE_OFFICER", "RTO-DAM", "Yara Nassar", "يارا نصار"],
   ["helpdesk.mof", "HELPDESK", "MOF", "Dima Haddad", "ديما حداد"],
   ["hr.mof", "HR_OFFICER", "MOF", "Fadi Sabbagh", "فادي صباغ"],
+  ["hr.health", "HR_OFFICER", "MIN-0203", "Lina Kassab", "لينا قصاب"],
   ["budget.mof", "BUDGET_DIRECTOR", "MOF", "Rami Atassi", "رامي الأتاسي"],
   ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Salma Hijazi", "سلمى حجازي"],
 ];
@@ -120,6 +121,7 @@ export const syria: CountryPack = {
     await seedBanking(c, ctx.demo);
     await seedRevenue(c, ctx.demo);
     await c.query("UPDATE budget_lines SET original_allotment = allotment WHERE original_allotment IS NULL");
+    await seedEstablishment(c, year);
     // SAMPLE: capital spending on medical equipment is under quarterly release control; 40% released so far
     await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
     await seedSyrianRules(c, year);
@@ -265,4 +267,39 @@ async function seedSyrianRules(c: any, year: number) {
   await c.query(`INSERT INTO budget_lines (id, ministry_id, spending_unit_id, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, year, fund, currency)
     VALUES ('0203-01-2224','MIN-0203','SU-0203-01','2224','0731','P07','Vaccines (donor grant, USD)','لقاحات (منحة مانحين، دولار)','Vaccins (don, USD)',250000,250000,$1,'DON','USD'),
            ('0203-01-2111','MIN-0203','SU-0203-01','2111','0731','P07','Salaries and wages','الرواتب والأجور','Salaires et traitements',40000000,40000000,$1,'01','SYP')`, [year]);
+}
+
+/**
+ * HR establishment (SAMPLE values to confirm under the Basic Law for State Employees, Law 50/2004):
+ * grade salary ranges, one position per employee on the payroll plus vacancies, and leave entitlements.
+ */
+async function seedEstablishment(c: any, year: number) {
+  const grades: [string, string, string, string, number, number][] = [
+    ["1A", "Grade 1 (senior)", "الفئة الأولى", "Catégorie 1", 700_000, 1_000_000],
+    ["2A", "Grade 2", "الفئة الثانية", "Catégorie 2", 800_000, 1_150_000],
+    ["3A", "Grade 3", "الفئة الثالثة", "Catégorie 3", 900_000, 1_300_000],
+    ["4A", "Grade 4", "الفئة الرابعة", "Catégorie 4", 1_000_000, 1_450_000],
+    ["5A", "Grade 5", "الفئة الخامسة", "Catégorie 5", 1_150_000, 1_600_000],
+  ];
+  for (const g of grades) await c.query("INSERT INTO hr_grades (code, name_en, name_ar, name_fr, min_gross, max_gross) VALUES ($1,$2,$3,$4,$5,$6)", g);
+  const titles: Record<string, [string, string, string]> = {
+    "MIN-0203": ["Health officer", "موظف صحي", "Agent de santé"],
+    "MIN-0410": ["Teacher", "مدرّس", "Enseignant"],
+  };
+  const emps = (await c.query("SELECT employee_no, ministry_id, position_id, national_id FROM payroll_employees ORDER BY employee_no")).rows;
+  for (const e of emps) {
+    const grade = (await c.query("SELECT grade FROM moad_registry WHERE national_id = $1", [e.national_id])).rows[0]?.grade ?? "3A";
+    const [en, ar, fr] = titles[e.ministry_id] ?? ["Officer", "موظف", "Agent"];
+    await c.query("INSERT INTO hr_positions (id, ministry_id, title_en, title_ar, title_fr, grade, created_by) VALUES ($1,$2,$3,$4,$5,$6,'seed')", [e.position_id, e.ministry_id, en, ar, fr, grade]);
+    await c.query("UPDATE payroll_employees SET grade = $2, hire_date = $3 WHERE employee_no = $1", [e.employee_no, grade, `${year - 1 - (Number(e.employee_no.slice(4)) % 9)}-09-01`]);
+  }
+  const vacancies: [string, string, string | null, string, string, string, string][] = [
+    ["POS-0203-V01", "MIN-0203", "SU-0203-01", "Nurse, intensive care", "ممرض/ة عناية مشددة", "Infirmier·ère, soins intensifs", "3A"],
+    ["POS-0203-V02", "MIN-0203", "SU-0203-01", "Pharmacist", "صيدلاني/ة", "Pharmacien·ne", "2A"],
+    ["POS-0203-V03", "MIN-0203", "SU-0203-01", "Biomedical engineer", "مهندس/ة طبي حيوي", "Ingénieur·e biomédical·e", "2A"],
+    ["POS-0410-V01", "MIN-0410", "SU-0410-05", "Mathematics teacher", "مدرّس/ة رياضيات", "Enseignant·e de mathématiques", "3A"],
+  ];
+  for (const v of vacancies) await c.query("INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'seed')", v);
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('LEAVE', $1, $2, 'SAMPLE – leave entitlements to confirm (Law 50/2004); weekend Friday and Saturday', 'seed')",
+    [{ weekend: [5, 6], entitlements: { ANNUAL: 30, SICK: 15, MATERNITY: 120, UNPAID: 90 }, unpaid: ["UNPAID"] }, `${year - 1}-01-01`]);
 }

@@ -25,6 +25,7 @@ import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/e
 import { rateTable, redenomination } from "./modules/currency/currency.service.js";
 import { load } from "./modules/loaders/loaders.service.js";
 import { packInfo } from "./packs/index.js";
+import { createPosition, decideAction, decideLeave, employee, employees, grades, listActions, listLeave, positions, requestLeave, submitAction } from "./modules/hr/hr.service.js";
 import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, saveCashPlan } from "./modules/releases/releases.service.js";
 import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
@@ -81,6 +82,19 @@ export function buildRoutes(): Router {
   r.get("/api/releases/position", ctx => releasePosition(ctx.user!, ctx.query.get("ministry") ?? undefined));
   r.get("/api/cash-plan", ctx => cashPlanReport(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
   r.post("/api/cash-plan", ctx => saveCashPlan(ctx.user!, ctx.body));
+
+  // GRP 2 – HR management
+  r.get("/api/hr/grades", ctx => grades(ctx.user!));
+  r.get("/api/hr/positions", ctx => positions(ctx.user!));
+  r.post("/api/hr/positions", ctx => createPosition(ctx.user!, ctx.body));
+  r.get("/api/hr/employees", ctx => employees(ctx.user!));
+  r.get("/api/hr/employees/:no", ctx => employee(ctx.user!, ctx.params.no));
+  r.get("/api/hr/actions", ctx => listActions(ctx.user!));
+  r.post("/api/hr/actions", ctx => submitAction(ctx.user!, ctx.body));
+  r.post("/api/hr/actions/:id/decision", ctx => decideAction(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/hr/leave", ctx => listLeave(ctx.user!));
+  r.post("/api/hr/leave", ctx => requestLeave(ctx.user!, ctx.body));
+  r.post("/api/hr/leave/:id/decision", ctx => decideLeave(ctx.user!, id(ctx.params.id), ctx.body));
 
   // GRP 1 – Budget preparation
   r.get("/api/budget-calls", ctx => listCalls(ctx.user!));
