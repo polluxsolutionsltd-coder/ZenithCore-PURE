@@ -103,7 +103,7 @@ export function DocumentDetail({ id, role }: { id: number; role: string }) {
           <h1>{d.description}</h1>
           <StatusChip status={d.status} />
         </div>
-        <div className="amount"><b>{money(d.amount, d.currency)}</b>{d.currency !== "SYP" && d.paymentOrder?.fx_rate && <small>{t("cur.equiv", { syp: money(d.amount * d.paymentOrder.fx_rate), rate: d.paymentOrder.fx_rate })}</small>}<small>{d.visa_required ? t("doc.visa_required") : t("doc.visa_not_required")}</small></div>
+        <div className="amount"><b>{money(d.amount, d.currency)}</b>{d.currency !== "SYP" && d.paymentOrder?.fx_rate && <small>{t("cur.equiv", { syp: money(d.amount * d.paymentOrder.fx_rate), rate: d.paymentOrder.fx_rate })}</small>}<small>{d.commitment ? t("doc.visa_on_commitment", { ref: d.commitment.ref }) : d.visa_required ? t("doc.visa_required") : t("doc.visa_not_required")}</small></div>
       </div>
       {flash && <div className="note ok" role="status">{flash}</div>}
       {d.actingFor && <div className="note warn" role="status">{t("del.acting", { name: d.actingFor.name })}</div>}
@@ -118,6 +118,7 @@ export function DocumentDetail({ id, role }: { id: number; role: string }) {
             <dt>{t("field.rto")}</dt><dd>{name(d.orgs[d.rto_id])}</dd>
             <dt>{t("field.line")}</dt><dd><span className="mono">{d.line.id}</span> · {name(d.line)}{d.currency !== "SYP" && <> <span className="chip syria">{t("cur.donor", { cur: d.currency })}</span></>}</dd>
             <dt>{t(d.status === "DRAFT" || d.status === "REJECTED" ? "field.available" : "field.available_after")}</dt><dd>{money(d.availability.available, d.currency)}</dd>
+            {d.commitment && <><dt>{t("cm.commitment")}</dt><dd><a href="#/procurement/commitments" className="mono">{d.commitment.ref}</a> · {t("cm.drawn_of", { drawn: money(d.commitment.drawn, d.currency), amount: money(d.commitment.amount, d.currency) })}</dd></>}
             <dt>{t("field.supplier")}</dt><dd>{d.supplier_name}</dd>
             <dt>{t("field.iban")}</dt><dd className="mono" dir="ltr">{d.supplier_iban}</dd>
           </dl>

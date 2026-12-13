@@ -15,7 +15,6 @@ import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/h
 import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { signDecision, verifyDecision } from "../esign/esign.service.js";
-import { RESERVING } from "../budget/budget.service.js";
 
 const money = (n: any) => Math.round(Number(n) * 100) / 100;
 const isMoney = (n: any) => Number.isFinite(Number(n)) && Number(n) > 0 && Math.round(Number(n) * 100) === Number(n) * 100;
@@ -29,8 +28,8 @@ async function releasable(c: Db, lineId: string, excludeWarrant = -1) {
     `SELECT b.allotment::float8 AS allotment, COALESCE(b.released, 0)::float8 AS released, b.released IS NULL AS uncontrolled,
             COALESCE((SELECT SUM(wl.amount) FROM warrant_lines wl JOIN warrants w ON w.id = wl.warrant_id
                        WHERE wl.budget_line_id = b.id AND w.status = 'SUBMITTED' AND w.id <> $2), 0)::float8 AS pending,
-            COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($3)), 0)::float8 AS reserved
-       FROM budget_lines b WHERE b.id = $1`, [lineId, excludeWarrant, RESERVING])).rows[0];
+            line_reserved(b.id)::float8 AS reserved
+       FROM budget_lines b WHERE b.id = $1`, [lineId, excludeWarrant])).rows[0];
   return { ...r, open: money(r.allotment - r.released - r.pending) };
 }
 
@@ -134,10 +133,10 @@ export async function releasePosition(u: AuthUser, ministryId?: string) {
   const m = u.role === "MINISTRY_APPROVER" ? u.orgId : ministryId;
   const rows = (await db().query(
     `SELECT b.id, b.ministry_id, b.name_en, b.name_ar, b.name_fr, b.currency, b.allotment::float8 AS allotment, b.released::float8 AS released,
-            COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($2)), 0)::float8 AS reserved,
+            line_reserved(b.id)::float8 AS reserved,
             COALESCE((SELECT SUM(wl.amount) FROM warrant_lines wl JOIN warrants w ON w.id = wl.warrant_id WHERE wl.budget_line_id = b.id AND w.status = 'SUBMITTED'), 0)::float8 AS pending
-       FROM budget_lines b WHERE b.year = $1 ${m ? "AND b.ministry_id = $3" : ""} ORDER BY b.ministry_id, b.id`,
-    m ? [thisYear(), RESERVING, m] : [thisYear(), RESERVING])).rows;
+       FROM budget_lines b WHERE b.year = $1 ${m ? "AND b.ministry_id = $2" : ""} ORDER BY b.ministry_id, b.id`,
+    m ? [thisYear(), m] : [thisYear()])).rows;
   return rows.map((r: any) => {
     const controlled = r.released !== null;
     return { ...r, controlled, available: money((controlled ? Math.min(r.released, r.allotment) : r.allotment) - r.reserved), releasable: controlled ? money(r.allotment - r.released - r.pending) : null };

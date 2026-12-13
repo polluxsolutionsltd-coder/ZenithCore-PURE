@@ -34,9 +34,10 @@ export function DocumentList({ scope }: { scope: "inbox" | "all" }) {
   );
 }
 
-export function NewDocument() {
+export function NewDocument({ commitmentId }: { commitmentId?: number }) {
   const { t, money, name } = useI18n();
   const lines = useAsync(() => get<any[]>("/api/budget-lines"), []);
+  const k = useAsync(() => commitmentId ? get<any>(`/api/commitments/${commitmentId}`) : Promise.resolve(null), [commitmentId]);
   const [f, setF] = useState({ budgetLineId: "", supplierName: "", supplierIban: "", description: "", amount: "" });
   const [error, setError] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,8 @@ export function NewDocument() {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
-      const r = await sendOrQueue("document", "/api/documents", { ...f, amount: Number(f.amount) });
+      const body = commitmentId ? { commitmentId, description: f.description, amount: Number(f.amount) } : { ...f, amount: Number(f.amount) };
+      const r = await sendOrQueue("document", "/api/documents", body);
       if (r) go(`/documents/${r.id}`);
       else { setQueued(true); setF({ budgetLineId: f.budgetLineId, supplierName: "", supplierIban: "", description: "", amount: "" }); }
     } catch (err) { setError(err); } finally { setBusy(false); }
@@ -58,6 +60,18 @@ export function NewDocument() {
     <section className="view narrow">
       <h1>{t("doc.new_title")}</h1>
       <form className="form panel" onSubmit={save}>
+        {commitmentId ? (!k.data ? <><ErrorNote error={k.error} />{!k.error && <Loading />}</> : (
+          <div className="panel stack" data-testid="draw-commitment">
+            <div className="eyebrow">{t("cm.drawing_on")}</div>
+            <div><b className="mono">{k.data.ref}</b> · {k.data.supplier_name}</div>
+            <div className="small muted"><span className="mono">{k.data.budget_line_id}</span> · {name({ name_en: k.data.line_en, name_ar: k.data.line_ar, name_fr: k.data.line_fr })}</div>
+            <div className="kpis">
+              <div><b>{money(k.data.amount, k.data.currency)}</b><span>{t("cm.amount")}</span></div>
+              <div><b>{money(k.data.drawn, k.data.currency)}</b><span>{t("cm.drawn")}</span></div>
+              <div><b>{money(k.data.remaining, k.data.currency)}</b><span>{t("cm.remaining")}</span></div>
+            </div>
+            <p className="small muted">{t("cm.drawing_help")}</p>
+          </div>)) : <>
         <Field label={t("field.line")}>
           <select value={f.budgetLineId} onChange={set("budgetLineId")} required>
             <option value="" />
@@ -73,6 +87,7 @@ export function NewDocument() {
         )}
         <Field label={t("field.supplier")}><input value={f.supplierName} onChange={set("supplierName")} required /></Field>
         <Field label={t("field.iban")}><input value={f.supplierIban} onChange={set("supplierIban")} required dir="ltr" className="mono" /></Field>
+        </>}
         <Field label={t("field.description")}><textarea value={f.description} onChange={set("description")} required rows={2} /></Field>
         <Field label={t("field.amount")}><input type="number" min="1" step="1" value={f.amount} onChange={set("amount")} required dir="ltr" /></Field>
         {queued && <div className="note warn" role="status">{t("offline.queued")} ({t("offline.waiting", { n: outbox().length })})</div>}

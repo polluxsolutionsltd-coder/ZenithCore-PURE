@@ -1,7 +1,11 @@
 import { Db, db } from "../../db/index.js";
 import { AuthUser, notFound } from "../../lib/http.js";
 
-/** Statuses whose amount is reserved against the budget line. */
+/**
+ * Statuses whose amount is reserved against the budget line. What a line has reserved
+ * is computed in SQL by line_reserved() (migration 009), which also counts open
+ * commitments; keep the two lists the same.
+ */
 export const RESERVING = ["SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ", "AUTHORISED"];
 
 export async function orgOf(c: Db, id: string) {
@@ -26,10 +30,9 @@ export function scopeFilter(u: AuthUser, alias: string, start: number): { sql: s
 
 export async function lineAvailability(c: Db, lineId: string, excludeDocId?: number) {
   const r = await c.query(
-    `SELECT b.allotment::numeric AS allotment, b.released::numeric AS released,
-            COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($2) AND d.id <> $3), 0) AS reserved
+    `SELECT b.allotment::numeric AS allotment, b.released::numeric AS released, line_reserved(b.id, $2) AS reserved
        FROM budget_lines b WHERE b.id = $1`,
-    [lineId, RESERVING, excludeDocId ?? -1],
+    [lineId, excludeDocId ?? -1],
   );
   if (!r.rows[0]) throw notFound("budget.line_not_found");
   const allotment = Number(r.rows[0].allotment), reserved = Number(r.rows[0].reserved);
@@ -41,13 +44,13 @@ export async function lineAvailability(c: Db, lineId: string, excludeDocId?: num
 
 /** Lines of the given year, or by default every year up to the current one (future budgets are prepared, not yet spendable). */
 export async function listLines(u: AuthUser, year?: number) {
-  const f = scopeFilter(u, "b", 3);
-  const yearSql = year && Number.isInteger(year) ? "b.year = $2" : "b.year <= $2";
+  const f = scopeFilter(u, "b", 2);
+  const yearSql = year && Number.isInteger(year) ? "b.year = $1" : "b.year <= $1";
   const r = await db().query(
     `SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released,
-            COALESCE((SELECT SUM(amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = ANY($1)), 0)::float8 AS reserved
+            line_reserved(b.id)::float8 AS reserved
        FROM budget_lines b WHERE ${yearSql} AND ${f.sql} ORDER BY b.id`,
-    [RESERVING, year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
+    [year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
   );
   return r.rows.map(x => ({ ...x, available: (x.released === null ? x.allotment : Math.min(x.released, x.allotment)) - x.reserved }));
 }

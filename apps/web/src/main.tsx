@@ -17,6 +17,7 @@ import { BudgetPrepPage, SubmissionPage } from "./pages/BudgetPrep";
 import { LedgerPage } from "./pages/Ledger";
 import { ReleasesPage } from "./pages/Releases";
 import { HRPage } from "./pages/HR";
+import { ProcurementPage } from "./pages/Procurement";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -54,9 +55,14 @@ function App() {
   const logout = () => { session.token = null; session.mustChange = false; setMe(null); window.location.hash = "/inbox"; };
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
   const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
+  const drawMatch = /^\/documents\/new\/commitment\/(\d+)$/.exec(route);
+  const procMatch = /^\/procurement(?:\/(procurements|commitments|suppliers))?$/.exec(route);
   let page: React.ReactNode;
   if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
   else if (route === "/inbox" && me.role === "ACCOUNTANT") page = <LedgerPage role={me.role} />;
+  else if (route === "/inbox" && me.role === "PROCUREMENT_OFFICER") page = <ProcurementPage role={me.role} />;
+  else if (procMatch) page = <ProcurementPage key={route} role={me.role} tab={procMatch[1] as any} />;
+  else if (drawMatch) page = <NewDocument key={route} commitmentId={Number(drawMatch[1])} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;
   else if (route === "/releases") page = <ReleasesPage role={me.role} />;
   else if (route === "/hr") page = <HRPage role={me.role} />;

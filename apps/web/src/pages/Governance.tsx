@@ -206,8 +206,8 @@ export function ReportsPage({ role }: { role: string }) {
   const rep = useAsync(() => get<any[]>("/api/reports/budget-execution"), []);
   const [error, setError] = useState<any>(null);
   const rows = rep.data ?? [];
-  const tot = rows.reduce((s, r) => ({ allotment: s.allotment + r.allotment, in_approval: s.in_approval + r.in_approval, authorised: s.authorised + r.authorised, paid: s.paid + r.paid, available: s.available + r.available }),
-    { allotment: 0, in_approval: 0, authorised: 0, paid: 0, available: 0 });
+  const tot = rows.reduce((s, r) => ({ allotment: s.allotment + r.allotment, in_approval: s.in_approval + r.in_approval, authorised: s.authorised + r.authorised, committed: s.committed + r.committed, paid: s.paid + r.paid, available: s.available + r.available }),
+    { allotment: 0, in_approval: 0, authorised: 0, committed: 0, paid: 0, available: 0 });
   return (
     <section className="view">
       <h1>{t("rep.title")}</h1>
@@ -219,13 +219,13 @@ export function ReportsPage({ role }: { role: string }) {
       <ErrorNote error={error || rep.error} />
       {rep.loading && !rep.data ? <Loading /> : (
         <div className="tbl"><table>
-          <thead><tr><th>{t("field.line")}</th><th className="n">{t("rep.allotment")}</th><th className="n">{t("rep.in_approval")}</th><th className="n">{t("rep.authorised")}</th><th className="n">{t("rep.paid")}</th><th className="n">{t("rep.available")}</th><th className="n">{t("rep.execution")}</th></tr></thead>
+          <thead><tr><th>{t("field.line")}</th><th className="n">{t("rep.allotment")}</th><th className="n">{t("rep.in_approval")}</th><th className="n">{t("rep.authorised")}</th><th className="n">{t("rep.committed")}</th><th className="n">{t("rep.paid")}</th><th className="n">{t("rep.available")}</th><th className="n">{t("rep.execution")}</th></tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.line}><td><span className="mono">{r.line}</span><div className="small">{name(r)}</div></td>
-                <td className="n">{money(r.allotment)}</td><td className="n">{money(r.in_approval)}</td><td className="n">{money(r.authorised)}</td><td className="n">{money(r.paid)}</td><td className="n">{money(r.available)}</td><td className="n">{pct(r.execution)}</td></tr>
+                <td className="n">{money(r.allotment)}</td><td className="n">{money(r.in_approval)}</td><td className="n">{money(r.authorised)}</td><td className="n">{money(r.committed)}</td><td className="n">{money(r.paid)}</td><td className="n">{money(r.available)}</td><td className="n">{pct(r.execution)}</td></tr>
             ))}
-            <tr className="total"><td><b>{t("rep.total")}</b></td><td className="n">{money(tot.allotment)}</td><td className="n">{money(tot.in_approval)}</td><td className="n">{money(tot.authorised)}</td><td className="n">{money(tot.paid)}</td><td className="n">{money(tot.available)}</td><td className="n">{pct(tot.allotment ? tot.paid / tot.allotment : 0)}</td></tr>
+            <tr className="total"><td><b>{t("rep.total")}</b></td><td className="n">{money(tot.allotment)}</td><td className="n">{money(tot.in_approval)}</td><td className="n">{money(tot.authorised)}</td><td className="n">{money(tot.committed)}</td><td className="n">{money(tot.paid)}</td><td className="n">{money(tot.available)}</td><td className="n">{pct(tot.allotment ? tot.paid / tot.allotment : 0)}</td></tr>
           </tbody>
         </table></div>
       )}

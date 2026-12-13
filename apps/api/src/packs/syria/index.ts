@@ -57,6 +57,8 @@ const USERS: [string, string, string, string, string][] = [
   ["hr.health", "HR_OFFICER", "MIN-0203", "Lina Kassab", "لينا قصاب"],
   ["budget.mof", "BUDGET_DIRECTOR", "MOF", "Rami Atassi", "رامي الأتاسي"],
   ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Salma Hijazi", "سلمى حجازي"],
+  ["proc.health", "PROCUREMENT_OFFICER", "MIN-0203", "Tarek Sayegh", "طارق صايغ"],
+  ["proc.education", "PROCUREMENT_OFFICER", "MIN-0410", "Reem Jabri", "ريم جابري"],
 ];
 
 const LINES: [string, string, string, string, string, string, string, string, string, number][] = [
@@ -141,6 +143,7 @@ export const syria: CountryPack = {
       const ob: [string, number, number][] = [["BANK:SY-CBS-TSA-0001", 1_200_000_000, 0], ["BANK:SY-CBS-COL-0001", 85_000_000, 0], ["ADV:STAFF", 3_500_000, 0], ["NET:ACCUMULATED", 0, 1_288_500_000]];
       for (const [acct, dr, cr] of ob) await c.query("INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date) VALUES ('OB-LEGACY',$1,$2,$3,'opening_balance','OB-LEGACY','Opening balance from the legacy system (sample)',$4)", [acct, dr, cr, vd]);
     }
+    if (ctx.demo) await seedSuppliers(c);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };
@@ -259,6 +262,11 @@ async function seedSyrianRules(c: any, year: number) {
   for (const [code, share] of [["1101", 0], ["1201", 0.2], ["1401", 0.5]] as const) {
     await rule("REVENUE_SHARING", code, { governorateShare: share }, `${year}-01-01`, "SAMPLE share – to confirm");
   }
+  await rule("PROCUREMENT_METHOD", null, { bands: [
+    { upTo: 1_000_000, method: "DIRECT", minBids: 1, minDays: 0 },
+    { upTo: 15_000_000, method: "RFQ", minBids: 3, minDays: 0 },
+    { upTo: null, method: "OPEN_TENDER", minBids: 1, minDays: 21 },
+  ] }, `${year}-01-01`, "SAMPLE thresholds in new pounds – to confirm under Law 51/2004; World Bank Procurement Regulations apply to Bank-financed contracts");
   await rule("FX_RATE", "USD", { sypPerUnit: 110 }, `${year}-01-01`, "SAMPLE rate in new pounds – use the Central Bank of Syria rate");
   await rule("TSA_DEBIT_ACCOUNT", "CUR:USD", { account: "SY-CBS-USD-0001" }, `${year}-01-01`, "Donor designated account (USD)");
   await c.query("INSERT INTO bank_accounts (id, kind, name_en, name_ar, name_fr, currency, central_government) VALUES ($1,'DONOR',$2,$3,$4,'USD',FALSE)",
@@ -302,4 +310,19 @@ async function seedEstablishment(c: any, year: number) {
   for (const v of vacancies) await c.query("INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'seed')", v);
   await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('LEAVE', $1, $2, 'SAMPLE – leave entitlements to confirm (Law 50/2004); weekend Friday and Saturday', 'seed')",
     [{ weekend: [5, 6], entitlements: { ANNUAL: 30, SICK: 15, MATERNITY: 120, UNPAID: 90 }, unpaid: ["UNPAID"] }, `${year - 1}-01-01`]);
+}
+
+/** SAMPLE supplier register for demonstrations (invented companies, valid test IBANs). */
+async function seedSuppliers(c: any) {
+  const by = (await c.query("SELECT id FROM users WHERE username = 'proc.health'")).rows[0].id;
+  const suppliers: [string, string, string][] = [
+    [SAMPLE_SUPPLIER.name, "TX-0100231", SAMPLE_SUPPLIER.iban],
+    ["Barada Medical Equipment", "TX-0100877", makeIban("SY", "0010000000555000111222")],
+    ["Orontes Healthcare Trading", "TX-0201450", makeIban("SY", "0020000000777000333444")],
+    ["Qasioun Engineering and Contracting", "TX-0300912", makeIban("SY", "0030000000999000555666")],
+  ];
+  for (const [i, [name, tax, iban]] of suppliers.entries()) {
+    await c.query("INSERT INTO suppliers (ref, name, tax_id, iban, created_by) VALUES ($1,$2,$3,$4,$5)", [`SUP-${String(i + 1).padStart(6, "0")}`, name, tax, iban, by]);
+  }
+  await c.query("SELECT setval('supplier_ref_seq', $1)", [suppliers.length]);
 }

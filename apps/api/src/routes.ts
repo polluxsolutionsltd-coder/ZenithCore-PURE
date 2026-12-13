@@ -29,6 +29,8 @@ import { createPosition, decideAction, decideLeave, employee, employees, grades,
 import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, saveCashPlan } from "./modules/releases/releases.service.js";
 import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
+import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
+import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
 import http from "node:http";
 
 const MONITOR = ["ADMIN", "AUDITOR", "TREASURY_HQ"];
@@ -84,6 +86,23 @@ export function buildRoutes(): Router {
   r.post("/api/cash-plan", ctx => saveCashPlan(ctx.user!, ctx.body));
 
   // GRP 2 – HR management
+  r.get("/api/suppliers", ctx => listSuppliers(ctx.user!));
+  r.post("/api/suppliers", ctx => createSupplier(ctx.user!, ctx.body));
+  r.post("/api/suppliers/:id/status", ctx => setSupplierStatus(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/procurements", ctx => listProcurements(ctx.user!));
+  r.post("/api/procurements", ctx => requestProcurement(ctx.user!, ctx.body));
+  r.get("/api/procurements/:id", ctx => getProcurement(ctx.user!, id(ctx.params.id)));
+  r.post("/api/procurements/:id/open", ctx => openProcurement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/procurements/:id/bids", ctx => recordBid(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/procurements/:id/propose", ctx => proposeAward(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/procurements/:id/award", ctx => decideAward(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/procurements/:id/cancel", ctx => cancelProcurement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/commitments", async ctx => maybeCsv(ctx, await listCommitments(ctx.user!, { status: ctx.query.get("status") ?? undefined, line: ctx.query.get("line") ?? undefined, supplier: ctx.query.get("supplier") ? Number(ctx.query.get("supplier")) : undefined }), "commitments",
+    ["ref", "budget_line_id", "spending_unit_id", "supplier_ref", "supplier_name", "procurement_ref", "description", "currency", "amount", "drawn", "paid", "remaining", "status", "created_at", "visa_at", "closed_at"]));
+  r.post("/api/commitments", ctx => createCommitment(ctx.user!, ctx.body));
+  r.get("/api/commitments/:id", ctx => getCommitment(ctx.user!, id(ctx.params.id)));
+  r.post("/api/commitments/:id/visa", ctx => decideVisa(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/commitments/:id/close", ctx => closeCommitment(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/hr/grades", ctx => grades(ctx.user!));
   r.get("/api/hr/positions", ctx => positions(ctx.user!));
   r.post("/api/hr/positions", ctx => createPosition(ctx.user!, ctx.body));
@@ -205,7 +224,7 @@ export function buildRoutes(): Router {
 
   // D4 – reports and the auditor's workspace
   r.get("/api/reports/budget-execution", async ctx => maybeCsv(ctx, await budgetExecution(ctx.user!), "budget-execution",
-    ["line", "ministry_id", "spending_unit_id", "economic", "programme", "name_en", "name_ar", "allotment", "in_approval", "authorised", "paid", "available", "execution"]));
+    ["line", "ministry_id", "spending_unit_id", "economic", "programme", "name_en", "name_ar", "allotment", "in_approval", "authorised", "committed", "paid", "available", "execution"]));
   r.get("/api/reports/payments", async ctx => {
     const today = new Date().toISOString().slice(0, 10);
     return maybeCsv(ctx, await paymentsReport(ctx.user!, ctx.query.get("from") ?? `${today.slice(0, 4)}-01-01`, ctx.query.get("to") ?? today), "payments",

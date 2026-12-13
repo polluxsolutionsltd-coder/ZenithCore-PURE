@@ -13,6 +13,7 @@ import { notify } from "../notifications/notifications.service.js";
 import { fxRate } from "../currency/currency.service.js";
 import { signApproval } from "../esign/esign.service.js";
 import { lineAvailability, scopeFilter } from "../budget/budget.service.js";
+import { commitmentRemaining } from "../commitments/commitments.service.js";
 import { delegatesOf, identities, Identity } from "../delegation/delegation.service.js";
 
 export const OPEN = ["SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ"];
@@ -120,19 +121,39 @@ async function visaThreshold(c: Db, ministryId: string): Promise<number> {
   return v?.amount ?? 0;
 }
 
+/**
+ * Funds for a request: what is available on the line or, for a request drawn on a
+ * commitment, what is left on the commitment (the line was reserved when it was raised).
+ */
+async function fundsFor(c: Db, doc: any, amount: number) {
+  if (doc.commitment_id) {
+    const k = (await c.query("SELECT ref, status FROM commitments WHERE id = $1 FOR UPDATE", [doc.commitment_id])).rows[0];
+    const remaining = k.status === "ACTIVE" ? await commitmentRemaining(c, doc.commitment_id, doc.id) : 0;
+    return { ok: remaining >= amount, available: remaining, commitment: k.ref, commitmentStatus: k.status };
+  }
+  await c.query("SELECT id FROM budget_lines WHERE id = $1 FOR UPDATE", [doc.budget_line_id]); // serialise reservations on the line
+  const avail = await lineAvailability(c, doc.budget_line_id, doc.id);
+  return { ok: avail.available >= amount, available: avail.available, commitment: null as string | null, commitmentStatus: null as string | null };
+}
+function fundsError(doc: any, f: { available: number; commitment: string | null }, amount: number) {
+  return f.commitment ? conflict("document.over_commitment", { remaining: f.available, amount, ref: f.commitment }) : conflict("document.insufficient_funds", { available: f.available, amount });
+}
+
 /** Regional Treasury Office second-level controls: budget, commitment (visa), monthly cash limit. */
 export async function rtoChecks(c: Db, doc: any) {
-  const avail = await lineAvailability(c, doc.budget_line_id, doc.id);
+  const funds = await fundsFor(c, doc, doc.amount);
   const checks: Array<{ key: string; ok: boolean; params: Record<string, any> }> = [];
-  checks.push({ key: "check.budget", ok: avail.available >= doc.amount, params: { available: avail.available, amount: doc.amount } });
+  checks.push({ key: funds.commitment ? "check.budget_commitment" : "check.budget", ok: funds.ok, params: { available: funds.available, amount: doc.amount, commitment: funds.commitment ?? undefined } });
 
   let visaOk = true;
-  if (doc.visa_required) {
+  if (funds.commitment) {
+    checks.push({ key: "check.commitment_visa", ok: funds.commitmentStatus === "ACTIVE", params: { commitment: funds.commitment } });
+  } else if (doc.visa_required) {
     const v = await c.query(
       "SELECT amount::float8 AS amount FROM approvals WHERE document_id = $1 AND decision = 'VISA_GRANTED' ORDER BY id DESC LIMIT 1", [doc.id]);
     visaOk = !!v.rows[0] && v.rows[0].amount >= doc.amount;
   }
-  checks.push({ key: "check.commitment", ok: visaOk, params: { visaRequired: doc.visa_required } });
+  if (!funds.commitment) checks.push({ key: "check.commitment", ok: visaOk, params: { visaRequired: doc.visa_required } });
 
   const limit = await getRule("CASH_LIMIT_MONTHLY", [doc.spending_unit_id], undefined, c);
   const used = await c.query(
@@ -149,6 +170,16 @@ const actorName = (u: AuthUser) => u.username;
 
 export async function createDocument(u: AuthUser, input: any) {
   if (u.role !== "SPENDING_UNIT") throw forbidden();
+  let commitment: any = null;
+  if (input.commitmentId) { // a payment drawn on a commitment: line and supplier come from it
+    commitment = (await db().query(
+      `SELECT k.*, k.amount::float8 AS amount, s.name AS supplier_name, s.iban AS supplier_iban, s.status AS supplier_status
+         FROM commitments k JOIN suppliers s ON s.id = k.supplier_id WHERE k.id = $1`, [Number(input.commitmentId)])).rows[0];
+    if (!commitment || commitment.spending_unit_id !== u.orgId) throw badRequest("document.commitment_not_allowed");
+    if (commitment.status !== "ACTIVE") throw badRequest("document.commitment_not_active", { ref: commitment.ref });
+    if (commitment.supplier_status !== "ACTIVE") throw badRequest("commitment.supplier_suspended");
+    input = { ...input, budgetLineId: commitment.budget_line_id, supplierName: commitment.supplier_name, supplierIban: commitment.supplier_iban };
+  }
   const amount = Number(input.amount);
   if (!(amount > 0)) throw badRequest("document.invalid_amount");
   for (const f of ["budgetLineId", "supplierName", "supplierIban", "description"]) {
@@ -164,17 +195,21 @@ export async function createDocument(u: AuthUser, input: any) {
     const line = (await c.query("SELECT * FROM budget_lines WHERE id = $1", [input.budgetLineId])).rows[0];
     if (!line || line.spending_unit_id !== u.orgId) throw badRequest("document.line_not_allowed");
     if (line.year > new Date().getFullYear()) throw badRequest("document.line_not_open", { year: line.year });
+    if (commitment) {
+      const remaining = await commitmentRemaining(c, commitment.id);
+      if (amount > remaining) throw conflict("document.over_commitment", { remaining, amount, ref: commitment.ref });
+    }
     const unit = (await c.query("SELECT * FROM orgs WHERE id = $1", [u.orgId])).rows[0];
     const rto = (await c.query("SELECT id FROM orgs WHERE kind = 'REGIONAL_TREASURY' AND governorate = $1", [unit.governorate])).rows[0];
     if (!rto) throw badRequest("document.no_regional_treasury");
     const seq = (await c.query("SELECT nextval('doc_ref_seq') AS n")).rows[0].n;
     const ref = `PR-${new Date().getFullYear()}-${String(seq).padStart(6, "0")}`;
     const r = await c.query(
-      `INSERT INTO documents (ref, spending_unit_id, ministry_id, rto_id, budget_line_id, supplier_name, supplier_iban, description, amount, status, created_by, client_ref, currency)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12) RETURNING id`,
-      [ref, u.orgId, line.ministry_id, rto.id, line.id, input.supplierName.trim(), input.supplierIban.replace(/\s+/g, "").toUpperCase(), input.description.trim(), amount, u.id, clientRef, line.currency]);
+      `INSERT INTO documents (ref, spending_unit_id, ministry_id, rto_id, budget_line_id, supplier_name, supplier_iban, description, amount, status, created_by, client_ref, currency, commitment_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12,$13) RETURNING id`,
+      [ref, u.orgId, line.ministry_id, rto.id, line.id, input.supplierName.trim(), input.supplierIban.replace(/\s+/g, "").toUpperCase(), input.description.trim(), amount, u.id, clientRef, line.currency, commitment?.id ?? null]);
     const id = r.rows[0].id;
-    await audit(c, { actor: actorName(u), action: "document.create", entity: "document", entityId: id, data: { ref, amount, currency: line.currency, budgetLineId: line.id, offline: clientRef ? true : undefined } });
+    await audit(c, { actor: actorName(u), action: "document.create", entity: "document", entityId: id, data: { ref, amount, currency: line.currency, budgetLineId: line.id, commitment: commitment?.ref, offline: clientRef ? true : undefined } });
     return { id, ref };
   });
 }
@@ -202,15 +237,16 @@ export async function submitDocument(u: AuthUser, id: number, version?: number) 
     const doc = await loadDoc(c, id, true);
     if (!(await allowedActions(c, u, doc)).includes("submit")) throw forbidden("document.action_not_allowed");
     checkVersion(doc, version);
-    await c.query("SELECT id FROM budget_lines WHERE id = $1 FOR UPDATE", [doc.budget_line_id]); // serialise reservations on the line
-    const avail = await lineAvailability(c, doc.budget_line_id, doc.id);
-    if (avail.available < doc.amount) throw conflict("document.insufficient_funds", { available: avail.available, amount: doc.amount });
+    const funds = await fundsFor(c, doc, doc.amount);
+    if (!funds.ok) throw fundsError(doc, funds, doc.amount);
+    const avail = { available: funds.available };
     const route = await routeFor(c, doc.ministry_id);
-    const visa = route.includes("VISA") && doc.amount * (await fxRate(doc.currency, undefined, c)) >= (await visaThreshold(c, doc.ministry_id)); // threshold in SYP
+    // drawn on a commitment: the Financial Controller's visa was given on the commitment
+    const visa = !doc.commitment_id && route.includes("VISA") && doc.amount * (await fxRate(doc.currency, undefined, c)) >= (await visaThreshold(c, doc.ministry_id)); // threshold in SYP
     const first = routeStatuses(route, visa)[0];
     await c.query("UPDATE documents SET status = $3, visa_required = $2, route = $4, version = version + 1, updated_at = now() WHERE id = $1", [id, visa, first, route]);
     const ap = await c.query("INSERT INTO approvals (document_id, step, decision, actor_id, amount, checks) VALUES ($1,'SPENDING_UNIT','SUBMITTED',$2,$3,$4) RETURNING id",
-      [id, u.id, doc.amount, JSON.stringify([{ key: "check.budget", ok: true, params: { available: avail.available, amount: doc.amount } }])]);
+      [id, u.id, doc.amount, JSON.stringify([{ key: funds.commitment ? "check.budget_commitment" : "check.budget", ok: true, params: { available: avail.available, amount: doc.amount, commitment: funds.commitment ?? undefined } }])]);
     await signApproval(c, ap.rows[0].id);
     await audit(c, { actor: actorName(u), action: "document.submit", entity: "document", entityId: id, data: { status: { from: "DRAFT", to: first }, reserved: doc.amount, visaRequired: visa, route } });
     await notifyNext(c, { ...doc, status: first }, first);
@@ -294,12 +330,11 @@ export async function amendDocument(u: AuthUser, id: number, input: { amount: nu
     if (reason.length < min) throw badRequest("document.reason_required", { min });
 
     const route: string[] = doc.route ?? DEFAULT_ROUTE;
-    const visa = route.includes("VISA") && amount * (await fxRate(doc.currency, undefined, c)) >= (await visaThreshold(c, doc.ministry_id));
+    const visa = !doc.commitment_id && route.includes("VISA") && amount * (await fxRate(doc.currency, undefined, c)) >= (await visaThreshold(c, doc.ministry_id));
     let status = doc.status;
     if (amount > doc.amount) {
-      await c.query("SELECT id FROM budget_lines WHERE id = $1 FOR UPDATE", [doc.budget_line_id]);
-      const avail = await lineAvailability(c, doc.budget_line_id, doc.id);
-      if (avail.available < amount) throw conflict("document.insufficient_funds", { available: avail.available, amount });
+      const funds = await fundsFor(c, doc, amount);
+      if (!funds.ok) throw fundsError(doc, funds, amount);
       status = routeStatuses(route, visa)[0]; // back to the start of the route
     } else if (doc.status === "AWAITING_VISA" && !visa) {
       status = nextStatus(route, true, "AWAITING_VISA");
@@ -340,8 +375,10 @@ export async function getDocument(u: AuthUser, id: number) {
   const checks = doc.status === "AWAITING_RTO" || (doc.status === "AWAITING_HQ" && !route.includes("RTO")) ? await rtoChecks(c, doc) : null;
   const delegatedFrom = actions.length && doc.status in STEPS ? (await actingIdentity(c, u, doc, ids)) : null;
   const availability = await lineAvailability(c, doc.budget_line_id); // after this request's reservation
+  const commitment = doc.commitment_id ? (await c.query(
+    "SELECT id, ref, status, amount::float8 AS amount, commitment_consumed(id)::float8 AS drawn FROM commitments WHERE id = $1", [doc.commitment_id])).rows[0] : null;
   const routeSteps = route.filter(st => st !== "VISA" || doc.visa_required || doc.status === "DRAFT");
-  return { ...doc, orgs, line, approvals, paymentOrder, paymentOrders, actions, checks, availability, routeSteps,
+  return { ...doc, orgs, line, approvals, paymentOrder, paymentOrders, actions, checks, availability, routeSteps, commitment,
     actingFor: delegatedFrom && delegatedFrom.id !== u.id ? { username: delegatedFrom.username, name: delegatedFrom.name } : null };
 }
 
