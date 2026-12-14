@@ -20,6 +20,7 @@ import { HRPage } from "./pages/HR";
 import { ProcurementPage } from "./pages/Procurement";
 import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
+import { MigrationPage } from "./pages/Migration";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -90,6 +91,7 @@ function App() {
   else if (route === "/budget-prep") page = <BudgetPrepPage role={me.role} />;
   else if (subMatch) page = <SubmissionPage id={Number(subMatch[1])} role={me.role} />;
   else if (route === "/data-load") page = <DataLoadPage />;
+  else if (route === "/migration") page = <MigrationPage role={me.role} />;
   else if (route === "/rules") page = <RulesPage canEdit={me.role === "ADMIN"} />;
   else if (route === "/payments") page = <PaymentsPage />;
   else if (route === "/reconciliation") page = <ReconciliationPage canEdit={["TREASURY_HQ", "ADMIN"].includes(me.role)} />;

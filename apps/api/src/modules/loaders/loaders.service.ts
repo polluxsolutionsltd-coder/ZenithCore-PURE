@@ -40,7 +40,7 @@ export interface LoadResult {
   conversion?: { decree: string; effectiveDate: string; factor: number; controls: LoadControl[] };
 }
 
-const SPECS = {
+export const SPECS = {
   budget: {
     columns: ["id", "year", "ministry_id", "spending_unit_id", "fund", "economic", "functional", "programme", "name_en", "name_ar", "name_fr", "allotment"],
     table: "budget_lines",
@@ -72,7 +72,7 @@ const SPECS = {
     upsert: "ON CONFLICT (employee_no) DO UPDATE SET national_id = EXCLUDED.national_id, full_name_ar = EXCLUDED.full_name_ar, ministry_id = EXCLUDED.ministry_id, position_id = EXCLUDED.position_id, monthly_net = EXCLUDED.monthly_net, monthly_gross = EXCLUDED.monthly_gross",
   },
 } as const;
-interface Ctx { orgs: Map<string, string> }
+export interface Ctx { orgs: Map<string, string> }
 
 /**
  * `oldPounds`: the file comes from a legacy system that recorded amounts in old Syrian pounds

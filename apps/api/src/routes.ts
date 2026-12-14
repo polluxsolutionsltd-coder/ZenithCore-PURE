@@ -34,6 +34,7 @@ import { cancelProcurement, createSupplier, decideAward, getProcurement, listPro
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
 import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } from "./modules/assets/stores.service.js";
 import { budgetStatement, cashStatement, closeYear, notes, yearEnd, years } from "./modules/statements/statements.service.js";
+import { batches as migrationBatches, kinds as migrationKinds, migrate, rollbackBatch, template as migrationTemplate } from "./modules/migration/migration.service.js";
 import http from "node:http";
 
 const MONITOR = ["ADMIN", "AUDITOR", "TREASURY_HQ"];
@@ -200,6 +201,17 @@ export function buildRoutes(): Router {
     if (typeof ctx.body.csv !== "string" || ctx.body.csv.length > 5_000_000) throw badRequest("load.csv_required");
     return load(ctx.params.kind as any, ctx.body.csv, { commit: !!ctx.body.commit, oldPounds: !!ctx.body.oldPounds, actor: ctx.user!.username });
   }, { roles: ["ADMIN"] });
+
+  // Data migration from the legacy systems (CSV or Excel, dry run, batches, reconciliation, rollback)
+  r.get("/api/migration/kinds", ctx => migrationKinds(ctx.user!));
+  r.get("/api/migration/batches", ctx => migrationBatches(ctx.user!));
+  r.get("/api/migration/templates/:kind", ctx => {
+    const csv = migrationTemplate(ctx.params.kind);
+    ctx.res.writeHead(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="zenithcore-${ctx.params.kind}-template.csv"` });
+    ctx.res.end(csv);
+  }, { roles: ["ADMIN", "AUDITOR"] });
+  r.post("/api/migration/:kind", ctx => migrate(ctx.user!, ctx.params.kind, ctx.body));
+  r.post("/api/migration/batches/:id/rollback", ctx => rollbackBatch(ctx.user!, id(ctx.params.id), ctx.body));
 
   // Rules (configuration)
   r.get("/api/rules", async () => ({ keys: Object.fromEntries(Object.entries(RULE_KEYS).map(([k, v]) => [k, v.describe])), rules: await listRules() }));

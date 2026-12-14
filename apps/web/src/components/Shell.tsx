@@ -83,6 +83,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/users", "nav.users", ["ADMIN", "AUDITOR"].includes(me.role)],
     ["/rules", "nav.rules", ["ADMIN", "AUDITOR"].includes(me.role)],
     ["/data-load", "nav.data_load", me.role === "ADMIN"],
+    ["/migration", "nav.migration", ["ADMIN", "AUDITOR"].includes(me.role)],
   ];
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {

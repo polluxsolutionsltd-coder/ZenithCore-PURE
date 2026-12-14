@@ -33,6 +33,8 @@ for f in scripts/e2e-fmis-*.mjs scripts/e2e-grp-*.mjs; do
   [ -e "$f" ] || continue
   run "$(basename "$f" .mjs | sed 's/e2e-//')" "$f" "$API" "$OUT/$(basename "$f" .mjs)"
 done
+# data migration from the legacy systems
+run migration scripts/e2e-migration.mjs "$API" "$OUT/e2e-migration"
 # the joined-up story: one budget line through every module, on the same data
 run story scripts/e2e-story.mjs "$API" "$OUT/e2e-story"
 # accessibility: every screen and tab, WCAG 2.1 A/AA with axe-core, in Arabic and English/French

@@ -53,8 +53,10 @@ export function createServer() {
       const hit = router.match(req.method ?? "GET", url.pathname);
       if (!hit) return send(res, 404, { error: "not_found" });
       const ctx: Ctx = { req, res, params: hit.params, query: url.searchParams, body: {}, correlationId };
-      if (req.method === "POST" || req.method === "PUT") ctx.body = await readJson(req);
       ctx.user = userFromToken(req.headers.authorization);
+      // migration files (base64, up to 10 MB) get a larger body limit, for signed-in users only
+      const bigBody = !!ctx.user && url.pathname.startsWith("/api/migration/");
+      if (req.method === "POST" || req.method === "PUT") ctx.body = await readJson(req, bigBody ? 15_000_000 : undefined);
       if (ctx.user && !(await stillValid(ctx.user))) ctx.user = undefined; // deactivated, or role/organisation changed since sign-in
       if (ctx.user) { // a deactivated account or a changed role ends existing sessions
         const live = (await db().query("SELECT active, role, org_id FROM users WHERE id = $1", [ctx.user.id])).rows[0];

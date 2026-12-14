@@ -1,0 +1,4 @@
+﻿id,kind,parent_id,governorate,name_en,name_ar,name_fr
+RTO-HAM,REGIONAL_TREASURY,TRE-HQ,HAM,Hama Regional Treasury Office,مكتب الخزينة في محافظة حماة,Trésorerie régionale de Hama
+SU-0203-07,SPENDING_UNIT,MIN-0203,HAM,Hama Health Directorate,مديرية صحة حماة,Direction de la santé de Hama
+FC-0203-HAM,CONTROLLER,MIN-0203,HAM,"Financial Controller, Hama",المراقب المالي في حماة,"Contrôleur financier, Hama"

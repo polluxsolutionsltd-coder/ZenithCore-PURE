@@ -1,0 +1,4 @@
+﻿account,debit,credit,memo
+BANK:SY-CBS-TSA-0001,250000000,0,"Treasury Single Account, legacy closing balance"
+ADV:MISSION,1500000,0,Mission advances outstanding
+NET:ACCUMULATED,0,251500000,Accumulated surplus brought forward

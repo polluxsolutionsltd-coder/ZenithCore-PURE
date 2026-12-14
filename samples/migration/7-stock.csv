@@ -1,0 +1,3 @@
+﻿ministry_id,code,name,unit,qty,unit_cost,reorder_level
+MIN-0203,MED-BND-10,"Bandage 10 cm, roll",roll,1200,4500,300
+MIN-0203,MED-ALC-1L,"Medical alcohol 70%, 1 litre",bottle,400,12000,100
