@@ -33,4 +33,6 @@ for f in scripts/e2e-fmis-*.mjs scripts/e2e-grp-*.mjs; do
   [ -e "$f" ] || continue
   run "$(basename "$f" .mjs | sed 's/e2e-//')" "$f" "$API" "$OUT/$(basename "$f" .mjs)"
 done
+# the joined-up story: one budget line through every module, on the same data
+run story scripts/e2e-story.mjs "$API" "$OUT/e2e-story"
 echo "All rehearsals passed."
