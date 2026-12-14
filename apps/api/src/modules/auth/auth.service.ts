@@ -1,12 +1,12 @@
 import { db, tx } from "../../db/index.js";
 import { AuthUser, unauthorized } from "../../lib/http.js";
-import { checkPassword, signToken, verifyToken } from "../../lib/security.js";
+import { checkPasswordAsync, signToken, verifyToken } from "../../lib/security.js";
 import { audit } from "../audit/audit.service.js";
 
 export async function login(username: string, password: string) {
   const r = await db().query("SELECT * FROM users WHERE username = $1 AND active", [String(username ?? "").trim().toLowerCase()]);
   const u = r.rows[0];
-  if (!u || !checkPassword(String(password ?? ""), u.password_hash)) {
+  if (!u || !(await checkPasswordAsync(String(password ?? ""), u.password_hash))) {
     await tx(c => audit(c, { actor: String(username ?? "?"), action: "auth.login_failed", entity: "user", entityId: String(username ?? "?") }));
     throw unauthorized("auth.invalid_credentials");
   }

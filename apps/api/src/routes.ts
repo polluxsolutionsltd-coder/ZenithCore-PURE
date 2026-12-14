@@ -19,7 +19,7 @@ import { createDelegation, listDelegations, revokeDelegation } from "./modules/d
 import { auditSearch, budgetExecution, exceptions, paymentsReport, toCsv } from "./modules/reports/reports.service.js";
 import { cancelReceipt, issueReceipt, listReceipts, revenueSharing, revenueCodes, verifyReceipt } from "./modules/receipts/receipts.service.js";
 import { answerTicket, listTickets, publicBudget, publicRateLimit, questionStatus, submitQuestion } from "./modules/helpdesk/helpdesk.service.js";
-import { approveRun, calculateRun, getRun, listEmployees, listRuns, recordBiometric } from "./modules/payroll/payroll.service.js";
+import { approveRun, calculateRun, getRun, listEmployees, employeeSummary, listRuns, recordBiometric } from "./modules/payroll/payroll.service.js";
 import { deepHealth, metrics } from "./modules/ops/ops.service.js";
 import { decideVirement, listVirements, requestVirement } from "./modules/virements/virements.service.js";
 import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/esign.service.js";
@@ -27,7 +27,7 @@ import { rateTable, redenomination } from "./modules/currency/currency.service.j
 import { load } from "./modules/loaders/loaders.service.js";
 import { packInfo } from "./packs/index.js";
 import { createPosition, decideAction, decideLeave, employee, employees, grades, listActions, listLeave, positions, requestLeave, submitAction } from "./modules/hr/hr.service.js";
-import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, saveCashPlan } from "./modules/releases/releases.service.js";
+import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, releaseMinistries, saveCashPlan } from "./modules/releases/releases.service.js";
 import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
@@ -99,6 +99,7 @@ export function buildRoutes(): Router {
   r.post("/api/warrants", ctx => createWarrant(ctx.user!, ctx.body));
   r.post("/api/warrants/:id/decision", ctx => decideWarrant(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/releases/position", ctx => releasePosition(ctx.user!, ctx.query.get("ministry") ?? undefined));
+  r.get("/api/releases/ministries", ctx => releaseMinistries(ctx.user!));
   r.get("/api/cash-plan", ctx => cashPlanReport(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
   r.post("/api/cash-plan", ctx => saveCashPlan(ctx.user!, ctx.body));
 
@@ -315,7 +316,8 @@ export function buildRoutes(): Router {
   r.post("/api/payroll/runs", ctx => calculateRun(ctx.user!, ctx.body));
   r.get("/api/payroll/runs/:id", ctx => getRun(ctx.user!, id(ctx.params.id)));
   r.post("/api/payroll/runs/:id/approve", ctx => approveRun(ctx.user!, id(ctx.params.id)));
-  r.get("/api/payroll/employees", ctx => listEmployees(ctx.user!));
+  r.get("/api/payroll/employees", ctx => listEmployees(ctx.user!, Number(ctx.query.get("limit") ?? 1000)));
+  r.get("/api/payroll/employees/summary", ctx => employeeSummary(ctx.user!));
   r.post("/api/payroll/employees/:no/biometric", ctx => recordBiometric(ctx.user!, ctx.params.no, ctx.body));
 
   // D5 – operations

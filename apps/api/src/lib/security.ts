@@ -42,6 +42,15 @@ export function checkPassword(pw: string, stored: string): boolean {
   return h.length === want.length && crypto.timingSafeEqual(h, want);
 }
 
+/** As checkPassword, but on the worker thread pool, so a sign-in never blocks other requests. */
+export async function checkPasswordAsync(pw: string, stored: string): Promise<boolean> {
+  const [alg, n, salt, hash] = String(stored ?? "").split("$");
+  if (alg !== "scrypt") return false;
+  const h = await new Promise<Buffer>((ok, ko) => crypto.scrypt(pw, Buffer.from(salt, "base64"), 32, { N: Number(n) }, (e, k) => e ? ko(e) : ok(k)));
+  const want = Buffer.from(hash, "base64");
+  return h.length === want.length && crypto.timingSafeEqual(h, want);
+}
+
 export const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
 /** Deterministic JSON (sorted keys) so hashes are reproducible. */

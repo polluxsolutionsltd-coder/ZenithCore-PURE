@@ -49,17 +49,27 @@ function nodePostgres(max: number): DbPool {
 }
 
 /** Run `fn` inside a transaction; rolls back on any error. */
+/**
+ * Runs fn in a transaction. Work registered with beforeCommit runs last, just before
+ * COMMIT: the audit trail uses it so that its lock (one hash chain for the whole state)
+ * is held for milliseconds at the end, not for the whole of every transaction.
+ */
 export async function tx<T>(fn: (c: Db) => Promise<T>): Promise<T> {
   const c = await db().connect();
+  const hooks: (() => Promise<void>)[] = [];
+  (c as any).beforeCommit = (h: () => Promise<void>) => hooks.push(h);
   try {
     await c.query("BEGIN");
     const r = await fn(c);
+    for (const h of hooks) await h();
     await c.query("COMMIT");
     return r;
   } catch (e) {
     await c.query("ROLLBACK").catch(() => undefined);
     throw e;
   } finally {
+    delete (c as any).beforeCommit;
+    delete (c as any).auditQueue; // entries of a rolled-back transaction are dropped with it
     c.release();
   }
 }

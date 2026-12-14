@@ -22,7 +22,7 @@ export function ReleasesPage({ role }: { role: string }) {
         {TABS.map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t(`wr.tab_${k}`)}</button>)}
       </div>
       {tab === "warrants" && <Warrants role={role} />}
-      {tab === "position" && <Position />}
+      {tab === "position" && <Position role={role} />}
       {tab === "cash" && <CashPlan role={role} />}
     </section>
   );
@@ -111,11 +111,19 @@ function NewWarrant({ onDone }: { onDone: (r: any) => void }) {
   );
 }
 
-function Position() {
+function Position({ role }: { role: string }) {
   const { t, money, name, pct } = useI18n();
-  const pos = useAsync(() => get<any[]>("/api/releases/position"), []);
-  if (!pos.data) return pos.error ? <ErrorNote error={pos.error} /> : <Loading />;
+  // a ministry sees its own lines; national roles pick a ministry (tens of thousands of lines in all)
+  const national = role !== "MINISTRY_APPROVER";
+  const mins = useAsync(() => national ? get<any[]>("/api/releases/ministries") : Promise.resolve([]), []);
+  const [ministry, setMinistry] = useState("");
+  const chosen = ministry || mins.data?.[0]?.id || "";
+  const pos = useAsync(() => !national ? get<any[]>("/api/releases/position") : chosen ? get<any[]>(`/api/releases/position?ministry=${encodeURIComponent(chosen)}`) : Promise.resolve(null), [chosen]);
+  if (!pos.data) return pos.error || mins.error ? <ErrorNote error={pos.error || mins.error} /> : <Loading />;
   return (
+    <div className="stack">
+    {national && <div className="ctrl"><Field label={t("field.ministry")}><select value={chosen} onChange={e => setMinistry(e.target.value)} data-testid="position-ministry">
+      {(mins.data ?? []).map(m => <option key={m.id} value={m.id}>{name(m)}</option>)}</select></Field></div>}
     <div className="tbl"><table data-testid="position">
       <thead><tr><th>{t("bp.line_name")}</th><th className="n">{t("wr.allotment")}</th><th className="n">{t("wr.released")}</th><th>{t("wr.share")}</th><th className="n">{t("wr.reserved")}</th><th className="n">{t("wr.available")}</th></tr></thead>
       <tbody>{pos.data.map(l => {
@@ -132,6 +140,7 @@ function Position() {
         );
       })}</tbody>
     </table></div>
+    </div>
   );
 }
 

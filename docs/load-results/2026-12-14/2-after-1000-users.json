@@ -1,0 +1,252 @@
+{
+  "at": "2026-12-14T19:04:39.108Z",
+  "base": "http://localhost:8080",
+  "users": 1000,
+  "thinkMs": 8000,
+  "rampS": 90,
+  "steadyS": 180,
+  "wallS": 329,
+  "requests": 85927,
+  "perSecond": 261.4,
+  "errors": 0,
+  "errorRate": 0,
+  "p50": 48,
+  "p95": 263,
+  "p99": 407,
+  "endpoints": [
+    {
+      "label": "notifications",
+      "count": 27024,
+      "p50": 26,
+      "p95": 126,
+      "p99": 203,
+      "max": 314,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "doc.view",
+      "count": 13357,
+      "p50": 83,
+      "p95": 426,
+      "p99": 634,
+      "max": 1150,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "inbox",
+      "count": 8145,
+      "p50": 57,
+      "p95": 215,
+      "p99": 341,
+      "max": 492,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "doc.create",
+      "count": 8071,
+      "p50": 97,
+      "p95": 255,
+      "p99": 328,
+      "max": 494,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "doc.submit",
+      "count": 8071,
+      "p50": 117,
+      "p95": 281,
+      "p99": 349,
+      "max": 539,
+      "errors": 0,
+      "conflicts": 27,
+      "other4xx": {}
+    },
+    {
+      "label": "doc.list",
+      "count": 5397,
+      "p50": 31,
+      "p95": 163,
+      "p99": 257,
+      "max": 377,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "report.execution",
+      "count": 5121,
+      "p50": 24,
+      "p95": 127,
+      "p99": 199,
+      "max": 384,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "doc.approve",
+      "count": 3023,
+      "p50": 135,
+      "p95": 274,
+      "p99": 339,
+      "max": 454,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {
+        "403": 13
+      }
+    },
+    {
+      "label": "doc.approve_rto",
+      "count": 2796,
+      "p50": 99,
+      "p95": 266,
+      "p99": 345,
+      "max": 475,
+      "errors": 0,
+      "conflicts": 1635,
+      "other4xx": {
+        "403": 22
+      }
+    },
+    {
+      "label": "doc.visa",
+      "count": 1206,
+      "p50": 142,
+      "p95": 280,
+      "p99": 350,
+      "max": 419,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {
+        "403": 2
+      }
+    },
+    {
+      "label": "doc.authorise",
+      "count": 1120,
+      "p50": 145,
+      "p95": 286,
+      "p99": 347,
+      "max": 409,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {
+        "403": 90
+      }
+    },
+    {
+      "label": "login",
+      "count": 1000,
+      "p50": 44,
+      "p95": 238,
+      "p99": 436,
+      "max": 851,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "budget.lines",
+      "count": 620,
+      "p50": 4,
+      "p95": 7,
+      "p99": 14,
+      "max": 33,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "audit.list",
+      "count": 436,
+      "p50": 35,
+      "p95": 131,
+      "p99": 206,
+      "max": 230,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "audit.search",
+      "count": 419,
+      "p50": 41,
+      "p95": 131,
+      "p99": 204,
+      "max": 263,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    },
+    {
+      "label": "releases.position",
+      "count": 121,
+      "p50": 311,
+      "p95": 477,
+      "p99": 553,
+      "max": 569,
+      "errors": 0,
+      "conflicts": 0,
+      "other4xx": {}
+    }
+  ],
+  "jobs": [
+    {
+      "name": "Payroll: Ministry of Education, whole month",
+      "seconds": 7.38,
+      "status": 200,
+      "note": "442,518 paid, 7,502 excluded"
+    },
+    {
+      "name": "Payroll: Ministry of Health, whole month",
+      "seconds": 1.68,
+      "status": 200,
+      "note": "120,018 paid"
+    },
+    {
+      "name": "Budget execution report, whole state (Treasury HQ)",
+      "seconds": 0.61,
+      "status": 200,
+      "note": "48,027 lines"
+    },
+    {
+      "name": "Trial balance, year to date",
+      "seconds": 1.03,
+      "status": 200,
+      "note": ""
+    },
+    {
+      "name": "Cash statement (IPSAS cash basis)",
+      "seconds": 1.35,
+      "status": 200,
+      "note": ""
+    },
+    {
+      "name": "Budget versus actual statement",
+      "seconds": 2.27,
+      "status": 200,
+      "note": ""
+    },
+    {
+      "name": "Payments report, last 30 days",
+      "seconds": 1.33,
+      "status": 200,
+      "note": "81,919 payments"
+    },
+    {
+      "name": "Audit trail integrity check, whole chain",
+      "seconds": 30.84,
+      "status": 200,
+      "note": "valid, 4,738,456 entries"
+    }
+  ]
+}

@@ -19,9 +19,10 @@ export function SyriaBadge() {
 export function VirementsPage({ role }: { role: string }) {
   const { t, money, date, name, pct } = useI18n();
   const list = useAsync(() => get<any[]>("/api/virements"), []);
-  const lines = useAsync(() => get<any[]>("/api/budget-lines"), []);
-  const rules = useAsync(() => get<any>("/api/rules"), []);
   const canRequest = ["SPENDING_UNIT", "MINISTRY_APPROVER"].includes(role);
+  // only those who request a virement need their lines (national roles would load every line of the state)
+  const lines = useAsync(() => canRequest ? get<any[]>("/api/budget-lines") : Promise.resolve([]), []);
+  const rules = useAsync(() => get<any>("/api/rules"), []);
   const [f, setF] = useState({ fromLine: "", toLine: "", amount: "", reason: "" });
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [error, setError] = useState<any>(null);

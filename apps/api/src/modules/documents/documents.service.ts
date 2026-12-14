@@ -382,21 +382,71 @@ export async function getDocument(u: AuthUser, id: number) {
     actingFor: delegatedFrom && delegatedFrom.id !== u.id ? { username: delegatedFrom.username, name: delegatedFrom.name } : null };
 }
 
+/** The statuses in which each role has something to do: the inbox looks only at those. */
+const INBOX_STATUSES: Record<string, string[]> = {
+  SPENDING_UNIT: ["DRAFT"], MINISTRY_APPROVER: ["SUBMITTED"], FIN_CONTROLLER: ["AWAITING_VISA"], REGIONAL_TREASURY: ["AWAITING_RTO"], TREASURY_HQ: ["AWAITING_HQ"],
+};
+
+/**
+ * The 200 most recently changed requests the user may see; the inbox and "mine" are
+ * filtered in the query itself, so at national volumes nothing waiting is missed
+ * because newer requests from elsewhere fill the list.
+ */
 export async function listDocuments(u: AuthUser, scope: string) {
   const c = db();
   const ids = await identities(c, u);
   const f = visibleTo(ids, "d", 1);
+  const vals = [...f.vals];
+  let extra = "";
+  if (scope === "inbox") {
+    const statuses = [...new Set(ids.flatMap(i => INBOX_STATUSES[i.role] ?? []))];
+    if (!statuses.length) return [];
+    extra = ` AND d.status IN (${statuses.map(s => { vals.push(s); return "$" + vals.length; }).join(",")})`;
+  } else if (scope === "mine") {
+    vals.push(u.id);
+    extra = ` AND d.created_by = $${vals.length}`;
+  }
   const r = await c.query(
     `SELECT d.id, d.ref, d.status, d.route, d.version, d.amount::float8 AS amount, d.supplier_name, d.description, d.budget_line_id, d.spending_unit_id, d.ministry_id, d.rto_id,
             d.visa_required, d.created_by, d.updated_at, o.name_en AS unit_en, o.name_ar AS unit_ar, o.name_fr AS unit_fr
-       FROM documents d JOIN orgs o ON o.id = d.spending_unit_id WHERE ${f.sql} ORDER BY d.updated_at DESC LIMIT 200`, f.vals);
-  if (scope === "inbox") {
-    const out: any[] = [];
-    for (const d of r.rows) if ((await allowedActions(c, u, d, ids)).some(a => a !== "amend")) out.push(d);
-    return out;
-  }
-  if (scope === "mine") return r.rows.filter(d => d.created_by === u.id);
+       FROM documents d JOIN orgs o ON o.id = d.spending_unit_id WHERE (${f.sql})${extra} ORDER BY d.updated_at DESC LIMIT 200`, vals);
+  if (scope === "inbox") return inboxOnly(c, u, ids, r.rows);
   return r.rows;
+}
+
+/**
+ * The same test as allowedActions (minus "amend"), for a whole list in two queries rather
+ * than one or two per request: an approver's inbox at national volumes holds thousands.
+ */
+async function inboxOnly(c: Db, u: AuthUser, ids: Identity[], rows: any[]) {
+  if (!rows.length) return rows;
+  const fcMinistry = new Map<string, string>();
+  const fcOrgs = [...new Set(ids.filter(i => i.role === "FIN_CONTROLLER").map(i => i.orgId))];
+  if (fcOrgs.length) for (const o of (await c.query(`SELECT id, parent_id FROM orgs WHERE id IN (${fcOrgs.map((_, i) => "$" + (i + 1)).join(",")})`, fcOrgs)).rows) fcMinistry.set(o.id, o.parent_id);
+  const decided = new Map<number, Set<string>>(); // request -> steps this person already decided
+  const docIds = rows.map(d => d.id);
+  for (const a of (await c.query(`SELECT document_id, step FROM approvals WHERE document_id IN (${docIds.map((_, i) => "$" + (i + 2)).join(",")}) AND step <> 'SPENDING_UNIT' AND (actor_id = $1 OR on_behalf_of = $1)`, [u.id, ...docIds])).rows) {
+    if (!decided.has(a.document_id)) decided.set(a.document_id, new Set());
+    decided.get(a.document_id)!.add(a.step);
+  }
+  const actor = (id: Identity, d: any) => {
+    const s = STEPS[d.status];
+    if (!s || s.role !== id.role) return false;
+    switch (id.role) {
+      case "MINISTRY_APPROVER": return id.orgId === d.ministry_id;
+      case "FIN_CONTROLLER": return fcMinistry.get(id.orgId) === d.ministry_id;
+      case "REGIONAL_TREASURY": return id.orgId === d.rto_id;
+      case "TREASURY_HQ": return true;
+      default: return false;
+    }
+  };
+  return rows.filter(d => {
+    if (d.status === "DRAFT") return u.role === "SPENDING_UNIT" && u.orgId === d.spending_unit_id;
+    if (!STEPS[d.status] || !ids.some(id => actor(id, d))) return false;
+    const steps = decided.get(d.id);
+    const already = (steps && [...steps].some(st => st !== STEPS[d.status].step)) || d.created_by === u.id;
+    return !already;
+  });
 }
 
 /** Visibility for a user and the people who delegated to them. */

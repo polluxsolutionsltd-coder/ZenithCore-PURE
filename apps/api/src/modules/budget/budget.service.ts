@@ -46,10 +46,17 @@ export async function lineAvailability(c: Db, lineId: string, excludeDocId?: num
 export async function listLines(u: AuthUser, year?: number) {
   const f = scopeFilter(u, "b", 2);
   const yearSql = year && Number.isInteger(year) ? "b.year = $1" : "b.year <= $1";
+  // what each line holds, grouped once per source (the arithmetic of line_reserved)
   const r = await db().query(
-    `SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released,
-            line_reserved(b.id)::float8 AS reserved
-       FROM budget_lines b WHERE ${yearSql} AND ${f.sql} ORDER BY b.id`,
+    `WITH bl AS (SELECT * FROM budget_lines b WHERE ${yearSql} AND ${f.sql}),
+          d AS (SELECT d.budget_line_id AS id, SUM(d.amount) AS amt FROM documents d LEFT JOIN commitments k ON k.id = d.commitment_id
+                 WHERE d.budget_line_id IN (SELECT id FROM bl) AND d.status IN ('SUBMITTED','AWAITING_VISA','AWAITING_RTO','AWAITING_HQ','AUTHORISED')
+                   AND (k.id IS NULL OR k.status NOT IN ('PENDING_VISA','ACTIVE')) GROUP BY d.budget_line_id),
+          k AS (SELECT k.budget_line_id AS id, SUM(k.amount) AS amt FROM commitments k
+                 WHERE k.budget_line_id IN (SELECT id FROM bl) AND k.status IN ('PENDING_VISA','ACTIVE') GROUP BY k.budget_line_id)
+     SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released,
+            (COALESCE(d.amt, 0) + COALESCE(k.amt, 0))::float8 AS reserved
+       FROM bl b LEFT JOIN d ON d.id = b.id LEFT JOIN k ON k.id = b.id ORDER BY b.id`,
     [year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
   );
   return r.rows.map(x => ({ ...x, available: (x.released === null ? x.allotment : Math.min(x.released, x.allotment)) - x.reserved }));

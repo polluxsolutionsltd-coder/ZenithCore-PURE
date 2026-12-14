@@ -1385,6 +1385,7 @@ const en: Dict = {
   "error.auth.password_reused": "Choose a password not used in your last {n} changes.",
   "error.auth.reason_required": "Give a reason of at least 10 characters.",
   "sec.policy_now_no_expiry": "Policy now: passwords of {min} characters or more, last {n} not reused, no forced change; two-step sign-in required for: {roles}.",
+  "pr.lines_shown": "Showing every excluded employee and the first included ones: {n} of {total} lines.",
 };
 
 const ar: Dict = {
@@ -2769,6 +2770,7 @@ const ar: Dict = {
   "error.auth.password_reused": "اختر كلمة مرور لم تُستعمل في آخر {n} تغييرات.",
   "error.auth.reason_required": "اذكر سبباً لا يقل عن 10 أحرف.",
   "sec.policy_now_no_expiry": "السياسة الحالية: كلمات مرور من {min} محارف أو أكثر، ولا يُكرر آخر {n} منها، ولا تغيير إلزامي دوري؛ والدخول بخطوتين مطلوب لـ: {roles}.",
+  "pr.lines_shown": "يُعرض كل موظف مستبعد وأوائل المشمولين: {n} من أصل {total} سطراً.",
 };
 
 const fr: Dict = {
@@ -4153,6 +4155,7 @@ const fr: Dict = {
   "error.auth.password_reused": "Choisissez un mot de passe non utilisé lors de vos {n} derniers changements.",
   "error.auth.reason_required": "Indiquez un motif d’au moins 10 caractères.",
   "sec.policy_now_no_expiry": "Politique actuelle : mots de passe d’au moins {min} caractères, les {n} derniers non réutilisés, pas de changement imposé ; deux étapes requises pour : {roles}.",
+  "pr.lines_shown": "Affichage de tous les agents exclus et des premiers inclus : {n} lignes sur {total}.",
 };
 
 export const MESSAGES: Record<Lang, Dict> = { ar, en, fr };

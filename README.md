@@ -152,6 +152,7 @@ Open the CBS sandbox (`http://localhost:8090/sandbox`) next to ZenithCore. It is
 ## D5 demonstration script (security, accessibility, connectivity, resilience)
 
 1. **Security:** two-step sign-in with an authenticator app (TOTP, RFC 6238), with recovery codes, required by role under the `SECURITY` rule; password length, history and age set in the same rule; sign out everywhere; an access review for administrators and auditors (screen *Security*); five wrong passwords or codes lock an account for 15 minutes (`LOGIN_MAX_FAILED`, `LOGIN_LOCK_MINUTES`); forced change of temporary passwords; security headers (CSP, frame denial, no-sniff, HSTS behind TLS). In production the API **refuses to start** with a weak `JWT_SECRET`, with `DEMO_MODE` on, or without its own `MOAD_API_KEY` and `RECEIPT_SECRET` (`lib/config.ts`). See `docs/security.md`.
+1. **Performance at national scale:** a synthetic national dataset (`npm run load:generate`) and a load test with every role at once (`npm run load:run`); 1,000 virtual users at 261 requests per second with no errors and p95 263 ms on a 2-vCPU test machine; budget execution kept as running totals per line. See `docs/performance.md`.
 2. **Three languages and accessibility:** switch Arabic ↔ English ↔ French on any screen; Arabic is right-to-left throughout. Keyboard only: *Tab* lands first on "Skip to content"; every control has a label; status messages are announced. See `docs/accessibility.md`.
 3. **Low connectivity:** as `su.health`, switch the browser offline (DevTools → Network → Offline). The app still opens (service worker). Save a new request: it is queued on the device with its own idempotency key. Go back online: it is sent once, even if the connection drops mid-way.
 4. **Monitoring:** `GET /api/health/deep` (database, migrations, audit chain, CBS link, dead letters) for the load balancer; `GET /api/metrics` (Prometheus format, protected by `METRICS_TOKEN`) for request counts, errors and latency.
@@ -170,6 +171,7 @@ Open the CBS sandbox (`http://localhost:8090/sandbox`) next to ZenithCore. It is
 | File | Contents |
 |---|---|
 | `docs/security.md` | Authentication, authorisation, secrets, headers, audit, hardening checklist |
+| `docs/performance.md` | Load test at national scale (1.2 million requests, 1.5 million employees, 1,000 concurrent users): method, results, what was fixed, limits |
 | `docs/accessibility.md` | What is covered (keyboard, labels, RTL, contrast) and how it is checked |
 | `docs/ha-dr-runbook.md` | Physical primary and DR sites, RPO/RTO, backup, failover and failback steps |
 | `docs/data-migration.md` | Loaders, validation, reconciliation of migrated balances |

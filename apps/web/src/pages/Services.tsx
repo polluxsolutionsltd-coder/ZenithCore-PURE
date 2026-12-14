@@ -166,13 +166,14 @@ export function HelpdeskPage({ canAnswer }: { canAnswer: boolean }) {
 export function PayrollPage({ role }: { role: string }) {
   const { t, money, date, name, num, pct } = useI18n();
   const runs = useAsync(() => get<any[]>("/api/payroll/runs"), []);
-  const emps = useAsync(() => get<any[]>("/api/payroll/employees"), []);
+  const emps = useAsync(() => get<any[]>("/api/payroll/employees?limit=200"), []);
+  const empSum = useAsync(() => get<any>("/api/payroll/employees/summary"), []);
   const [sel, setSel] = useState<number | null>(null);
   const run = useAsync(() => (sel ? get(`/api/payroll/runs/${sel}`) : Promise.resolve(null)), [sel]);
   const [f, setF] = useState({ period: new Date().toISOString().slice(0, 7), ministryId: "MIN-0203" });
   const [error, setError] = useState<any>(null);
-  const act = async (fn: () => Promise<any>) => { setError(null); try { await fn(); runs.reload(); run.reload(); emps.reload(); } catch (err) { setError(err); } };
-  const enrolled = (emps.data ?? []).filter(e => e.biometric_enrolled).length;
+  const act = async (fn: () => Promise<any>) => { setError(null); try { await fn(); runs.reload(); run.reload(); emps.reload(); empSum.reload(); } catch (err) { setError(err); } };
+
   return (
     <section className="view">
       <h1>{t("pr.title")}</h1>
@@ -213,12 +214,13 @@ export function PayrollPage({ role }: { role: string }) {
                   <td>{l.included ? <span className="chip ok">{t("pr.included")}</span> : <span className="chip bad">{t(`moad.${l.exclusion}`)}</span>}</td></tr>
               ))}</tbody>
             </table></div>
+            {run.data.linesShown < run.data.linesTotal && <div className="small muted" data-testid="run-lines-shown">{t("pr.lines_shown", { n: num(run.data.linesShown), total: num(run.data.linesTotal) })}</div>}
           </div>
         ) : <div className="panel muted">{t("pr.pick")}</div>}
       </div>
       <div className="panel stack">
         <div className="eyebrow">{t("pr.biometric")}</div>
-        <p>{t("pr.enrolled", { n: enrolled, total: (emps.data ?? []).length })}</p>
+        <p>{t("pr.enrolled", { n: empSum.data?.enrolled ?? 0, total: empSum.data?.total ?? 0 })}</p>
         <div className="tbl"><table>
           <thead><tr><th>{t("int.employee")}</th><th>{t("field.ministry")}</th><th>{t("pr.biometric")}</th></tr></thead>
           <tbody>{(emps.data ?? []).filter(e => !e.biometric_enrolled).map(e => (

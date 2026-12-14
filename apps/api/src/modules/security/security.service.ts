@@ -13,7 +13,7 @@
  */
 import { db, tx, Db } from "../../db/index.js";
 import { AppError, AuthUser, badRequest, conflict, forbidden, notFound, unauthorized } from "../../lib/http.js";
-import { checkPassword, hashPassword, signToken, verifyToken } from "../../lib/security.js";
+import { checkPasswordAsync, hashPassword, signToken, verifyToken } from "../../lib/security.js";
 import { decryptSecret, encryptSecret, hashRecovery, newSecret, otpauthUri, recoveryCodes, verifyCode } from "../../lib/totp.js";
 import { audit } from "../audit/audit.service.js";
 import { getRule } from "../rules/rules.service.js";
@@ -139,7 +139,7 @@ export async function disableMfa(u: AuthUser, input: { password: string; code: s
   return tx(async c => {
     const r = (await c.query("SELECT * FROM users WHERE id = $1 FOR UPDATE", [u.id])).rows[0];
     if (!r.totp_enabled_at) throw conflict("auth.mfa_not_enabled");
-    if (!checkPassword(String(input.password ?? ""), r.password_hash)) throw badRequest("auth.wrong_password");
+    if (!(await checkPasswordAsync(String(input.password ?? ""), r.password_hash))) throw badRequest("auth.wrong_password");
     if (verifyCode(decryptSecret(r.totp_secret), String(input.code ?? "")) === null) throw badRequest("auth.invalid_code");
     await c.query("UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_counter = NULL, recovery_codes = NULL WHERE id = $1", [u.id]);
     await audit(c, { actor: u.username, action: "auth.mfa_disabled", entity: "user", entityId: u.id });
@@ -176,14 +176,14 @@ export async function passwordProblem(c: Db, userId: number, username: string, p
   if (rule.passwordHistory > 0) {
     const old = (await c.query("SELECT hash FROM password_history WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2", [userId, rule.passwordHistory])).rows;
     const current = (await c.query("SELECT password_hash FROM users WHERE id = $1", [userId])).rows[0]?.password_hash;
-    if ([current, ...old.map((o: any) => o.hash)].some(h => h && checkPassword(pw, h))) return { code: "auth.password_reused", params: { n: rule.passwordHistory } };
+    if ((await Promise.all([current, ...old.map((o: any) => o.hash)].map(h => h ? checkPasswordAsync(pw, h) : false))).some(Boolean)) return { code: "auth.password_reused", params: { n: rule.passwordHistory } };
   }
   return null;
 }
 
 export async function changePassword(u: AuthUser, current: string, next: string) {
   const row = (await db().query("SELECT * FROM users WHERE id = $1", [u.id])).rows[0];
-  if (!row || !checkPassword(String(current ?? ""), row.password_hash)) throw badRequest("auth.wrong_password");
+  if (!row || !(await checkPasswordAsync(String(current ?? ""), row.password_hash))) throw badRequest("auth.wrong_password");
   const rule = await securityRule();
   return tx(async c => {
     const problem = await passwordProblem(c, u.id, u.username, next, rule);

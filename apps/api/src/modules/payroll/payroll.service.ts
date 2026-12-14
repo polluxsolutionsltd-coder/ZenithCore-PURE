@@ -59,8 +59,13 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
       `INSERT INTO payroll_runs (period, ministry_id, status, employees, excluded, total_net, total_gross, total_tax, tax_rule, created_by)
        VALUES ($1,$2,'CALCULATED',$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [input.period, m.id, included.length, lines.length - included.length, total, totalGross, totalTax, taxRule ? JSON.stringify(taxRule) : null, u.username])).rows[0];
-    for (const l of lines) {
-      await c.query("INSERT INTO payroll_run_lines (run_id, employee_no, gross, tax, net, included, exclusion) VALUES ($1,$2,$3,$4,$5,$6,$7)", [run.id, l.no, l.gross, l.tax, l.net, !l.exclusion, l.exclusion]);
+    // in blocks of 5,000 rows: a ministry of 450,000 civil servants is one statement per block, not one per person
+    for (let i = 0; i < lines.length; i += 5000) {
+      const b = lines.slice(i, i + 5000);
+      await c.query(
+        `INSERT INTO payroll_run_lines (run_id, employee_no, gross, tax, net, included, exclusion)
+         SELECT $1, * FROM unnest($2::text[], $3::numeric[], $4::numeric[], $5::numeric[], $6::boolean[], $7::text[])`,
+        [run.id, b.map(l => l.no), b.map(l => l.gross), b.map(l => l.tax), b.map(l => l.net), b.map(l => !l.exclusion), b.map(l => l.exclusion)]);
     }
     await audit(c, { actor: u.username, action: "payroll.calculate", entity: "payroll_run", entityId: run.id, data: { period: input.period, ministry: m.id, employees: included.length, excluded: lines.length - included.length, total, totalGross, totalTax } });
     return { id: run.id, employees: included.length, excluded: lines.length - included.length, total, totalGross, totalTax, taxRule };
@@ -91,17 +96,34 @@ export async function getRun(u: AuthUser, id: number) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   const run = (await db().query("SELECT *, total_net::float8 AS total_net, total_gross::float8 AS total_gross, total_tax::float8 AS total_tax FROM payroll_runs WHERE id = $1", [id])).rows[0];
   if (!run) throw notFound();
+  // every excluded line (they need attention), then the first included ones: a national
+  // ministry's run has hundreds of thousands of lines, which no screen shows at once
   const lines = (await db().query(
     `SELECT l.employee_no, l.gross::float8 AS gross, l.tax::float8 AS tax, l.net::float8 AS net, l.included, l.exclusion, p.full_name_ar, p.biometric_enrolled
-       FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no WHERE l.run_id = $1 ORDER BY l.included, l.employee_no`, [id])).rows;
-  return { ...run, lines };
+       FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no WHERE l.run_id = $1 AND NOT l.included
+     UNION ALL
+     (SELECT l.employee_no, l.gross::float8, l.tax::float8, l.net::float8, l.included, l.exclusion, p.full_name_ar, p.biometric_enrolled
+        FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no WHERE l.run_id = $1 AND l.included ORDER BY l.employee_no LIMIT $2)
+     ORDER BY included, employee_no`, [id, RUN_LINES_SHOWN])).rows;
+  const total = Number(run.employees) + Number(run.excluded);
+  return { ...run, lines, linesTotal: total, linesShown: lines.length };
 }
 
-export async function listEmployees(u: AuthUser) {
+const RUN_LINES_SHOWN = 500;
+
+/** Employees, those still to enrol first; at most `limit` (national payrolls run to millions). */
+export async function listEmployees(u: AuthUser, limit = 1000) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   return (await db().query(
     `SELECT employee_no, full_name_ar, ministry_id, position_id, monthly_gross::float8 AS monthly_gross, monthly_net::float8 AS monthly_net, paid_via_module, biometric_enrolled, biometric_at
-       FROM payroll_employees WHERE active ORDER BY employee_no`)).rows;
+       FROM payroll_employees WHERE active ORDER BY biometric_enrolled, employee_no LIMIT $1`, [Math.min(Math.max(1, limit || 1000), 5000)])).rows;
+}
+
+/** How many active employees there are and how many have enrolled their biometrics. */
+export async function employeeSummary(u: AuthUser) {
+  if (!VIEWERS.includes(u.role)) throw forbidden();
+  const r = (await db().query("SELECT count(*)::int AS total, count(*) FILTER (WHERE biometric_enrolled)::int AS enrolled FROM payroll_employees WHERE active")).rows[0];
+  return r;
 }
 
 /** Records that an employee's biometrics were captured (the template itself stays in the enrolment system). */

@@ -12,22 +12,39 @@ export interface AuditEntry {
   data?: Record<string, any>;
 }
 
-function entryHash(prev: string, ts: string, e: { actor: string; action: string; entity: string; entity_id: string; data: any }) {
+export function entryHash(prev: string, ts: string, e: { actor: string; action: string; entity: string; entity_id: string; data: any }) {
   return sha256(prev + "|" + ts + "|" + canonical({ actor: e.actor, action: e.action, entity: e.entity, entity_id: e.entity_id, data: e.data }));
 }
 
-/** Appends to the hash-chained audit log. Must run inside the caller's transaction. */
-export async function audit(c: Db, e: AuditEntry) {
+type Pending = { ts: string; actor: string; action: string; entity: string; entity_id: string; data: any };
+
+/** Writes entries to the chain: takes the chain lock, then links each to the one before. */
+async function append(c: Db, rows: Pending[]) {
   await c.query("SELECT pg_advisory_xact_lock($1)", [AUDIT_LOCK]);
   const last = await c.query("SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1");
-  const prev = last.rows[0]?.hash ?? GENESIS;
-  const ts = new Date().toISOString();
-  const row = { actor: e.actor, action: e.action, entity: e.entity, entity_id: String(e.entityId), data: e.data ?? {} };
-  const hash = entryHash(prev, ts, row);
-  await c.query(
-    "INSERT INTO audit_log (ts, actor, action, entity, entity_id, data, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-    [ts, row.actor, row.action, row.entity, row.entity_id, row.data, prev, hash],
-  );
+  let prev = last.rows[0]?.hash ?? GENESIS;
+  for (const row of rows) {
+    const hash = entryHash(prev, row.ts, row);
+    await c.query(
+      "INSERT INTO audit_log (ts, actor, action, entity, entity_id, data, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+      [row.ts, row.actor, row.action, row.entity, row.entity_id, row.data, prev, hash],
+    );
+    prev = hash;
+  }
+}
+
+/**
+ * Records an entry in the hash-chained audit log, in the caller's transaction. Inside tx()
+ * the entries are linked into the chain just before COMMIT, so the chain lock is held only
+ * for that moment; they commit or roll back with the rest of the transaction either way.
+ */
+export async function audit(c: Db, e: AuditEntry) {
+  const row: Pending = { ts: new Date().toISOString(), actor: e.actor, action: e.action, entity: e.entity, entity_id: String(e.entityId), data: e.data ?? {} };
+  const hook = (c as any).beforeCommit as ((h: () => Promise<void>) => void) | undefined;
+  if (!hook) return append(c, [row]);
+  const queue: Pending[] = (c as any).auditQueue ??= [];
+  if (!queue.length) hook(async () => { const q = queue.splice(0); delete (c as any).auditQueue; await append(c, q); });
+  queue.push(row);
 }
 
 export async function listAudit(entity?: string, entityId?: string, limit = 200) {
@@ -43,16 +60,23 @@ export async function listAudit(entity?: string, entityId?: string, limit = 200)
   return r.rows;
 }
 
-/** Recomputes the whole chain; reports the first broken entry if any. */
+/**
+ * Recomputes the whole chain; reports the first broken entry if any. Reads the log in
+ * pages, so memory stays flat at national volumes (millions of entries a year).
+ */
 export async function verifyChain() {
-  const r = await db().query("SELECT id, ts, actor, action, entity, entity_id, data, prev_hash, hash FROM audit_log ORDER BY id");
-  let prev = GENESIS;
-  for (const row of r.rows) {
-    const ts = new Date(row.ts).toISOString();
-    if (row.prev_hash !== prev || entryHash(prev, ts, row) !== row.hash) {
-      return { valid: false, entries: r.rows.length, brokenAt: Number(row.id) };
+  let prev = GENESIS, after = 0, entries = 0;
+  for (;;) {
+    const r = await db().query("SELECT id, ts, actor, action, entity, entity_id, data, prev_hash, hash FROM audit_log WHERE id > $1 ORDER BY id LIMIT 5000", [after]);
+    if (!r.rows.length) break;
+    for (const row of r.rows) {
+      entries++;
+      const ts = new Date(row.ts).toISOString();
+      if (row.prev_hash !== prev || entryHash(prev, ts, row) !== row.hash) return { valid: false, entries, brokenAt: Number(row.id) };
+      prev = row.hash;
     }
-    prev = row.hash;
+    after = Number(r.rows[r.rows.length - 1].id);
+    await new Promise(res => setImmediate(res)); // let other requests through between pages
   }
-  return { valid: true, entries: r.rows.length, lastHash: prev };
+  return { valid: true, entries, lastHash: prev };
 }

@@ -21,13 +21,16 @@ export function toCsv(rows: any[], columns: string[]): string {
 /** Budget execution by line: allotment, in approval, authorised, committed (open commitments not yet drawn), paid, available. */
 export async function budgetExecution(u: AuthUser) {
   const f = scopeFilter(u, "b", 1);
+  // requests and payments come from the running totals the database keeps per line
+  // (migration 014); commitments, a much smaller table, are added up here
   return (await db().query(
-    `SELECT b.id AS line, b.ministry_id, b.spending_unit_id, b.economic, b.programme, b.name_en, b.name_ar, b.name_fr, b.currency, b.allotment::float8 AS allotment, b.released::float8 AS released, COALESCE(b.original_allotment, b.allotment)::float8 AS original_allotment,
-            COALESCE((SELECT SUM(d.amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status IN ('SUBMITTED','AWAITING_VISA','AWAITING_RTO','AWAITING_HQ')), 0)::float8 AS in_approval,
-            COALESCE((SELECT SUM(d.amount) FROM documents d WHERE d.budget_line_id = b.id AND d.status = 'AUTHORISED'), 0)::float8 AS authorised,
-            COALESCE((SELECT SUM(k.amount - commitment_consumed(k.id)) FROM commitments k WHERE k.budget_line_id = b.id AND k.status IN ('PENDING_VISA','ACTIVE')), 0)::float8 AS committed,
-            COALESCE((SELECT SUM(p.amount) FROM payment_orders p JOIN documents d ON d.id = p.document_id WHERE d.budget_line_id = b.id AND p.status = 'SETTLED'), 0)::float8 AS paid
-       FROM budget_lines b WHERE ${f.sql} ORDER BY b.id`, f.vals)).rows
+    `WITH bl AS (SELECT * FROM budget_lines b WHERE ${f.sql}),
+          k AS (SELECT k.budget_line_id AS id, SUM(k.amount - commitment_consumed(k.id)) AS committed
+                  FROM commitments k WHERE k.status IN ('PENDING_VISA','ACTIVE') AND k.budget_line_id IN (SELECT id FROM bl) GROUP BY k.budget_line_id)
+     SELECT b.id AS line, b.ministry_id, b.spending_unit_id, b.economic, b.programme, b.name_en, b.name_ar, b.name_fr, b.currency, b.allotment::float8 AS allotment, b.released::float8 AS released, COALESCE(b.original_allotment, b.allotment)::float8 AS original_allotment,
+            COALESCE(t.in_approval, 0)::float8 AS in_approval, COALESCE(t.authorised, 0)::float8 AS authorised,
+            COALESCE(k.committed, 0)::float8 AS committed, COALESCE(t.paid, 0)::float8 AS paid
+       FROM bl b LEFT JOIN budget_line_totals t ON t.budget_line_id = b.id LEFT JOIN k ON k.id = b.id ORDER BY b.id`, f.vals)).rows
     .map(r => ({ ...r, available: (r.released === null ? r.allotment : Math.min(r.released, r.allotment)) - r.in_approval - r.authorised - r.committed, execution: r.allotment ? r.paid / r.allotment : 0 }));
 }
 

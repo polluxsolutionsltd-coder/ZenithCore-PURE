@@ -4,7 +4,7 @@
 import crypto from "node:crypto";
 import { db, tx } from "../../db/index.js";
 import { AppError, AuthUser, badRequest, conflict, forbidden, notFound, unauthorized } from "../../lib/http.js";
-import { checkPassword, hashPassword, signToken } from "../../lib/security.js";
+import { checkPasswordAsync, hashPassword, signToken } from "../../lib/security.js";
 import { audit } from "../audit/audit.service.js";
 import { profile } from "../auth/auth.service.js";
 import { afterPassword, failAttempt } from "../security/security.service.js";
@@ -32,7 +32,7 @@ export async function login(username: string, password: string) {
     await tx(c => audit(c, { actor: name, action: "auth.login_locked", entity: "user", entityId: u.id }));
     throw new AppError(423, "auth.locked", undefined, { until: u.locked_until });
   }
-  if (!u || !checkPassword(String(password ?? ""), u.password_hash)) {
+  if (!u || !(await checkPasswordAsync(String(password ?? ""), u.password_hash))) {
     await tx(async c => {
       if (u) await failAttempt(c, u, "auth.login_failed");
       else await audit(c, { actor: name || "?", action: "auth.login_failed", entity: "user", entityId: name || "?" });

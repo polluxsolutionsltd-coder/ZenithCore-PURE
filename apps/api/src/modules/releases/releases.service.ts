@@ -127,15 +127,30 @@ export async function listWarrants(u: AuthUser) {
   return out;
 }
 
+/** The ministries whose release position the user may look at (the national roles pick one). */
+export async function releaseMinistries(u: AuthUser) {
+  if (!READERS.includes(u.role)) throw forbidden();
+  const own = u.role === "MINISTRY_APPROVER";
+  return (await db().query(`SELECT id, name_en, name_ar, name_fr FROM orgs WHERE kind = 'MINISTRY' ${own ? "AND id = $1" : ""} ORDER BY id`, own ? [u.orgId] : [])).rows;
+}
+
 /** Release position of every current-year line of a ministry (or all, for MoF and Treasury). */
 export async function releasePosition(u: AuthUser, ministryId?: string) {
   if (!READERS.includes(u.role)) throw forbidden();
   const m = u.role === "MINISTRY_APPROVER" ? u.orgId : ministryId;
+  // grouped once per source (the same arithmetic as line_reserved), not looked up line by line
   const rows = (await db().query(
-    `SELECT b.id, b.ministry_id, b.name_en, b.name_ar, b.name_fr, b.currency, b.allotment::float8 AS allotment, b.released::float8 AS released,
-            line_reserved(b.id)::float8 AS reserved,
-            COALESCE((SELECT SUM(wl.amount) FROM warrant_lines wl JOIN warrants w ON w.id = wl.warrant_id WHERE wl.budget_line_id = b.id AND w.status = 'SUBMITTED'), 0)::float8 AS pending
-       FROM budget_lines b WHERE b.year = $1 ${m ? "AND b.ministry_id = $2" : ""} ORDER BY b.ministry_id, b.id`,
+    `WITH bl AS (SELECT * FROM budget_lines b WHERE b.year = $1 ${m ? "AND b.ministry_id = $2" : ""}),
+          d AS (SELECT d.budget_line_id AS id, SUM(d.amount) AS amt FROM documents d LEFT JOIN commitments k ON k.id = d.commitment_id
+                 WHERE d.budget_line_id IN (SELECT id FROM bl) AND d.status IN ('SUBMITTED','AWAITING_VISA','AWAITING_RTO','AWAITING_HQ','AUTHORISED')
+                   AND (k.id IS NULL OR k.status NOT IN ('PENDING_VISA','ACTIVE')) GROUP BY d.budget_line_id),
+          k AS (SELECT k.budget_line_id AS id, SUM(k.amount) AS amt FROM commitments k
+                 WHERE k.budget_line_id IN (SELECT id FROM bl) AND k.status IN ('PENDING_VISA','ACTIVE') GROUP BY k.budget_line_id),
+          w AS (SELECT wl.budget_line_id AS id, SUM(wl.amount) AS amt FROM warrant_lines wl JOIN warrants w ON w.id = wl.warrant_id
+                 WHERE wl.budget_line_id IN (SELECT id FROM bl) AND w.status = 'SUBMITTED' GROUP BY wl.budget_line_id)
+     SELECT b.id, b.ministry_id, b.name_en, b.name_ar, b.name_fr, b.currency, b.allotment::float8 AS allotment, b.released::float8 AS released,
+            (COALESCE(d.amt, 0) + COALESCE(k.amt, 0))::float8 AS reserved, COALESCE(w.amt, 0)::float8 AS pending
+       FROM bl b LEFT JOIN d ON d.id = b.id LEFT JOIN k ON k.id = b.id LEFT JOIN w ON w.id = b.id ORDER BY b.ministry_id, b.id`,
     m ? [thisYear(), m] : [thisYear()])).rows;
   return rows.map((r: any) => {
     const controlled = r.released !== null;

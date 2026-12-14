@@ -81,6 +81,36 @@ jobs:
             zap/
             *.log
 
+  load-smoke:
+    # the national load test in miniature (1 % of the data, 100 users): catches a change that
+    # makes a common screen scan a whole table or fail under concurrent use
+    needs: test
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: zc, POSTGRES_PASSWORD: zc, POSTGRES_DB: zenithcore }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zc" --health-interval 5s --health-retries 20
+    env:
+      LOAD_URL: postgresql://zc:zc@localhost:5432/zenithcore_load
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: PGPASSWORD=zc psql -h localhost -U zc -d zenithcore -c "CREATE DATABASE zenithcore_load"
+      - run: DATABASE_URL=$LOAD_URL SCALE=0.01 npm run load:generate
+      - run: LOG=. scripts/load/api.sh
+      - run: USERS=100 DURATION=60 RAMP=15 THINK=4000 npm run load:run -- http://localhost:8080 load-results
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: load-smoke
+          path: |
+            load-results/
+            *.log
+
   docker:
     needs: test
     runs-on: ubuntu-24.04
