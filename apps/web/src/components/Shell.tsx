@@ -38,8 +38,8 @@ function Notifications() {
   };
   return (
     <div className="notif">
-      <button className="btn ghost" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={t("notif.title")}>
-        🔔{unread > 0 && <span className="badge">{unread}</span>}
+      <button className="btn ghost" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={unread > 0 ? `${t("notif.title")} ${unread}` : t("notif.title")}>
+        <span aria-hidden="true">🔔</span>{unread > 0 && <span className="badge">{unread}</span>}
       </button>
       {open && (
         <div className="notif-panel" role="dialog" aria-label={t("notif.title")}>
@@ -95,7 +95,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
       <a className="skip" href="#main">{t("a11y.skip")}</a>
       <header className="top">
         <div className="wrap bar">
-          <a className="brand" href="#/inbox" aria-label={`${t("app.name")} – ${t("app.edition")}`}>
+          <a className="brand" href="#/inbox">
             <Brand sub={t("app.edition")} />
           </a>
           <nav className="nav" aria-label="main">

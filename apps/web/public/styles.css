@@ -10,9 +10,9 @@
 @font-face { font-family: "Readex Pro"; src: url("ReadexPro-Bold.woff") format("woff"); font-weight: 700; font-display: swap; }
 :root {
   color-scheme: light;
-  --paper: #F2F5FA; --surface: #FFFFFF; --sunk: #E7EDF5; --ink: #1E2E4F; --muted: #56678A; --line: #D3DCEA;
-  --accent: #167783; --accent-ink: #FFFFFF; --accent-soft: #DDF2EC; --indigo: #454EA1; --indigo-soft: #E6E8F7;
-  --ok: #2C7A4B; --ok-soft: #DDF0E3; --warn: #9A6200; --warn-soft: #FBEBCF; --bad: #A93434; --bad-soft: #F7DEDE;
+  --paper: #F2F5FA; --surface: #FFFFFF; --sunk: #E7EDF5; --ink: #1E2E4F; --muted: #4D5D7E; --line: #D3DCEA;
+  --accent: #167783; --accent-strong: #126A75; --accent-ink: #FFFFFF; --accent-soft: #DDF2EC; --indigo: #454EA1; --indigo-soft: #E6E8F7;
+  --ok: #276F44; --ok-soft: #DDF0E3; --warn: #8A5800; --warn-soft: #FBEBCF; --bad: #A93434; --bad-soft: #F7DEDE;
   --r: 10px; --shadow: 0 1px 2px rgba(30,46,79,.06), 0 6px 18px rgba(30,46,79,.07);
   --brand-teal: #48BDA0; --brand-blue: #337DC1; --brand-indigo: #454EA1; --brand-navy: #2E436B;
   --sy: #454EA1; --sy-soft: #E8E9F6; /* Syria-specific features */
@@ -24,7 +24,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --paper: #0B1324; --surface: #121D34; --sunk: #192743; --ink: #E3EAF6; --muted: #9FB0CC; --line: #283A5C;
-    --accent: #48BDA0; --accent-ink: #062520; --accent-soft: #133A37; --indigo: #9AA1EC; --indigo-soft: #252A55;
+    --accent: #48BDA0; --accent-strong: #5FD0B3; --accent-ink: #062520; --accent-soft: #133A37; --indigo: #9AA1EC; --indigo-soft: #252A55;
     --sy: #A9AEEA; --sy-soft: #23264A;
     --ok: #6BCB93; --ok-soft: #173527; --warn: #E8B45A; --warn-soft: #3B2C12; --bad: #EE8B8B; --bad-soft: #3E1C1F;
     --brand-navy: #E3EAF6;
@@ -52,7 +52,7 @@ header.top::after, .brand-stripe { content: ""; display: block; height: 3px; bac
 .brand b { display: block; font-size: 1rem; } .brand small { display: block; color: var(--muted); font-size: .74rem; }
 .nav { display: flex; gap: 2px; flex-wrap: wrap; order: 3; flex-basis: 100%; }
 .nav a { text-decoration: none; color: var(--muted); padding: 7px 11px; border-radius: 8px; font-weight: 500; }
-.nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-strong, var(--accent)); } /* darker teal on the soft fill: 4.5:1 or more */
 .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-inline-start: auto; }
 .who { display: grid; font-size: .8rem; } .who small { color: var(--muted); }
 .langs { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--sunk); }

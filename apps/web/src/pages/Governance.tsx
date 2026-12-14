@@ -279,13 +279,13 @@ export function AuditWorkspace() {
           <input aria-label={t("audit.what")} placeholder={t("audit.what")} dir="ltr" value={q.action} onChange={set("action")} />
           <select aria-label={t("audit.entity")} value={q.entity} onChange={set("entity")}>
             <option value="">{t("pay.all")}</option>
-            {["document", "payment_order", "receipt", "delegation", "user", "rule", "payroll_run", "helpdesk_ticket", "bank_account", "integration"].map(x => <option key={x}>{x}</option>)}
+            {["document", "payment_order", "receipt", "delegation", "user", "rule", "payroll_run", "helpdesk_ticket", "bank_account", "integration", "budget_call", "budget_submission", "warrant", "cash_plan", "journal_voucher", "gl_account", "gl_period", "gl_year", "hr_position", "hr_action", "leave_request", "supplier", "procurement", "commitment", "asset", "depreciation_run", "stock_item"].map(x => <option key={x}>{x}</option>)}
           </select>
           <label className="inline">{t("aud.from")} <input type="date" value={q.from} onChange={set("from")} /></label>
           <label className="inline">{t("aud.to")} <input type="date" value={q.to} onChange={set("to")} /></label>
         </div>
         {list.loading && !list.data ? <Loading /> : (
-          <div className="tbl"><table>
+          <div className="tbl" tabIndex={0} role="region" aria-label={t("nav.audit")}><table>
             <thead><tr><th>#</th><th>{t("audit.when")}</th><th>{t("audit.who")}</th><th>{t("audit.what")}</th><th>{t("audit.entity")}</th><th>{t("aud.data")}</th></tr></thead>
             <tbody>{(list.data ?? []).map(e => <tr key={e.id}><td>{e.id}</td><td className="nowrap">{date(e.ts)}</td><td className="mono">{e.actor}</td><td className="mono">{e.action}</td><td className="mono">{e.entity} {e.entity_id}</td><td className="mono small" dir="ltr">{JSON.stringify(e.data).slice(0, 120)}</td></tr>)}</tbody>
           </table></div>

@@ -35,4 +35,6 @@ for f in scripts/e2e-fmis-*.mjs scripts/e2e-grp-*.mjs; do
 done
 # the joined-up story: one budget line through every module, on the same data
 run story scripts/e2e-story.mjs "$API" "$OUT/e2e-story"
+# accessibility: every screen and tab, WCAG 2.1 A/AA with axe-core, in Arabic and English/French
+run a11y scripts/e2e-a11y.mjs "$API" "$OUT/e2e-a11y"
 echo "All rehearsals passed."

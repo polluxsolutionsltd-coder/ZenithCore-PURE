@@ -1,0 +1,127 @@
+// Accessibility rehearsal – every screen of the product: the FMIS items and GRP modules, and
+// the screens of the original demo (fresh seed).
+// Each screen, and every tab inside it, is checked:
+//  - with axe-core against WCAG 2.0 / 2.1 levels A and AA (any violation fails the run);
+//  - for the house rules already checked in D4/D5: a skip link, lang and dir set on the page,
+//    and an accessible name on every form control.
+// Screens are visited in Arabic (right to left) and in English or French, as the role that
+// uses them. A short API setup first gives the procurement and commitment screens content.
+// Usage: node scripts/e2e-a11y.mjs [baseUrl] [screenshotDir]
+import { chromium } from "playwright";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+
+const BASE = process.argv[2] ?? "http://localhost:8080";
+const OUT = process.argv[3] ?? "e2e-shots-a11y";
+const PW = process.env.DEMO_PASSWORD ?? "Demo@2027";
+const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+fs.mkdirSync(OUT, { recursive: true });
+
+// setup: one procurement awarded and visaed, so the procurement and commitment screens have rows
+const tokens = {};
+async function api(user, method, path, body) {
+  if (!tokens[user]) tokens[user] = (await (await fetch(`${BASE}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: user, password: PW }) })).json()).token;
+  const r = await fetch(BASE + path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${tokens[user]}` }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`${user} ${method} ${path}: ${JSON.stringify(j)}`);
+  return j;
+}
+const today = new Date().toISOString().slice(0, 10);
+const pr = await api("su.health", "POST", "/api/procurements", { budgetLineId: "0203-01-3121", title: "Patient monitors for the ICU", estimate: 6_500_000 });
+await api("proc.health", "POST", `/api/procurements/${pr.id}/open`, { closingDate: today });
+const sup = (await api("proc.health", "GET", "/api/suppliers")).map(s => s.id);
+for (const [i, amount] of [6_100_000, 6_300_000, 6_400_000].entries()) await api("proc.health", "POST", `/api/procurements/${pr.id}/bids`, { supplierId: sup[i], amount, compliant: true });
+await api("su.health", "POST", "/api/procurements", { budgetLineId: "0203-01-2221", title: "Insulin for three months", estimate: 900_000 });
+
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1360, height: 900 }, bypassCSP: true })).newPage(); // only so axe-core can be injected
+const errors = [], problems = [];
+page.on("pageerror", e => errors.push(String(e)));
+let screens = 0, n = 0;
+
+async function check(label) {
+  await page.waitForTimeout(150);
+  const house = await page.evaluate(() => {
+    const unnamed = [...document.querySelectorAll("input:not([type=hidden]):not(.hp), select, textarea")].filter(el => {
+      if (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.closest("label")) return false;
+      return !(el.id && document.querySelector(`label[for="${el.id}"]`));
+    }).map(el => el.outerHTML.slice(0, 90));
+    return { unnamed, lang: document.documentElement.lang, dir: document.documentElement.dir, skip: !!document.querySelector("a.skip") };
+  });
+  if (house.unnamed.length) problems.push(`${label}: controls without a name ${JSON.stringify(house.unnamed)}`);
+  if (!house.lang || !house.dir) problems.push(`${label}: lang/dir missing`);
+  if (!house.skip) problems.push(`${label}: no skip link`);
+  if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: AXE });
+  const res = await page.evaluate(async tags => {
+    const r = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
+    return r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(x => x.target.join(" ") + " — " + (x.failureSummary ?? "").split("\n").slice(1, 2).join("").trim()) }));
+  }, TAGS);
+  for (const v of res) problems.push(`${label}: [${v.impact}] ${v.id} – ${v.help}\n      ${v.nodes.join("\n      ")}`);
+  screens++;
+}
+async function login(user, lang) {
+  await page.goto(BASE + "/#/inbox");
+  await page.evaluate(l => { localStorage.removeItem("zc.token"); localStorage.removeItem("zc.mustChange"); localStorage.setItem("zc.lang", l); }, lang);
+  await page.reload();
+  await page.locator("input[autocomplete=username]").fill(user);
+  await page.locator("input[type=password]").fill(PW);
+  await page.locator("form button.btn.primary").click();
+  await page.waitForSelector("header.top");
+}
+/** Visits a screen, checks it, then checks every in-page tab it has (and an optional extra step). */
+async function visit(user, lang, route, extra) {
+  await page.goto(BASE + "/#" + route); await page.reload(); await page.waitForSelector("main h1");
+  await page.waitForLoadState("networkidle");
+  const label = `${user}/${lang}${route}`;
+  await check(label);
+  if (extra) { await extra(); await check(`${label} (${extra.name || "expanded"})`); }
+  // in-page tabs of the screen's first tab list (sub-filters inside a tab are checked with it)
+  const list = page.locator("main .seg[role=tablist]").first();
+  const names = (await list.count()) ? await list.locator("[role=tab]").evaluateAll(ts => ts.filter(t => t.getAttribute("aria-selected") !== "true").map(t => t.textContent.trim())) : [];
+  for (const name of names) {
+    await page.goto(BASE + "/#" + route); await page.reload(); await page.waitForSelector("main h1");
+    await page.locator("main .seg[role=tablist]").first().getByRole("tab", { name, exact: true }).click();
+    await page.waitForLoadState("networkidle");
+    await check(`${label} › ${name}`);
+  }
+  if (lang === "ar") await page.screenshot({ path: `${OUT}/${String(++n).padStart(2, "0")}-${route.replace(/\W+/g, "-").replace(/^-|-$/g, "")}-${user}.png`, fullPage: true });
+}
+
+const plan = [
+  ["su.health", "ar", ["/procurement", "/procurement/commitments", "/documents/new"]],
+  ["proc.health", "ar", [["/procurement", async function details() { await page.locator("[data-testid^=pp-PP-]").first().getByRole("button").click(); await page.waitForSelector("[data-testid=pp-detail]"); }], "/procurement/suppliers"]],
+  ["proc.health", "en", ["/procurement"]],
+  ["budget.mof", "fr", ["/budget-prep", "/releases"]],
+  ["budget.mof", "ar", ["/budget-prep"]],
+  ["min.health", "en", ["/releases", "/hr", "/assets"]],
+  ["hr.health", "ar", ["/hr"]],
+  ["fc.health", "fr", ["/procurement/commitments"]],
+  ["stores.health", "ar", ["/assets/register", ["/assets/stores", async function item() { await page.locator("[data-testid=stock] tbody tr").first().getByRole("button").click(); await page.waitForSelector("[data-testid=moves]"); }], "/assets/capitalise"]],
+  ["stores.health", "en", [["/assets/register", async function legacyForm() { await page.getByRole("button", { name: "Add an asset from the legacy register" }).click(); }]]],
+  ["gl.mof", "fr", ["/ledger", "/assets/depreciation", "/statements"]],
+  ["gl.mof", "ar", ["/ledger", "/statements"]],
+  ["treasury.hq", "en", ["/statements/cash", "/releases", "/ledger"]],
+  ["auditor.cofc", "ar", ["/statements/budget", "/assets/register"]],
+  // the screens of the original demo (D1–D5 and the Syria features), under the same checks
+  ["su.health", "en", ["/inbox", "/documents", "/documents/new", "/virements", "/dashboard"]],
+  ["treasury.hq", "ar", ["/payments", "/reconciliation", "/integration", "/reports", "/dashboard", "/delegations"]],
+  ["cashier.damascus", "fr", ["/receipts"]],
+  ["hr.mof", "ar", ["/payroll"]],
+  ["helpdesk.mof", "en", ["/helpdesk"]],
+  ["admin", "fr", ["/users", "/rules", "/data-load", "/audit"]],
+  ["admin", "ar", ["/rules", "/audit"]],
+];
+for (const [user, lang, routes] of plan) {
+  await login(user, lang);
+  for (const r of routes) Array.isArray(r) ? await visit(user, lang, r[0], r[1]) : await visit(user, lang, r);
+}
+
+await browser.close();
+if (errors.length || problems.length) {
+  console.error(`Accessibility rehearsal FAILED – ${problems.length} problems on ${screens} screens`);
+  for (const p of problems) console.error(" - " + p);
+  if (errors.length) console.error("Page errors:", errors);
+  process.exit(1);
+}
+console.log(`Accessibility rehearsal passed – ${screens} screens and tabs checked against WCAG 2.1 A/AA (axe-core) and the house rules; ${n} screenshots in ${OUT}/`);
