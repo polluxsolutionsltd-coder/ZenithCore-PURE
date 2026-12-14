@@ -151,7 +151,7 @@ Open the CBS sandbox (`http://localhost:8090/sandbox`) next to ZenithCore. It is
 
 ## D5 demonstration script (security, accessibility, connectivity, resilience)
 
-1. **Security:** five wrong passwords lock an account for 15 minutes (`LOGIN_MAX_FAILED`, `LOGIN_LOCK_MINUTES`); password policy and forced change of temporary passwords; security headers (CSP, frame denial, no-sniff, HSTS behind TLS). In production the API **refuses to start** with a weak `JWT_SECRET`, with `DEMO_MODE` on, or without its own `MOAD_API_KEY` and `RECEIPT_SECRET` (`lib/config.ts`). See `docs/security.md`.
+1. **Security:** two-step sign-in with an authenticator app (TOTP, RFC 6238), with recovery codes, required by role under the `SECURITY` rule; password length, history and age set in the same rule; sign out everywhere; an access review for administrators and auditors (screen *Security*); five wrong passwords or codes lock an account for 15 minutes (`LOGIN_MAX_FAILED`, `LOGIN_LOCK_MINUTES`); forced change of temporary passwords; security headers (CSP, frame denial, no-sniff, HSTS behind TLS). In production the API **refuses to start** with a weak `JWT_SECRET`, with `DEMO_MODE` on, or without its own `MOAD_API_KEY` and `RECEIPT_SECRET` (`lib/config.ts`). See `docs/security.md`.
 2. **Three languages and accessibility:** switch Arabic ↔ English ↔ French on any screen; Arabic is right-to-left throughout. Keyboard only: *Tab* lands first on "Skip to content"; every control has a label; status messages are announced. See `docs/accessibility.md`.
 3. **Low connectivity:** as `su.health`, switch the browser offline (DevTools → Network → Offline). The app still opens (service worker). Save a new request: it is queued on the device with its own idempotency key. Go back online: it is sent once, even if the connection drops mid-way.
 4. **Monitoring:** `GET /api/health/deep` (database, migrations, audit chain, CBS link, dead letters) for the load balancer; `GET /api/metrics` (Prometheus format, protected by `METRICS_TOKEN`) for request counts, errors and latency.
@@ -207,6 +207,8 @@ Open the CBS sandbox (`http://localhost:8090/sandbox`) next to ZenithCore. It is
 | `SANDBOX_TIMEOUT_DELAY_MS` | 8000 | How late the sandbox answers when the *timeout* fault is set |
 | `MOAD_API_KEY` | demo value | MoAD client key, hashed at seed time. **Set outside demonstrations** |
 | `RECEIPT_SECRET` | demo value | Key for receipt verification codes. **Required in production** |
+| `TOTP_KEY` | `JWT_SECRET` | Key that encrypts each user's two-step sign-in secret (AES-256-GCM). **Required in production** (32+ characters) |
+| `TOTP_ISSUER` | ZenithCore FMIS | Name shown in the authenticator app |
 | `NODE_ENV` | – | `production` turns on the start-up safety checks |
 | `LOGIN_MAX_FAILED` / `LOGIN_LOCK_MINUTES` | 5 / 15 | Account lock-out |
 | `METRICS_TOKEN` | – | Bearer token required for `/api/metrics` |

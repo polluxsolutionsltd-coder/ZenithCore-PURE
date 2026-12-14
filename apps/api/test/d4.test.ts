@@ -100,7 +100,8 @@ test("users and roles: create, first-login password change, lock-out, deactivati
   assert.equal(first.body.mustChangePassword, true);
   const h = { "content-type": "application/json", authorization: `Bearer ${first.body.token}` };
   const change = (next: string) => fetch(app.base + "/api/me/password", { method: "POST", headers: h, body: JSON.stringify({ current: c.body.temporaryPassword, next }) });
-  assert.equal((await (await change("short1")).json()).error, "auth.weak_password");
+  assert.equal((await (await change("short1")).json()).error, "auth.password_too_short");
+  assert.equal((await (await change("onlylettershere")).json()).error, "auth.weak_password");
   assert.equal((await change("Damascus2027safe")).status, 200);
 
   for (let i = 0; i < 5; i++) assert.equal((await login("wrong-password-1")).status, 401);

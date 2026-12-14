@@ -116,7 +116,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
               <b>{lang === "ar" ? me.full_name_ar : me.full_name_en}</b>
               <small>{t(`role.${me.role}`)} · {name(me, "org_")}</small>
             </div>
-            <a className="btn ghost" href="#/password">{t("nav.password")}</a>
+            <a className="btn ghost" href="#/security">{t("nav.security")}</a>
             <button className="btn ghost" onClick={onLogout}>{t("nav.logout")}</button>
           </div>
         </div>

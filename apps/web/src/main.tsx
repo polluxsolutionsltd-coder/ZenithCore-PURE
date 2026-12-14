@@ -21,6 +21,7 @@ import { ProcurementPage } from "./pages/Procurement";
 import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
+import { EnrolMfa, SecurityPage } from "./pages/Security";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -53,9 +54,10 @@ function App() {
   if (route === "/public") return <PublicPortal />;
   if (checking) return <Loading />;
   if (!me) return <Login onLogin={loadMe} />;
+  if (session.mustEnroll) return <Shell me={me} route={route} onLogout={() => { session.mustEnroll = false; session.token = null; setMe(null); }}><EnrolMfa onDone={() => { session.mustEnroll = false; loadMe(); window.location.hash = "/inbox"; }} /></Shell>;
   if (session.mustChange) return <Shell me={me} route={route} onLogout={() => { session.mustChange = false; session.token = null; setMe(null); }}><ChangePassword onDone={() => { session.mustChange = false; loadMe(); }} /></Shell>;
 
-  const logout = () => { session.token = null; session.mustChange = false; setMe(null); window.location.hash = "/inbox"; };
+  const logout = () => { session.token = null; session.mustChange = false; session.mustEnroll = false; setMe(null); window.location.hash = "/inbox"; };
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
   const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
   const drawMatch = /^\/documents\/new\/commitment\/(\d+)$/.exec(route);
@@ -91,6 +93,7 @@ function App() {
   else if (route === "/budget-prep") page = <BudgetPrepPage role={me.role} />;
   else if (subMatch) page = <SubmissionPage id={Number(subMatch[1])} role={me.role} />;
   else if (route === "/data-load") page = <DataLoadPage />;
+  else if (route === "/security") page = <SecurityPage role={me.role} />;
   else if (route === "/migration") page = <MigrationPage role={me.role} />;
   else if (route === "/rules") page = <RulesPage canEdit={me.role === "ADMIN"} />;
   else if (route === "/payments") page = <PaymentsPage />;

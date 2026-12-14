@@ -12,6 +12,7 @@ services:
       DATABASE_URL: postgresql://zc:${DB_PASSWORD}@db:5432/zenithcore
       JWT_SECRET: ${JWT_SECRET}
       SIGNING_SECRET: ${SIGNING_SECRET}
+      TOTP_KEY: ${TOTP_KEY:-}
       CBS_PUBLIC_URL: ${CBS_PUBLIC_URL}
       COUNTRY_PACK: ${COUNTRY_PACK:-sy}
       TRUST_PROXY: "1"

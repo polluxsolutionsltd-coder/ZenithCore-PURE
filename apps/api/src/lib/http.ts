@@ -19,6 +19,11 @@ export interface AuthUser {
   role: string;
   orgId: string;
   name: string;
+  /** when the session token was issued (seconds) */
+  /** when the token was issued, in milliseconds */
+  iat?: number;
+  /** signed in, but must set up two-step sign-in before anything else */
+  enroll?: boolean;
 }
 
 export interface Ctx {

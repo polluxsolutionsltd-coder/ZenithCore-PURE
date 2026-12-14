@@ -13,7 +13,8 @@ import { getPaymentOrder, listPaymentOrders, pollReturns, reissuePaymentOrder, s
 import { completeReconciliation, explainLine, getReconciliation, importStatement, listBankAccounts, quarterOf } from "./modules/reconciliation/reconciliation.service.js";
 import { cbsUrl } from "./modules/payments/cbs.client.js";
 
-import { changePassword, createUser, listOrgs, listUsers, login, updateUser } from "./modules/users/users.service.js";
+import { createUser, listOrgs, listUsers, login, updateUser } from "./modules/users/users.service.js";
+import { accessReview, adminResetMfa, changePassword, disableMfa, enableMfa, loginSecondStep, mySecurity, newRecoveryCodes, setupMfa, signOutEverywhere } from "./modules/security/security.service.js";
 import { createDelegation, listDelegations, revokeDelegation } from "./modules/delegation/delegation.service.js";
 import { auditSearch, budgetExecution, exceptions, paymentsReport, toCsv } from "./modules/reports/reports.service.js";
 import { cancelReceipt, issueReceipt, listReceipts, revenueSharing, revenueCodes, verifyReceipt } from "./modules/receipts/receipts.service.js";
@@ -57,7 +58,19 @@ export function buildRoutes(): Router {
 
   // Auth
   r.post("/api/auth/login", ctx => login(ctx.body.username, ctx.body.password), { auth: false });
+  r.post("/api/auth/login/second-step", ctx => loginSecondStep(ctx.body.mfaToken, ctx.body.code), { auth: false });
   r.get("/api/me", ctx => profile(ctx.user!.id));
+  r.get("/api/me/security", ctx => mySecurity(ctx.user!));
+  r.post("/api/me/mfa/setup", ctx => setupMfa(ctx.user!));
+  r.post("/api/me/mfa/enable", ctx => enableMfa(ctx.user!, ctx.body.code));
+  r.post("/api/me/mfa/disable", ctx => disableMfa(ctx.user!, ctx.body));
+  r.post("/api/me/mfa/recovery-codes", ctx => newRecoveryCodes(ctx.user!, ctx.body.code));
+  r.post("/api/me/sign-out-everywhere", ctx => signOutEverywhere(ctx.user!));
+  r.get("/api/security/access-review", async ctx => {
+    const rv = await accessReview(ctx.user!);
+    return ctx.query.get("format") === "csv" ? maybeCsv(ctx, rv.rows, "access-review", ["username", "full_name_en", "role", "org_id", "active", "mfa_status", "last_login_at", "failed_logins", "locked_until", "password_changed_at", "password_age_days", "delegations_held", "flags"]) : rv;
+  });
+  r.post("/api/users/:id/mfa-reset", ctx => adminResetMfa(ctx.user!, id(ctx.params.id), ctx.body.reason));
   r.get("/api/demo-users", () => {
     if (process.env.DEMO_MODE !== "1") throw forbidden();
     return demoUsers();

@@ -6,10 +6,10 @@ const TTL_SECONDS = Number(process.env.JWT_TTL_SECONDS ?? 8 * 3600);
 const b64url = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 
 /** HS256 JSON Web Token. */
-export function signToken(payload: Record<string, any>): string {
-  const now = Math.floor(Date.now() / 1000);
+export function signToken(payload: Record<string, any>, ttlSeconds = TTL_SECONDS): string {
+  const ms = Date.now(), now = Math.floor(ms / 1000);
   const head = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const body = b64url(JSON.stringify({ ...payload, iat: now, exp: now + TTL_SECONDS }));
+  const body = b64url(JSON.stringify({ ...payload, iat: now, ims: ms, exp: now + ttlSeconds }));
   const sig = b64url(crypto.createHmac("sha256", SECRET).update(`${head}.${body}`).digest());
   return `${head}.${body}.${sig}`;
 }

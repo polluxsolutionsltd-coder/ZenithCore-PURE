@@ -60,6 +60,7 @@ REVIEW_HASH='$HASH'
 DB_PASSWORD=$(rnd)
 JWT_SECRET=$(rnd)
 SIGNING_SECRET=$(rnd)
+TOTP_KEY=$(rnd)
 COUNTRY_PACK=sy
 EOF
   echo "$REVIEW_PASS" > deploy/review/.review-password

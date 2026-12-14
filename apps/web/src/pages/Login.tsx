@@ -12,6 +12,8 @@ export function Login({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<any[]>([]);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   useEffect(() => { get("/api/demo-users").then(setDemo).catch(() => setDemo([])); }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -19,10 +21,23 @@ export function Login({ onLogin }: { onLogin: () => void }) {
     setBusy(true); setError(null);
     try {
       const r = await post("/api/auth/login", { username, password });
-      session.token = r.token;
-      session.mustChange = !!r.mustChangePassword;
-      onLogin();
+      if (r.mfaRequired) { setMfaToken(r.mfaToken); setPassword(""); return; }
+      start(r);
     } catch (err) { setError(err); } finally { setBusy(false); }
+  };
+
+  const start = (r: any) => {
+    session.token = r.token;
+    session.mustChange = !!r.mustChangePassword;
+    session.mustEnroll = !!r.mustEnrollMfa;
+    onLogin();
+  };
+  const second = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try { start(await post("/api/auth/login/second-step", { mfaToken, code })); }
+    catch (err: any) { setError(err); if (err?.code === "auth.mfa_expired" || err?.code === "auth.locked") setMfaToken(null); }
+    finally { setBusy(false); setCode(""); }
   };
 
   return (
@@ -35,6 +50,15 @@ export function Login({ onLogin }: { onLogin: () => void }) {
         <div className="langs" role="group" aria-label="Language">
           {(["ar", "en", "fr"] as Lang[]).map(l => <button key={l} lang={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{t(`lang.${l}`)}</button>)}
         </div>
+        {mfaToken ? (
+          <form onSubmit={second} className="form" data-testid="second-step">
+            <h2>{t("login.second_step")}</h2>
+            <p className="small muted">{t("login.second_step_help")}</p>
+            <Field label={t("sec.code")} hint={t("login.recovery_hint")}><input value={code} onChange={e => setCode(e.target.value.trim())} autoComplete="one-time-code" required dir="ltr" autoFocus /></Field>
+            <ErrorNote error={error} />
+            <div className="ctrl"><button className="btn primary" disabled={busy}>{t("login.verify")}</button><button type="button" className="btn" onClick={() => { setMfaToken(null); setError(null); }}>{t("common.cancel")}</button></div>
+          </form>
+        ) : (
         <form onSubmit={submit} className="form">
           <h2>{t("login.title")}</h2>
           <Field label={t("login.username")}><input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required dir="ltr" /></Field>
@@ -42,6 +66,7 @@ export function Login({ onLogin }: { onLogin: () => void }) {
           <ErrorNote error={error} />
           <button className="btn primary" disabled={busy}>{t("login.submit")}</button>
         </form>
+        )}
         <p className="portal-link"><a href="#/public">{t("pub.link")}</a></p>
       </div>
       {demo.length > 0 && (

@@ -127,7 +127,7 @@ export const syria: CountryPack = {
     await seedEstablishment(c, year);
     // SAMPLE: capital spending on medical equipment is under quarterly release control; 40% released so far
     await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
-    await seedSyrianRules(c, year);
+    await seedSyrianRules(c, year, ctx.demo);
     // accounts for manual entries (the rest of the chart comes from the budget, bank accounts and revenue codes)
     const accounts: [string, string, string, string, string][] = [
       ["ADV:STAFF", "ASSET", "Staff advances", "سلف العاملين", "Avances au personnel"],
@@ -255,7 +255,7 @@ async function seedRevenue(c: any, demo: boolean) {
  * REDENOMINATION is from Decree 293/2025 as reported (1 Jan 2026, 100 old = 1 new; old notes legal tender until 31 Jul 2026).
  * Every other value below is a SAMPLE to be replaced once confirmed by a Syrian legal / PFM adviser.
  */
-async function seedSyrianRules(c: any, year: number) {
+async function seedSyrianRules(c: any, year: number, demo: boolean) {
   const rule = (key: string, scope: string | null, value: any, from: string, note: string) =>
     c.query("INSERT INTO rules (key, scope, value, effective_from, note, created_by) VALUES ($1,$2,$3,$4,$5,'seed')", [key, scope, value, from, note]);
   await rule("REDENOMINATION", null, { decree: "293/2025", effectiveDate: "2026-01-01", factor: 100, oldNotesLegalTenderUntil: "2026-07-31" }, "2026-01-01", "Decree 293/2025 as reported by the Central Bank of Syria");
@@ -269,6 +269,12 @@ async function seedSyrianRules(c: any, year: number) {
     { upTo: 15_000_000, method: "RFQ", minBids: 3, minDays: 0 },
     { upTo: null, method: "OPEN_TENDER", minBids: 1, minDays: 21 },
   ] }, `${year}-01-01`, "SAMPLE thresholds in new pounds – to confirm under Law 51/2004; World Bank Procurement Regulations apply to Bank-financed contracts");
+  // demo: two-step sign-in available to everyone but required of no role, so rehearsals run unattended;
+  // production: required of the roles that move or account for money and of administrators
+  await rule("SECURITY", null, demo
+    ? { passwordMinLength: 10, passwordHistory: 5, passwordMaxAgeDays: 0, mfaRequiredRoles: [] }
+    : { passwordMinLength: 12, passwordHistory: 5, passwordMaxAgeDays: 90, mfaRequiredRoles: ["ADMIN", "TREASURY_HQ", "REGIONAL_TREASURY", "FIN_CONTROLLER", "ACCOUNTANT", "BUDGET_DIRECTOR"] },
+    `${year}-01-01`, demo ? "Demonstration policy: two-step sign-in optional" : "Production policy");
   await rule("FIXED_ASSETS", null, { threshold: 500_000, classes: [
     { code: "MED_EQUIP", economic: ["3121"], lifeYears: 8, name: { en: "Medical equipment", ar: "التجهيزات الطبية", fr: "Équipement médical" } },
     { code: "BUILDINGS", economic: ["3112"], lifeYears: 40, name: { en: "Buildings and works", ar: "المباني والأعمال", fr: "Bâtiments et ouvrages" } },

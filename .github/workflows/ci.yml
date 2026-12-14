@@ -1,5 +1,6 @@
 # Runs on every push and pull request: type checks, translation/RTL checks, API tests on both
-# database drivers, the three browser rehearsals (D1–D5) and the Docker stack.
+# database drivers, a dependency audit, every browser rehearsal, a passive OWASP ZAP scan, the
+# backup and restore drill, and the Docker stack.
 name: CI
 on:
   push:
@@ -28,6 +29,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: PGPASSWORD=zc psql -h localhost -U zc -d zenithcore -c "CREATE DATABASE zenithcore_test"
       - run: npm run typecheck
+      - name: No known critical vulnerabilities in the packages that ship
+        if: matrix.driver == 'builtin'
+        run: npm audit --omit=dev --audit-level=critical
       - run: npm run build:web          # also fails on missing translations, placeholder mismatches and left/right CSS
       - run: npm test
         env: { DB_DRIVER: "${{ matrix.driver }}" }
@@ -56,6 +60,12 @@ jobs:
           for i in $(seq 1 30); do curl -sf localhost:8080/api/health/deep && break; sleep 2; done
       - name: Demo always green (every rehearsal, including GRP modules)
         run: API=http://localhost:8080 CBS=http://localhost:8090 OUT=shots scripts/rehearse-all.sh
+      - name: Security scan (OWASP ZAP baseline, passive) against the running demo
+        continue-on-error: true   # the report is kept for review; findings are triaged, not auto-failed
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --network host -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8080 -r zap-report.html -J zap-report.json -I
       - name: Backup and restore drill
         run: |
           sudo apt-get install -y postgresql-client-16 >/dev/null || true
@@ -68,6 +78,7 @@ jobs:
           name: rehearsal-screenshots
           path: |
             shots/
+            zap/
             *.log
 
   docker:

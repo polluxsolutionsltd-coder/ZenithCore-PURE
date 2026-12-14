@@ -110,7 +110,8 @@ const plan = [
   ["hr.mof", "ar", ["/payroll"]],
   ["helpdesk.mof", "en", ["/helpdesk"]],
   ["admin", "fr", ["/users", "/rules", "/data-load", "/audit"]],
-  ["admin", "ar", ["/rules", "/audit", "/migration"]],
+  ["admin", "ar", ["/rules", "/audit", "/migration", "/security"]],
+  ["su.health", "fr", [["/security", async function mfaSetup() { await page.getByRole("button", { name: "Configurer la connexion en deux étapes" }).click(); await page.waitForSelector("svg.qr"); }]]],
   ["admin", "en", [["/migration", async function result() { await page.locator("[data-testid=mg-kinds] tr", { hasText: "Organisations" }).getByRole("button", { name: "Load", exact: true }).click(); await page.getByTestId("mg-load").locator("input[type=file]").setInputFiles({ name: "o.csv", mimeType: "text/csv", buffer: Buffer.from("id,kind,parent_id,governorate,name_en,name_ar,name_fr\nSU-0203-08,SPENDING_UNIT,MIN-0203,ZZZ,Homs,حمص,Homs\n") }); await page.getByRole("button", { name: "Check (dry run)" }).click(); await page.waitForSelector("[data-testid=mg-errors]"); }]]],
 ];
 for (const [user, lang, routes] of plan) {

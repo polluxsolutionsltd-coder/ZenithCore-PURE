@@ -61,8 +61,8 @@ test("monitoring: deep health and Prometheus metrics", async () => {
 test("production refuses to start with demo settings or default secrets", async () => {
   const { unsafeSettings } = await import("../src/lib/config.js");
   assert.deepEqual(unsafeSettings({ NODE_ENV: "development" }), []);
-  assert.equal(unsafeSettings({ NODE_ENV: "production", DEMO_MODE: "1", JWT_SECRET: "short" }).length, 5);
-  assert.deepEqual(unsafeSettings({ NODE_ENV: "production", JWT_SECRET: "x".repeat(40), MOAD_API_KEY: "k", RECEIPT_SECRET: "r", SIGNING_SECRET: "s".repeat(32) }), []);
+  assert.equal(unsafeSettings({ NODE_ENV: "production", DEMO_MODE: "1", JWT_SECRET: "short" }).length, 6);
+  assert.deepEqual(unsafeSettings({ NODE_ENV: "production", JWT_SECRET: "x".repeat(40), MOAD_API_KEY: "k", RECEIPT_SECRET: "r", SIGNING_SECRET: "s".repeat(32), TOTP_KEY: "t".repeat(32) }), []);
 });
 
 test("backup, tamper detection and verified restore into a clean database", { timeout: 90_000 }, async () => {

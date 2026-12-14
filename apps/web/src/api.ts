@@ -4,12 +4,15 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = "zc.token";
-export const session: { token: string | null; mustChange: boolean } = {
+export const session: { token: string | null; mustChange: boolean; mustEnroll: boolean } = {
   get token() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
   set token(v: string | null) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
   /** set after signing in with a temporary password, until it is changed */
   get mustChange() { try { return localStorage.getItem("zc.mustChange") === "1"; } catch { return false; } },
   set mustChange(v: boolean) { try { v ? localStorage.setItem("zc.mustChange", "1") : localStorage.removeItem("zc.mustChange"); } catch { /* ignore */ } },
+  /** set when the user's role requires two-step sign-in and it is not set up yet */
+  get mustEnroll() { try { return localStorage.getItem("zc.mustEnroll") === "1"; } catch { return false; } },
+  set mustEnroll(v: boolean) { try { v ? localStorage.setItem("zc.mustEnroll", "1") : localStorage.removeItem("zc.mustEnroll"); } catch { /* ignore */ } },
 };
 
 export async function api<T = any>(method: string, path: string, body?: any): Promise<T> {

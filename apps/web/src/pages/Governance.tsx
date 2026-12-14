@@ -182,7 +182,7 @@ export function ChangePassword({ onDone }: { onDone: () => void }) {
     e.preventDefault(); setError(null);
     if (f.next !== f.again) { setMismatch(true); return; }
     setMismatch(false);
-    try { await post("/api/me/password", { current: f.current, next: f.next }); onDone(); } catch (err) { setError(err); }
+    try { const r = await post<any>("/api/me/password", { current: f.current, next: f.next }); if (r?.token) session.token = r.token; onDone(); } catch (err) { setError(err); }
   };
   return (
     <section className="view narrow">

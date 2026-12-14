@@ -14,10 +14,13 @@ function dbUnavailable(e: any) {
 
 /** A token is honoured only while its user is active with the same role and organisation. */
 async function stillValid(u: AuthUser) {
-  const r = await db().query("SELECT active, role, org_id FROM users WHERE id = $1", [u.id]);
+  const r = await db().query("SELECT active, role, org_id, (extract(epoch FROM sessions_valid_after) * 1000)::float8 AS after FROM users WHERE id = $1", [u.id]);
   const row = r.rows[0];
+  if (row?.after && (u.iat ?? 0) < Math.floor(row.after)) return false; // signed out everywhere, or password or two-step sign-in changed since
   return !!row && row.active && row.role === u.role && row.org_id === u.orgId;
 }
+/** While a user must still set up two-step sign-in, only these calls are open to them. */
+const ENROLL_OPEN = ["/api/me", "/api/me/security", "/api/me/mfa/setup", "/api/me/mfa/enable", "/api/me/password", "/api/notifications"];
 import { buildRoutes } from "./routes.js";
 import { recordRequest } from "./modules/ops/ops.service.js";
 import { db } from "./db/index.js";
@@ -63,6 +66,7 @@ export function createServer() {
         if (!live?.active || live.role !== ctx.user.role || live.org_id !== ctx.user.orgId) ctx.user = undefined;
       }
       if (hit.route.auth && !ctx.user) throw unauthorized();
+      if (ctx.user?.enroll && hit.route.auth && !ENROLL_OPEN.includes(url.pathname)) throw forbidden("auth.mfa_enrollment_required");
       if (hit.route.roles && !hit.route.roles.includes(ctx.user!.role)) throw forbidden();
       const out = await hit.route.handler(ctx);
       if (!res.headersSent) send(res, 200, out ?? { ok: true });

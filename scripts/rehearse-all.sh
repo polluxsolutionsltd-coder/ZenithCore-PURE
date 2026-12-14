@@ -37,6 +37,8 @@ done
 run migration scripts/e2e-migration.mjs "$API" "$OUT/e2e-migration"
 # the joined-up story: one budget line through every module, on the same data
 run story scripts/e2e-story.mjs "$API" "$OUT/e2e-story"
+# security: two-step sign-in, enrolment required by role, the access review
+run security scripts/e2e-security.mjs "$API" "$OUT/e2e-security"
 # accessibility: every screen and tab, WCAG 2.1 A/AA with axe-core, in Arabic and English/French
 run a11y scripts/e2e-a11y.mjs "$API" "$OUT/e2e-a11y"
 echo "All rehearsals passed."

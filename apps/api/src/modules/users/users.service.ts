@@ -7,6 +7,7 @@ import { AppError, AuthUser, badRequest, conflict, forbidden, notFound, unauthor
 import { checkPassword, hashPassword, signToken } from "../../lib/security.js";
 import { audit } from "../audit/audit.service.js";
 import { profile } from "../auth/auth.service.js";
+import { afterPassword, failAttempt } from "../security/security.service.js";
 
 /** Which organisation kinds each role may belong to. */
 export const ROLE_ORG: Record<string, string[]> = {
@@ -33,34 +34,13 @@ export async function login(username: string, password: string) {
   }
   if (!u || !checkPassword(String(password ?? ""), u.password_hash)) {
     await tx(async c => {
-      if (u) {
-        const n = u.failed_logins + 1;
-        const lock = n >= MAX_FAILED();
-        await c.query("UPDATE users SET failed_logins = $2, locked_until = $3 WHERE id = $1",
-          [u.id, lock ? 0 : n, lock ? new Date(Date.now() + LOCK_MINUTES() * 60_000) : null]);
-        if (lock) await audit(c, { actor: name, action: "auth.account_locked", entity: "user", entityId: u.id, data: { minutes: LOCK_MINUTES() } });
-      }
-      await audit(c, { actor: name || "?", action: "auth.login_failed", entity: "user", entityId: name || "?" });
+      if (u) await failAttempt(c, u, "auth.login_failed");
+      else await audit(c, { actor: name || "?", action: "auth.login_failed", entity: "user", entityId: name || "?" });
     });
     throw unauthorized("auth.invalid_credentials");
   }
-  await tx(async c => {
-    await c.query("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1", [u.id]);
-    await audit(c, { actor: u.username, action: "auth.login", entity: "user", entityId: u.id });
-  });
-  const token = signToken({ sub: u.id, username: u.username, role: u.role, org: u.org_id, name: u.full_name_en });
-  return { token, user: await profile(u.id), mustChangePassword: u.must_change_password };
-}
-
-export async function changePassword(u: AuthUser, current: string, next: string) {
-  const row = (await db().query("SELECT password_hash FROM users WHERE id = $1", [u.id])).rows[0];
-  if (!row || !checkPassword(String(current ?? ""), row.password_hash)) throw badRequest("auth.wrong_password");
-  if (!passwordAcceptable(next, u.username)) throw badRequest("auth.weak_password");
-  await tx(async c => {
-    await c.query("UPDATE users SET password_hash = $2, must_change_password = FALSE WHERE id = $1", [u.id, hashPassword(next)]);
-    await audit(c, { actor: u.username, action: "auth.password_changed", entity: "user", entityId: u.id });
-  });
-  return { ok: true };
+  // password accepted: a second step if the user has two-step sign-in, otherwise the session starts
+  return afterPassword(u);
 }
 
 export async function listUsers() {

@@ -219,3 +219,6 @@ tr.group th { background: var(--sunk); text-align: start; font-size: .84rem; }
 /* FMIS 4 statements */
 .field.inline { display: flex; align-items: center; gap: 8px; } .field.inline select { width: auto; }
 td.indent { padding-inline-start: 28px; }
+/* Security: QR code for two-step sign-in, recovery codes */
+svg.qr { width: 220px; height: 220px; background: #fff; border: 1px solid var(--line); border-radius: 8px; justify-self: center; }
+ul.codes { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 24px; font-size: 1.05rem; }
