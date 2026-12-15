@@ -33,6 +33,8 @@ jobs:
         if: matrix.driver == 'builtin'
         run: npm audit --omit=dev --audit-level=critical
       - run: npm run build:web          # also fails on missing translations, placeholder mismatches and left/right CSS
+      - name: qpdf, to check every printed form in the tests
+        run: sudo apt-get install -y qpdf >/dev/null
       - run: npm test
         env: { DB_DRIVER: "${{ matrix.driver }}" }
 
@@ -51,6 +53,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
+      - name: qpdf and poppler, to check printed forms and render their pages
+        run: sudo apt-get install -y qpdf poppler-utils >/dev/null
       - run: npm run build:web
       - name: Start the CBS sandbox and the API
         run: |

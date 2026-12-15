@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PrintButton } from "../components/PrintButton";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, StatusChip, useAsync } from "../components/common";
@@ -141,6 +142,7 @@ export function DocumentDetail({ id, role }: { id: number; role: string }) {
                 <div key={po.id}>
                   <b className="mono">{po.ref}</b> · {money(po.amount, po.currency)} <StatusChip status={po.status} />
                   <div className="muted">{t("doc.debit_account")}: <span className="mono">{po.debit_account}</span>{po.cbs_reason && <> · <ReasonText code={po.cbs_reason} /></>}</div>
+                  <div className="ctrl"><PrintButton form="payment-order" id={po.id} compact /></div>
                   {po.id === d.paymentOrder.id && role === "TREASURY_HQ" && <PaymentOrderActions po={po} onDone={() => { doc.reload(); trail.reload(); }} />}
                 </div>
               ))}
@@ -152,7 +154,10 @@ export function DocumentDetail({ id, role }: { id: number; role: string }) {
       <div className="panel">
         <div className="row-between">
           <div className="eyebrow">{t("doc.history")}</div>
-          <button className="btn" onClick={verifySigs} data-testid="verify-signatures">✒ {t("sig.verify")}</button>
+          <div className="ctrl">
+            <PrintButton form="payment-request" id={d.id} />
+            <button className="btn" onClick={verifySigs} data-testid="verify-signatures">✒ {t("sig.verify")}</button>
+          </div>
         </div>
         {sigs && <div className={`note ${sigs.every(s => !s.signed || s.valid) ? "ok" : "bad"}`} role="status">
           <span className="chip syria">{t("sy.badge")}</span> {sigs.every(s => !s.signed || s.valid) ? t("sig.all_valid", { n: sigs.filter(s => s.signed).length }) : t("sig.some_invalid", { n: sigs.filter(s => s.signed && !s.valid).length })}

@@ -51,7 +51,7 @@ function App() {
     return () => window.removeEventListener("zc:logout", out);
   }, []);
 
-  if (route === "/public") return <PublicPortal />;
+  if (route.split("?")[0] === "/public") return <PublicPortal />;
   if (checking) return <Loading />;
   if (!me) return <Login onLogin={loadMe} />;
   if (session.mustEnroll) return <Shell me={me} route={route} onLogout={() => { session.mustEnroll = false; session.token = null; setMe(null); }}><EnrolMfa onDone={() => { session.mustEnroll = false; loadMe(); window.location.hash = "/inbox"; }} /></Shell>;

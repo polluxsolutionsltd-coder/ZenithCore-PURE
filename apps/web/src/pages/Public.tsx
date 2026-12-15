@@ -17,6 +17,16 @@ export function PublicPortal() {
   const [rc, setRc] = useState({ ref: "", code: "" });
   const [verified, setVerified] = useState<any>(null);
   const [rcError, setRcError] = useState<any>(null);
+  // a printed form's QR code opens #/public?verify=CODE
+  const fromQr = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("verify") ?? "";
+  const [fcode, setFcode] = useState(fromQr);
+  const [form, setForm] = useState<any>(null);
+  const [formError, setFormError] = useState<any>(null);
+  const checkForm = async (code: string) => {
+    setFormError(null); setForm(null);
+    try { setForm(await post("/api/public/forms/verify", { code })); } catch (err) { setFormError(err); }
+  };
+  React.useEffect(() => { if (fromQr) checkForm(fromQr); }, []);
 
   const ask = async (e: React.FormEvent) => {
     e.preventDefault(); setAskError(null);
@@ -123,6 +133,22 @@ export function PublicPortal() {
                   <div className="small">{name(verified.receipt, "office_")} · {date(verified.receipt.issued_at)}</div>
                 </div>
               ) : <div className="note bad" role="status">{t("pub.not_genuine")}</div>)}
+            </section>
+            <section className="panel stack" aria-labelledby="pf-h" data-testid="verify-form">
+              <h2 id="pf-h">{t("pub.verify_form")}</h2>
+              <p className="muted">{t("pub.verify_form_help")}</p>
+              <form className="form" onSubmit={e => { e.preventDefault(); checkForm(fcode); }}>
+                <Field label={t("pub.form_code")}><input dir="ltr" required placeholder="B066C-DA8FD" value={fcode} onChange={e => setFcode(e.target.value)} /></Field>
+                <ErrorNote error={formError} />
+                <div className="ctrl"><button className="btn">{t("pub.check")}</button></div>
+              </form>
+              {form && (form.valid ? (
+                <div className="note ok" role="status" data-testid="form-verified">
+                  <b>{t("pub.form_genuine", { form: t(`print.form_${form.form}`) })}</b>
+                  <div><span className="mono">{form.ref}</span>{form.amount !== null && <> · {money(form.amount, form.currency)}</>}{form.party && <> · {form.party}</>}</div>
+                  <div className="small">{t("pub.form_printed", { date: date(form.firstPrintedAt), n: String(form.copies) })}{form.status && <> · {t("pub.form_status_now")} <b>{t(`print.status_${form.status}`)}</b></>}</div>
+                </div>
+              ) : <div className="note bad" role="status" data-testid="form-not-verified">{t("pub.form_not_genuine")}</div>)}
             </section>
           </div>
         </div>

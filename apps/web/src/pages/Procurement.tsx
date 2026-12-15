@@ -7,6 +7,7 @@
  *  - Payment requests are drawn on active commitments.
  */
 import React, { useState } from "react";
+import { PrintButton } from "../components/PrintButton";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, go, useAsync } from "../components/common";
@@ -112,6 +113,7 @@ function ProcurementDetail({ id, onChange }: { id: number; onChange: (msg: strin
   const chosen = d.bids.find((b: any) => b.id === choice);
   return (
     <div className="stack" data-testid="pp-detail">
+      {d.status === "AWARDED" && <div className="row-end"><PrintButton form="purchase-order" id={d.id} label={t("print.purchase_order")} /></div>}
       <dl className="facts">
         <dt>{t("pp.method")}</dt><dd>{t(`pp.method_${d.method}`)} · {t("pp.min_bids", { n: d.min_bids })}</dd>
         <dt>{t("field.line")}</dt><dd><span className="mono">{d.line.id}</span> · {money(d.availability.available, cur)} {t("pp.available_now")}</dd>
@@ -196,7 +198,7 @@ function Commitments({ role }: { role: string }) {
                 <td className="n">{money(k.paid, k.currency)}</td>
                 <td className="n"><b>{money(k.remaining, k.currency)}</b></td>
                 <td><span className={`chip ${chip(k.status)}`}>{t(`cm.status_${k.status}`)}</span>{k.signed && <> <span className="chip ok">✓ {t("cm.visa_signed")}</span></>}</td>
-                <td>{k.actions.length > 0 && <div className="ctrl">
+                <td><PrintButton form="commitment" id={k.id} compact />{k.actions.length > 0 && <div className="ctrl">
                   {k.actions.includes("draw") && <button className="btn primary" onClick={() => go(`/documents/new/commitment/${k.id}`)}>{t("cm.draw")}</button>}
                   {(k.actions.includes("refuse") || k.actions.includes("close")) && <input aria-label={`${t("gl.reason")} ${k.ref}`} placeholder={t("gl.reason")} value={reasons[k.id] ?? ""} onChange={e => setReasons({ ...reasons, [k.id]: e.target.value })} />}
                   {k.actions.includes("grant") && <button className="btn primary" onClick={() => act(k, "visa", { decision: "grant" }, "cm.visa_granted_msg")}>✒ {t("cm.grant")}</button>}

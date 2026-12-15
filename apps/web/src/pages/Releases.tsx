@@ -5,6 +5,7 @@
  *  - Ministries: see what is released to them; enter the monthly cash plan.
  */
 import React, { useState } from "react";
+import { PrintButton } from "../components/PrintButton";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
@@ -50,6 +51,7 @@ function Warrants({ role }: { role: string }) {
             <div className="ctrl">
               <span className={`chip ${w.status === "APPROVED" ? "ok" : w.status === "REJECTED" ? "bad" : "warn"}`}>{t(`wr.status_${w.status}`)}</span>
               {w.signed && (w.signatureValid ? <span className="chip ok">✓ {t("sig.valid")}</span> : <span className="chip bad">✕ {t("sig.invalid")}</span>)}
+              <PrintButton form="warrant" id={w.id} compact />
             </div>
           </div>
           {w.note && <div className="small">{w.note}</div>}

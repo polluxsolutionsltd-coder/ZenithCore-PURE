@@ -5,6 +5,7 @@ import { listLines } from "./modules/budget/budget.service.js";
 import { actOnDocument, amendDocument, createDocument, getDocument, listDocuments, submitDocument, Action } from "./modules/documents/documents.service.js";
 import { listNotifications, markRead } from "./modules/notifications/notifications.service.js";
 import { listAudit, verifyChain } from "./modules/audit/audit.service.js";
+import { printForm, printHistory, verifyPrinted } from "./modules/print/print.service.js";
 import { listRules, setRule, RULE_KEYS } from "./modules/rules/rules.service.js";
 import { computeIndicators } from "./modules/indicators/indicators.service.js";
 import { clientFromKey, getMessage, idempotentInbound, listMessages, summary } from "./modules/integration/gateway.service.js";
@@ -217,6 +218,16 @@ export function buildRoutes(): Router {
   }, { roles: ["ADMIN"] });
 
   // Data migration from the legacy systems (CSV or Excel, dry run, batches, reconciliation, rollback)
+  // official printed forms (PDF); the record's own permissions apply
+  r.get("/api/print/:form/:id", async ctx => {
+    const proto = process.env.TRUST_PROXY === "1" ? String(ctx.req.headers["x-forwarded-proto"] ?? "http").split(",")[0] : "http";
+    const base = process.env.PUBLIC_URL ?? `${proto}://${ctx.req.headers.host ?? "localhost"}`;
+    const { pdf, filename, code, copyNo } = await printForm(ctx.user!, ctx.params.form, ctx.params.id, ctx.query.get("lang") ?? "ar", base);
+    ctx.res.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length, "content-disposition": `inline; filename="${filename}"`, "cache-control": "no-store",
+      "x-zc-verify-code": code, "x-zc-copy": String(copyNo) });
+    ctx.res.end(pdf);
+  });
+  r.get("/api/print/:form/:id/history", ctx => printHistory(ctx.params.form, ctx.params.id), { roles: ["ADMIN", "AUDITOR", "TREASURY_HQ"] });
   r.get("/api/migration/kinds", ctx => migrationKinds(ctx.user!));
   r.get("/api/migration/batches", ctx => migrationBatches(ctx.user!));
   r.get("/api/migration/templates/:kind", ctx => {
@@ -307,6 +318,7 @@ export function buildRoutes(): Router {
 
   // Public portal (no sign-in): budget data, helpdesk, receipt verification
   r.get("/api/public/budget", () => publicBudget(), { auth: false });
+  r.post("/api/public/forms/verify", ctx => { publicRateLimit("verify:" + clientIp(ctx.req), 60); return verifyPrinted(ctx.body.code); }, { auth: false });
   r.post("/api/public/helpdesk", ctx => { publicRateLimit(clientIp(ctx.req)); return submitQuestion(ctx.body); }, { auth: false });
   r.post("/api/public/helpdesk/status", ctx => { publicRateLimit("status:" + clientIp(ctx.req), 60); return questionStatus(ctx.body.ref, ctx.body.accessCode); }, { auth: false });
   r.post("/api/public/receipts/verify", ctx => { publicRateLimit("verify:" + clientIp(ctx.req), 60); return verifyReceipt(ctx.body.ref, ctx.body.code); }, { auth: false });

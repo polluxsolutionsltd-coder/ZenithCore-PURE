@@ -1,0 +1,345 @@
+/**
+ * Official printed forms (PDF): payment request, payment order to the Central Bank,
+ * commitment certificate, release warrant, purchase order, payslip and revenue receipt,
+ * in Arabic, English or French.
+ *
+ * Each form is built from the same service call the screen uses, so whoever cannot see a
+ * record cannot print it. Every print is logged: the first is marked "original", later
+ * ones "copy n", and the audit trail records who printed what. The form carries a
+ * verification code (HMAC of the facts it states) and a QR code; anyone holding the
+ * paper can check on the public portal that it was issued by the system, and with what.
+ */
+import crypto from "node:crypto";
+import { db, tx } from "../../db/index.js";
+import { badRequest, notFound, type AuthUser } from "../../lib/http.js";
+import { canonical } from "../../lib/security.js";
+import { amountInWords } from "../../lib/words.js";
+import { Form, C, type FormMeta } from "../../lib/pdf/form.js";
+import { audit } from "../audit/audit.service.js";
+import { getDocument } from "../documents/documents.service.js";
+import { getCommitment } from "../commitments/commitments.service.js";
+import { listWarrants } from "../releases/releases.service.js";
+import { getProcurement } from "../procurement/procurement.service.js";
+import { getRun } from "../payroll/payroll.service.js";
+import { listReceipts } from "../receipts/receipts.service.js";
+import { label, pick, STATUS, STEP, DECISION, METHOD, EXCLUSION, type Lang, type LabelKey } from "./labels.js";
+
+export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "purchase-order", "payslip", "receipt"] as const;
+export type FormName = typeof FORMS[number];
+const TITLE: Record<FormName, LabelKey> = {
+  "payment-request": "pr_title", "payment-order": "po_title", commitment: "cm_title", warrant: "wr_title",
+  "purchase-order": "pp_title", payslip: "ps_title", receipt: "rc_title",
+};
+
+/* ---------- formatting ---------- */
+const LOCALE: Record<Lang, string> = { ar: "ar-SY-u-nu-latn", en: "en-GB", fr: "fr-FR" };
+const clean = (s: string) => s.replace(/[‎‏؜  ]/g, " ").replace(/ +/g, " ").trim();
+const CUR: Record<string, [string, string, string]> = { SYP: ["ل.س", "SYP", "SYP"], USD: ["دولار", "USD", "USD"], EUR: ["يورو", "EUR", "EUR"] };
+function money(n: number | null | undefined, cur: string, lang: Lang) {
+  if (n === null || n === undefined) return "—";
+  const v = clean(new Intl.NumberFormat(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n));
+  return `${v} ${(CUR[cur] ?? [cur, cur, cur])[lang === "ar" ? 0 : lang === "en" ? 1 : 2]}`;
+}
+/** Day/month/year (and 24-hour time) in Damascus time, as written in Syrian forms; the same in every language. */
+function when(d: string | Date | null | undefined, _lang: Lang, time = true) {
+  if (!d) return "—";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: process.env.TZ_DISPLAY ?? "Asia/Damascus" })
+    .formatToParts(new Date(d)).map(x => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year}${time ? ` ${p.hour}:${p.minute}` : ""}`;
+}
+const nm = (o: any, lang: Lang, prefix = "name_") => o?.[`${prefix}${lang}`] ?? o?.[`${prefix}en`] ?? o?.[`${prefix}ar`] ?? "";
+const person = (a: any, lang: Lang) => (lang === "ar" ? a.full_name_ar : a.full_name_en) || a.username || "";
+const iban = (s: string) => String(s ?? "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
+const st = (s: string, lang: Lang) => pick(STATUS, s, lang);
+
+/* ---------- the forms ---------- */
+interface Built {
+  objectId: string; ref: string; date: string | Date; issuer: string[];
+  facts: Record<string, unknown>; stamp?: string;
+  body: (f: Form) => void;
+}
+type Builder = (u: AuthUser, id: string, lang: Lang) => Promise<Built>;
+
+const country = (lang: Lang) => label(lang, "country");
+
+const builders: Record<FormName, Builder> = {
+  async "payment-request"(u, id, lang) {
+    const d = await getDocument(u, Number(id));
+    const L = (k: LabelKey, p?: any) => label(lang, k, p);
+    const su = d.orgs[d.spending_unit_id], min = d.orgs[d.ministry_id], rto = d.orgs[d.rto_id];
+    return {
+      objectId: String(d.id), ref: d.ref, date: d.created_at, issuer: [country(lang), nm(min, lang), nm(su, lang)],
+      facts: { ref: d.ref, amount: d.amount, currency: d.currency, beneficiary: d.supplier_name, iban: d.supplier_iban, line: d.budget_line_id, unit: d.spending_unit_id, description: d.description },
+      body: f => {
+        f.section(L("pr_parties"));
+        f.fields([
+          [{ label: L("ministry"), value: nm(min, lang) }, { label: L("unit"), value: nm(su, lang) }],
+          [{ label: L("line"), value: `${d.budget_line_id} – ${nm(d.line, lang)}`, w: 0.62 }, { label: L("economic"), value: `${d.line?.economic ?? ""} · ${d.line?.programme ?? ""}`, w: 0.38 }],
+          [{ label: L("rto"), value: nm(rto, lang) }, { label: L("status"), value: `${st(d.status, lang)} – ${when(d.updated_at, lang)}` }],
+        ]);
+        f.section(L("pr_beneficiary"));
+        f.fields([
+          [{ label: L("supplier"), value: d.supplier_name, strong: true, w: 0.5 }, { label: L("iban"), value: iban(d.supplier_iban), w: 0.5 }],
+          [{ label: L("description"), value: d.description }],
+        ]);
+        f.amount(L("amount"), money(d.amount, d.currency, lang), amountInWords(d.amount, d.currency, lang), L("in_words"));
+        if (d.availability) {
+          f.section(L("budget_check"));
+          const a = d.availability;
+          f.fields([[{ label: L("allotment"), value: money(a.allotment, d.currency, lang) }, { label: L("released"), value: a.released === null ? "—" : money(a.released, d.currency, lang) },
+                     { label: L("reserved"), value: money(a.reserved, d.currency, lang) }, { label: L("available"), value: money(a.available, d.currency, lang), strong: true }]]);
+        }
+        f.section(L("approvals"));
+        f.table(
+          [{ title: L("step"), w: 0.16 }, { title: L("decision"), w: 0.12 }, { title: L("by"), w: 0.22 }, { title: L("at"), w: 0.16 }, { title: L("esig"), w: 0.34 }],
+          d.approvals.map((a: any) => [pick(STEP, a.step, lang), pick(DECISION, a.decision, lang) + (a.reason ? ` – ${a.reason}` : ""), person(a, lang) + (a.behalf_username ? ` (${lang === "ar" ? a.behalf_ar : a.behalf_en})` : ""),
+            when(a.created_at, lang), a.signed ? L("signed_key", { k: a.key_fingerprint }) : L("not_signed")]));
+        if (d.paymentOrder) {
+          const p = d.paymentOrder;
+          f.section(L("payment"));
+          f.fields([[{ label: L("po_ref"), value: p.ref, strong: true }, { label: L("status"), value: st(p.status, lang) }],
+                    [{ label: L("e2e"), value: p.end_to_end_id ?? "—" }, { label: L("settled_at"), value: when(p.settled_at, lang) }]]);
+        }
+        f.note(L("e_note"));
+        f.signatures([{ title: L("received_by") }, { title: L("stamp") }]);
+      },
+    };
+  },
+
+  async "payment-order"(u, id, lang) {
+    const row = (await db().query("SELECT document_id FROM payment_orders WHERE id = $1", [Number(id)])).rows[0];
+    if (!row) throw notFound();
+    const d = await getDocument(u, row.document_id);
+    const p = d.paymentOrders.find((x: any) => x.id === Number(id));
+    const L = (k: LabelKey, q?: any) => label(lang, k, q);
+    const hq = [...d.approvals].reverse().find((a: any) => a.step === "HQ" && a.decision === "AUTHORISED");
+    return {
+      objectId: String(p.id), ref: p.ref, date: p.created_at, issuer: [country(lang), L("mof"), pick(STEP, "HQ", lang)],
+      facts: { ref: p.ref, amount: p.amount, currency: p.currency, beneficiary: d.supplier_name, iban: p.beneficiary_iban, debit: p.debit_account, request: d.ref },
+      stamp: p.status === "RETURNED" || p.status === "CANCELLED" ? st(p.status, lang) : undefined,
+      body: f => {
+        f.fields([
+          [{ label: L("po_debit"), value: p.debit_account, w: 0.5 }, { label: L("po_request"), value: d.ref, w: 0.5 }],
+          [{ label: L("supplier"), value: d.supplier_name, strong: true, w: 0.5 }, { label: L("iban"), value: iban(p.beneficiary_iban), strong: true, w: 0.5 }],
+          [{ label: L("line"), value: `${d.budget_line_id} – ${nm(d.line, lang)}` }],
+          [{ label: L("description"), value: d.description }],
+        ]);
+        f.amount(L("amount"), money(p.amount, p.currency, lang), amountInWords(p.amount, p.currency, lang), L("in_words"));
+        if (p.fx_rate) f.fields([[{ label: L("fx"), value: String(p.fx_rate) }]]);
+        f.note(L("po_instruction"), { size: 9, color: C.ink });
+        f.section(L("po_cbs_status"));
+        f.fields([[{ label: L("status"), value: `${st(p.status, lang)}${p.cbs_status ? ` (${p.cbs_status})` : ""}` }, { label: L("e2e"), value: p.end_to_end_id ?? "—" }],
+                  [{ label: L("po_sent"), value: when(p.sent_at, lang) }, { label: L("settled_at"), value: when(p.settled_at, lang) }]]);
+        f.signatures([{ title: L("po_authorised"), name: hq ? person(hq, lang) : "", detail: hq ? `${when(hq.created_at, lang)} – ${hq.signed ? L("signed_key", { k: hq.key_fingerprint }) : L("not_signed")}` : "" }, { title: L("stamp") }]);
+      },
+    };
+  },
+
+  async commitment(u, id, lang) {
+    const k = await getCommitment(u, Number(id));
+    const L = (q: LabelKey, p?: any) => label(lang, q, p);
+    const orgs = (await db().query("SELECT id, name_en, name_ar, name_fr FROM orgs WHERE id IN ($1, $2)", [k.ministry_id, k.spending_unit_id])).rows;
+    const o = (oid: string) => orgs.find((x: any) => x.id === oid);
+    return {
+      objectId: String(k.id), ref: k.ref, date: k.created_at, issuer: [country(lang), nm(o(k.ministry_id), lang), nm(o(k.spending_unit_id), lang)],
+      facts: { ref: k.ref, amount: k.amount, currency: k.currency, supplier: k.supplier_name, line: k.budget_line_id, description: k.description },
+      stamp: k.status === "CANCELLED" ? st("CANCELLED", lang) : undefined,
+      body: f => {
+        f.fields([
+          [{ label: L("unit"), value: nm(o(k.spending_unit_id), lang) }, { label: L("status"), value: st(k.status, lang) }],
+          [{ label: L("line"), value: `${k.budget_line_id} – ${nm(k, lang, "line_")}` }],
+          [{ label: L("supplier"), value: `${k.supplier_name} (${k.supplier_ref})`, strong: true, w: 0.5 }, { label: L("iban"), value: iban(k.supplier_iban), w: 0.5 }],
+          [{ label: L("description"), value: k.description }],
+          ...(k.procurement_ref ? [[{ label: L("cm_procurement"), value: k.procurement_ref }]] : []),
+        ]);
+        f.amount(L("amount"), money(k.amount, k.currency, lang), amountInWords(k.amount, k.currency, lang), L("in_words"));
+        f.fields([[{ label: L("cm_drawn"), value: money(k.drawn, k.currency, lang) }, { label: L("cm_paid"), value: money(k.paid, k.currency, lang) }, { label: L("cm_remaining"), value: money(k.remaining, k.currency, lang), strong: true }]]);
+        f.section(L("cm_visa"));
+        f.fields([[{ label: L("cm_visa_by"), value: k.visa_by_name ?? "—" }, { label: L("at"), value: when(k.visa_at, lang) }],
+                  [{ label: L("esig"), value: k.signatureValid === null ? L("not_signed") : k.signatureValid ? L("cm_sig_ok") : L("cm_sig_bad"), strong: true }]]);
+        f.note(L("cm_statement"), { size: 9, color: C.ink });
+        f.signatures([{ title: L("cm_visa_by"), name: k.visa_by_name ?? "", detail: when(k.visa_at, lang) }, { title: L("stamp") }]);
+      },
+    };
+  },
+
+  async warrant(u, id, lang) {
+    const w = (await listWarrants(u)).find((x: any) => x.id === Number(id));
+    if (!w) throw notFound();
+    const L = (q: LabelKey, p?: any) => label(lang, q, p);
+    const cur = "SYP";
+    return {
+      objectId: String(w.id), ref: w.ref, date: w.decided_at ?? w.created_at, issuer: [country(lang), L("mof"), lang === "ar" ? "مديرية الموازنة العامة" : lang === "fr" ? "Direction du budget" : "Budget Directorate"],
+      facts: { ref: w.ref, ministry: w.ministry_id, quarter: w.quarter, year: w.year, total: w.total, lines: w.lines.map((l: any) => [l.line, l.amount]) },
+      stamp: w.status === "REJECTED" ? st("REJECTED", lang) : undefined,
+      body: f => {
+        f.fields([[{ label: L("ministry"), value: nm(w, lang), w: 0.5 }, { label: L("wr_year"), value: String(w.year), w: 0.17 }, { label: L("wr_quarter"), value: String(w.quarter), w: 0.13 }, { label: L("status"), value: st(w.status, lang), w: 0.2 }],
+                  [{ label: L("wr_note"), value: w.note ?? "—" }]]);
+        f.section(L("wr_lines"));
+        f.table([{ title: L("line_code"), w: 0.2 }, { title: L("line_name"), w: 0.5 }, { title: L("amount"), w: 0.3, align: "end" }],
+          w.lines.map((l: any) => [l.line, nm(l, lang), money(l.amount, cur, lang)]),
+          { total: ["", L("wr_total"), money(w.total, cur, lang)] });
+        f.amount(L("wr_total"), money(w.total, cur, lang), amountInWords(w.total, cur, lang), L("in_words"));
+        f.signatures([
+          { title: L("wr_prepared"), name: w.created_by_name, detail: when(w.created_at, lang) },
+          { title: L("wr_approved"), name: w.decided_by_name ?? "", detail: `${when(w.decided_at, lang)}${w.signed ? ` – ${w.signatureValid ? "✓" : "✗"}` : ""}` },
+          { title: L("stamp") },
+        ]);
+      },
+    };
+  },
+
+  async "purchase-order"(u, id, lang) {
+    const p = await getProcurement(u, Number(id));
+    if (p.status !== "AWARDED") throw badRequest("print.not_awarded");
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    const win = p.bids.find((b: any) => b.proposed) ?? p.bids.find((b: any) => b.id === p.proposed_bid_id);
+    const supplier = (await db().query("SELECT name, tax_id, iban, ref FROM suppliers WHERE id = $1", [win.supplier_id])).rows[0];
+    const orgs = (await db().query("SELECT id, name_en, name_ar, name_fr FROM orgs WHERE id IN ($1, $2)", [p.ministry_id, p.spending_unit_id])).rows;
+    const o = (oid: string) => orgs.find((x: any) => x.id === oid);
+    const k = p.commitments?.[0];
+    const cur = "SYP";
+    return {
+      objectId: String(p.id), ref: p.ref, date: p.decided_at, issuer: [country(lang), nm(o(p.ministry_id), lang), nm(o(p.spending_unit_id), lang)],
+      facts: { ref: p.ref, supplier: supplier.name, iban: supplier.iban, amount: win.amount, line: p.budget_line_id, title: p.title, commitment: k?.ref ?? null },
+      body: f => {
+        f.fields([
+          [{ label: L("pp_subject"), value: p.title, strong: true }],
+          [{ label: L("pp_method"), value: pick(METHOD, p.method, lang) }, { label: L("line"), value: `${p.budget_line_id} – ${nm(p.line, lang)}` }],
+          [{ label: L("pp_winner"), value: `${supplier.name} (${supplier.ref})`, strong: true, w: 0.5 }, { label: L("iban"), value: iban(supplier.iban), w: 0.5 }],
+          ...(k ? [[{ label: L("pp_commitment"), value: `${k.ref} – ${st(k.status, lang)}` }]] : []),
+        ]);
+        f.amount(L("amount"), money(win.amount, cur, lang), amountInWords(win.amount, cur, lang), L("in_words"));
+        f.section(L("pp_bids"));
+        f.table([{ title: L("supplier"), w: 0.46 }, { title: L("pp_bid_amount"), w: 0.24, align: "end" }, { title: L("pp_compliant"), w: 0.14, align: "center" }, { title: "", w: 0.16, align: "center" }],
+          [...p.bids].sort((a: any, b: any) => a.amount - b.amount).map((b: any) => [`${b.supplier_name} (${b.supplier_ref})`, money(b.amount, cur, lang), b.compliant ? L("pp_yes") : L("pp_no"), b.id === win.id ? L("pp_awarded_mark") : ""]));
+        f.note(L("pp_terms"), { size: 9, color: C.ink });
+        f.signatures([{ title: L("pp_proposed_by"), name: p.proposed_by_name ?? "" }, { title: L("pp_decided_by"), name: p.decided_by_name ?? "", detail: when(p.decided_at, lang) }, { title: L("stamp") }]);
+      },
+    };
+  },
+
+  async payslip(u, id, lang) {
+    const [runId, employeeNo] = id.split(":");
+    const run = await getRun(u, Number(runId)); // permission and the run itself
+    const e = (await db().query(
+      `SELECT l.employee_no, l.gross::float8 AS gross, l.tax::float8 AS tax, l.net::float8 AS net, l.included, l.exclusion,
+              p.full_name_ar, p.position_id, p.national_id, m.name_en, m.name_ar, m.name_fr
+         FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no JOIN orgs m ON m.id = p.ministry_id
+        WHERE l.run_id = $1 AND l.employee_no = $2`, [run.id, employeeNo])).rows[0];
+    if (!e) throw notFound();
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    const cur = "SYP";
+    return {
+      objectId: `${run.id}:${e.employee_no}`, ref: `${e.employee_no}-${run.period}`, date: run.approved_at ?? run.created_at, issuer: [country(lang), nm(e, lang), lang === "ar" ? "مديرية الشؤون الإدارية – الرواتب" : lang === "fr" ? "Service de la paie" : "Payroll"],
+      facts: { run: run.id, period: run.period, employee: e.employee_no, net: e.net, gross: e.gross, tax: e.tax, included: e.included },
+      body: f => {
+        f.fields([
+          [{ label: L("ps_employee"), value: e.full_name_ar, strong: true, w: 0.5 }, { label: L("ps_employee_no"), value: e.employee_no, w: 0.25 }, { label: L("ps_period"), value: run.period, w: 0.25 }],
+          [{ label: L("ministry"), value: nm(e, lang) }, { label: L("ps_run"), value: `${run.id} – ${st(run.status, lang)}` }],
+        ]);
+        // runs from before gross and tax were kept show the net only
+        if (e.gross !== null) f.table([{ title: "", w: 0.6 }, { title: L("amount"), w: 0.4, align: "end" }],
+          [[L("ps_gross"), money(e.gross, cur, lang)], [L("ps_tax"), money(-(e.tax ?? 0), cur, lang)]],
+          { total: [L("ps_net"), money(e.net, cur, lang)] });
+        f.amount(L("ps_net"), money(e.net, cur, lang), amountInWords(e.net, cur, lang), L("in_words"));
+        f.note(e.included ? L("ps_included") : L("ps_excluded", { why: pick(EXCLUSION, e.exclusion, lang) }), { size: 9, color: e.included ? C.teal : C.red });
+      },
+    };
+  },
+
+  async receipt(u, id, lang) {
+    const r = (await listReceipts(u)).find((x: any) => x.id === Number(id));
+    if (!r) throw notFound();
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    const cur = "SYP";
+    return {
+      objectId: String(r.id), ref: r.ref, date: r.issued_at, issuer: [country(lang), L("mof"), nm(r, lang, "office_")],
+      facts: { ref: r.ref, amount: r.amount, payer: r.payer_name, code: r.revenue_code, office: r.office_id, verify: r.verify_code },
+      stamp: r.status === "CANCELLED" ? L("cancelled") : undefined,
+      body: f => {
+        f.fields([
+          [{ label: L("rc_payer"), value: r.payer_name, strong: true, w: 0.6 }, { label: L("rc_method"), value: pick(METHOD, r.method, lang), w: 0.4 }],
+          [{ label: L("rc_code"), value: `${r.revenue_code} – ${nm(r, lang, "code_")}` }],
+          [{ label: L("rc_office"), value: nm(r, lang, "office_"), w: 0.6 }, { label: L("rc_account"), value: r.account_id, w: 0.4 }],
+        ]);
+        f.amount(L("amount"), money(r.amount, cur, lang), amountInWords(r.amount, cur, lang), L("in_words"));
+        if (r.central_amount !== null && r.central_amount !== undefined) f.note(L("rc_share", { c: money(r.central_amount, cur, lang), g: money(r.governorate_amount, cur, lang) }));
+        if (r.status === "CANCELLED") f.note(`${L("cancelled")}: ${r.cancel_reason ?? ""} – ${when(r.cancelled_at, lang)}`, { size: 9, color: C.red });
+        f.signatures([{ title: L("rc_cashier"), name: r.issued_by, detail: when(r.issued_at, lang) }, { title: L("stamp") }]);
+      },
+    };
+  },
+};
+
+/* ---------- printing ---------- */
+const secret = () => process.env.RECEIPT_SECRET ?? process.env.JWT_SECRET ?? "dev-print-secret";
+const sha = (s: string | Buffer) => crypto.createHash("sha256").update(s).digest("hex");
+function verifyCode(form: string, ref: string, fingerprint: string) {
+  const h = crypto.createHmac("sha256", secret()).update(`${form}|${ref}|${fingerprint}`).digest("hex").slice(0, 10).toUpperCase();
+  return `${h.slice(0, 5)}-${h.slice(5)}`;
+}
+
+export async function printForm(u: AuthUser, form: string, id: string, langIn: string, base: string) {
+  if (!(FORMS as readonly string[]).includes(form)) throw notFound();
+  const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === langIn) ?? "ar";
+  const b = await builders[form as FormName](u, id, lang);
+  const fingerprint = sha(canonical(b.facts));
+  const code = verifyCode(form, b.ref, fingerprint);
+  const other: Lang = lang === "ar" ? "en" : "ar";
+  return tx(async c => {
+    // one print number at a time per record
+    await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`print:${form}:${b.objectId}`]);
+    const copyNo = Number((await c.query("SELECT COALESCE(MAX(copy_no), 0) + 1 AS n FROM print_log WHERE form = $1 AND object_id = $2", [form, b.objectId])).rows[0].n);
+    const printer = (await c.query("SELECT username, full_name_ar, full_name_en FROM users WHERE id = $1", [u.id])).rows[0];
+    const meta: FormMeta = {
+      lang, title: label(lang, TITLE[form as FormName]), subtitle: label(other, TITLE[form as FormName]),
+      issuer: b.issuer.filter(Boolean), ref: b.ref, date: when(b.date, lang, false),
+      copy: { no: copyNo, label: copyNo === 1 ? label(lang, "original") : label(lang, "copy", { n: copyNo }) },
+      labels: { no: label(lang, "no"), date: label(lang, "date") },
+      footer: {
+        printed: label(lang, "printed", { user: `${(lang === "ar" ? printer.full_name_ar : printer.full_name_en) || printer.username} (${printer.username})`, at: when(new Date(), lang) }),
+        verifyLine: label(lang, "verify_line", { code }),
+        fingerprint: label(lang, "fingerprint", { fp: fingerprint.slice(0, 32) }),
+        page: (n, of) => label(lang, "page", { n, of }),
+      },
+      verifyUrl: `${base}/#/public?verify=${encodeURIComponent(code)}`,
+      watermark: process.env.DEMO_MODE === "1" ? label(lang, "watermark") : undefined,
+      stamp: b.stamp ? { text: b.stamp, color: C.red } : undefined,
+    };
+    const f = new Form(meta);
+    b.body(f);
+    const pdf = f.save();
+    await c.query(
+      `INSERT INTO print_log (form, object_id, ref, copy_no, lang, code, fingerprint, facts, pdf_sha256, printed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [form, b.objectId, b.ref, copyNo, lang, code, fingerprint, b.facts, sha(pdf), u.id]);
+    await audit(c, { actor: u.username, action: "form.printed", entity: form, entityId: b.objectId, data: { ref: b.ref, copy: copyNo, lang, code } });
+    return { pdf, code, copyNo, filename: `${form}-${b.ref.replace(/[^\w.-]+/g, "_")}${copyNo > 1 ? `-copy${copyNo}` : ""}.pdf` };
+  });
+}
+
+/** The prints of one record, for the screen ("printed 3 times, last by …"). */
+export async function printHistory(form: string, objectId: string) {
+  return (await db().query(
+    `SELECT p.copy_no, p.lang, p.printed_at, u.username FROM print_log p JOIN users u ON u.id = p.printed_by WHERE p.form = $1 AND p.object_id = $2 ORDER BY p.copy_no`, [form, objectId])).rows;
+}
+
+/** Public check of a printed form's code: was it issued by the system, for what, and where does the record stand now. */
+export async function verifyPrinted(codeIn: string) {
+  const code = String(codeIn ?? "").trim().toUpperCase().replace(/[^0-9A-F]/g, "").replace(/^(.{5})(.{5})$/, "$1-$2");
+  const rows = (await db().query("SELECT form, ref, copy_no, lang, facts, printed_at FROM print_log WHERE code = $1 ORDER BY copy_no", [code])).rows;
+  if (!rows.length) return { valid: false };
+  const first = rows[0], last = rows[rows.length - 1];
+  const STATUS_SQL: Record<string, string> = {
+    "payment-request": "SELECT status FROM documents WHERE ref = $1", "payment-order": "SELECT status FROM payment_orders WHERE ref = $1",
+    commitment: "SELECT status FROM commitments WHERE ref = $1", warrant: "SELECT status FROM warrants WHERE ref = $1",
+    "purchase-order": "SELECT status FROM procurements WHERE ref = $1", receipt: "SELECT status FROM receipts WHERE ref = $1",
+  };
+  const status = STATUS_SQL[first.form] ? (await db().query(STATUS_SQL[first.form], [first.ref])).rows[0]?.status ?? null : null;
+  const f = first.facts;
+  return {
+    valid: true, form: first.form, ref: first.ref, firstPrintedAt: first.printed_at, copies: last.copy_no, status,
+    amount: f.amount ?? f.net ?? f.total ?? null, currency: f.currency ?? "SYP",
+    party: f.beneficiary ?? f.supplier ?? f.payer ?? null,
+  };
+}

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PrintButton } from "../components/PrintButton";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
@@ -88,7 +89,7 @@ export function ReceiptsPage({ role }: { role: string }) {
               <td className="n">{Number(r.governorate_amount) > 0 ? money(r.governorate_amount) : "—"}</td>
               <td className="nowrap">{date(r.issued_at)}</td>
               <td><span className={`chip ${r.status === "ISSUED" ? "ok" : "bad"}`}>{t(`rc.status_${r.status}`)}</span></td>
-              <td className="ctrl"><button className="btn" onClick={() => setOpen(r)}>{t("rc.view")}</button>
+              <td className="ctrl"><button className="btn" onClick={() => setOpen(r)}>{t("rc.view")}</button><PrintButton form="receipt" id={r.id} compact />
                 {r.status === "ISSUED" && ["REVENUE_OFFICER", "ADMIN"].includes(role) && <button className="btn" onClick={() => setCancelling({ id: r.id, reason: "" })}>{t("rc.cancel")}</button>}</td>
             </tr>
           ))}</tbody>
@@ -208,10 +209,11 @@ export function PayrollPage({ role }: { role: string }) {
             </dl>
             {run.data.tax_rule && <div className="note syria small" data-testid="tax-rule"><span className="chip syria">{t("sy.badge")}</span> {t("pr.tax_rule", { exemption: run.data.tax_rule.exemption, bands: run.data.tax_rule.brackets.map((b: any) => `${b.upTo === null ? "∞" : num(b.upTo)} @ ${pct(b.rate)}`).join(" · ") })}</div>}
             <div className="tbl"><table>
-              <thead><tr><th>{t("int.employee")}</th><th className="n">{t("pr.gross")}</th><th className="n">{t("pr.tax")}</th><th className="n">{t("pr.net")}</th><th>{t("pay.status")}</th></tr></thead>
+              <thead><tr><th>{t("int.employee")}</th><th className="n">{t("pr.gross")}</th><th className="n">{t("pr.tax")}</th><th className="n">{t("pr.net")}</th><th>{t("pay.status")}</th><th></th></tr></thead>
               <tbody>{run.data.lines.map((l: any) => (
                 <tr key={l.employee_no}><td><span className="mono">{l.employee_no}</span> · <span lang="ar">{l.full_name_ar}</span></td><td className="n">{money(l.gross)}</td><td className="n">{money(l.tax)}</td><td className="n">{money(l.net)}</td>
-                  <td>{l.included ? <span className="chip ok">{t("pr.included")}</span> : <span className="chip bad">{t(`moad.${l.exclusion}`)}</span>}</td></tr>
+                  <td>{l.included ? <span className="chip ok">{t("pr.included")}</span> : <span className="chip bad">{t(`moad.${l.exclusion}`)}</span>}</td>
+                  <td><PrintButton form="payslip" id={`${run.data.id}:${l.employee_no}`} label={t("print.payslip")} compact /></td></tr>
               ))}</tbody>
             </table></div>
             {run.data.linesShown < run.data.linesTotal && <div className="small muted" data-testid="run-lines-shown">{t("pr.lines_shown", { n: num(run.data.linesShown), total: num(run.data.linesTotal) })}</div>}
