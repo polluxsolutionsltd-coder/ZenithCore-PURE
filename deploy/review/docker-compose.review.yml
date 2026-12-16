@@ -31,8 +31,10 @@ services:
       REVIEW_COOKIE: ${REVIEW_COOKIE}
     volumes:
       - ./deploy/review/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/review/site.d:/etc/caddy/site.d:ro
       - caddy_data:/data
       - caddy_config:/config
+    extra_hosts: ["host.docker.internal:host-gateway"]   # services running on the server itself (legacy-web.sh)
     depends_on: [api, cbs]
 volumes:
   caddy_data: {}
