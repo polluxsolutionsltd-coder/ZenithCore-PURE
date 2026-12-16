@@ -168,16 +168,22 @@ export async function rtoChecks(c: Db, doc: any) {
 
 const actorName = (u: AuthUser) => u.username;
 
-export async function createDocument(u: AuthUser, input: any) {
+/** Creates a payment request. Contract management calls it inside its own transaction (opts.c)
+ *  for requests raised from a contract; a commitment under a contract cannot be drawn on directly. */
+export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; viaContract?: boolean } = {}) {
   if (u.role !== "SPENDING_UNIT") throw forbidden();
   let commitment: any = null;
   if (input.commitmentId) { // a payment drawn on a commitment: line and supplier come from it
-    commitment = (await db().query(
+    commitment = (await (opts.c ?? db()).query(
       `SELECT k.*, k.amount::float8 AS amount, s.name AS supplier_name, s.iban AS supplier_iban, s.status AS supplier_status
          FROM commitments k JOIN suppliers s ON s.id = k.supplier_id WHERE k.id = $1`, [Number(input.commitmentId)])).rows[0];
     if (!commitment || commitment.spending_unit_id !== u.orgId) throw badRequest("document.commitment_not_allowed");
     if (commitment.status !== "ACTIVE") throw badRequest("document.commitment_not_active", { ref: commitment.ref });
     if (commitment.supplier_status !== "ACTIVE") throw badRequest("commitment.supplier_suspended");
+    if (!opts.viaContract) {
+      const ct = (await (opts.c ?? db()).query("SELECT ref FROM contracts WHERE commitment_id = $1", [commitment.id])).rows[0];
+      if (ct) throw badRequest("document.use_contract", { ref: ct.ref });
+    }
     input = { ...input, budgetLineId: commitment.budget_line_id, supplierName: commitment.supplier_name, supplierIban: commitment.supplier_iban };
   }
   const amount = Number(input.amount);
@@ -187,7 +193,7 @@ export async function createDocument(u: AuthUser, input: any) {
   }
   if (!ibanValid(input.supplierIban)) throw badRequest("document.invalid_iban");
   const clientRef = typeof input.clientRef === "string" && /^[A-Za-z0-9-]{8,64}$/.test(input.clientRef) ? input.clientRef : null;
-  return tx(async c => {
+  const body = async (c: Db) => {
     if (clientRef) { // a request captured offline and synced again: return the one already created
       const prev = (await c.query("SELECT id, ref FROM documents WHERE created_by = $1 AND client_ref = $2", [u.id, clientRef])).rows[0];
       if (prev) return { id: prev.id, ref: prev.ref, replay: true };
@@ -211,7 +217,8 @@ export async function createDocument(u: AuthUser, input: any) {
     const id = r.rows[0].id;
     await audit(c, { actor: actorName(u), action: "document.create", entity: "document", entityId: id, data: { ref, amount, currency: line.currency, budgetLineId: line.id, commitment: commitment?.ref, offline: clientRef ? true : undefined } });
     return { id, ref };
-  });
+  };
+  return opts.c ? body(opts.c) : tx(body);
 }
 
 function checkVersion(doc: any, version?: number) {

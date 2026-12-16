@@ -33,6 +33,13 @@ await api("proc.health", "POST", `/api/procurements/${pr.id}/open`, { closingDat
 const sup = (await api("proc.health", "GET", "/api/suppliers")).map(s => s.id);
 for (const [i, amount] of [6_100_000, 6_300_000, 6_400_000].entries()) await api("proc.health", "POST", `/api/procurements/${pr.id}/bids`, { supplierId: sup[i], amount, compliant: true });
 await api("su.health", "POST", "/api/procurements", { budgetLineId: "0203-01-2221", title: "Insulin for three months", estimate: 900_000 });
+// a contract on a direct commitment, with a guarantee, for the contract screens
+const dk = await api("su.health", "POST", "/api/commitments", { budgetLineId: "0203-01-2231", supplierId: sup[0], description: "صيانة أجهزة الأشعة لمدة سنة (Annual X-ray maintenance)", amount: 900_000 });
+await api("fc.health", "POST", `/api/commitments/${dk.id}/visa`, { decision: "grant" });
+const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const ctr = await api("proc.health", "POST", "/api/contracts", { commitmentId: dk.id, kind: "SERVICES", signedOn: today, startDate: today, endDate: day(365), retentionPct: 5, performancePct: 5,
+  milestones: [{ description: "الربع الأول (First quarter)", dueDate: day(90), amount: 450_000 }, { description: "الربع الثاني (Second quarter)", dueDate: day(180), amount: 450_000 }] });
+await api("proc.health", "POST", `/api/contracts/${ctr.id}/guarantees`, { kind: "PERFORMANCE", issuer: "Commercial Bank of Syria", number: "PG-A11Y-1", amount: 45_000, expiry: day(20) });
 
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1360, height: 900 }, bypassCSP: true })).newPage(); // only so axe-core can be injected
@@ -91,7 +98,11 @@ async function visit(user, lang, route, extra) {
 const plan = [
   ["su.health", "ar", ["/procurement", "/procurement/commitments", "/documents/new"]],
   ["proc.health", "ar", [["/procurement", async function details() { await page.locator("[data-testid^=pp-PP-]").first().getByRole("button").click(); await page.waitForSelector("[data-testid=pp-detail]"); }], "/procurement/suppliers"]],
-  ["proc.health", "en", ["/procurement"]],
+  ["proc.health", "en", ["/procurement", ["/contracts", async function register() { await page.getByRole("button", { name: "Register a contract" }).click(); await page.waitForSelector("[data-testid=new-contract]"); }],
+    [`/contracts/${ctr.id}`, async function forms() { await page.getByRole("button", { name: "Propose a variation" }).click(); await page.waitForSelector("[data-testid=variation-form]"); }],
+    [`/contracts/${ctr.id}`, async function guarantee() { await page.getByRole("button", { name: "Record a guarantee" }).click(); await page.waitForSelector("[data-testid=guarantee-form]"); }]]],
+  ["su.health", "ar", ["/contracts", `/contracts/${ctr.id}`, "/public"]],
+  ["min.health", "fr", [[`/contracts/${ctr.id}`, async function terminate() { await page.getByRole("button", { name: "Résilier le contrat" }).click(); await page.waitForSelector("[data-testid=terminate-form]"); }]]],
   ["budget.mof", "fr", ["/budget-prep", "/releases"]],
   ["budget.mof", "ar", ["/budget-prep"]],
   ["min.health", "en", ["/releases", "/hr", "/assets"]],

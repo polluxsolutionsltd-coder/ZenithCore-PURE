@@ -33,6 +33,7 @@ import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, 
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units, setFramework, approveFramework, prefillFromBaseline, mtefReport } from "./modules/budgetprep/budgetprep.service.js";
 import { bridge, referenceCodes, setMapping, cashStatement as gfsStatement, economic as gfsEconomic, functional as gfsFunctional, matrix as gfsMatrix, GFS_READERS } from "./modules/gfs/gfs.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
+import { acceptMilestone, closeContract, createContract, decideVariation, getContract, listAlerts, listContracts, proposeVariation, publicContracts, raisePayment, recordGuarantee, registrable, releaseGuarantee, terminateContract } from "./modules/contracts/contracts.service.js";
 import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
 import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } from "./modules/assets/stores.service.js";
@@ -122,6 +123,20 @@ export function buildRoutes(): Router {
   r.post("/api/commitments", ctx => createCommitment(ctx.user!, ctx.body));
   r.get("/api/commitments/:id", ctx => getCommitment(ctx.user!, id(ctx.params.id)));
   r.post("/api/commitments/:id/visa", ctx => decideVisa(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/contracts", async ctx => maybeCsv(ctx, await listContracts(ctx.user!, { status: ctx.query.get("status") ?? undefined, supplier: ctx.query.get("supplier") ? Number(ctx.query.get("supplier")) : undefined }), "contracts",
+    ["ref", "title", "kind", "status", "supplier_ref", "supplier_name", "procurement_ref", "commitment_ref", "currency", "original_amount", "current_amount", "accepted", "paid", "progress_pct", "signed_on", "start_date", "end_date", "next_due"]));
+  r.post("/api/contracts", ctx => createContract(ctx.user!, ctx.body));
+  r.get("/api/contracts/alerts", ctx => listAlerts(ctx.user!));
+  r.get("/api/contracts/registrable", ctx => registrable(ctx.user!));
+  r.get("/api/contracts/:id", ctx => getContract(ctx.user!, id(ctx.params.id)));
+  r.post("/api/contracts/:id/guarantees", ctx => recordGuarantee(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/contracts/:id/guarantees/:gid/release", ctx => releaseGuarantee(ctx.user!, id(ctx.params.id), id(ctx.params.gid)));
+  r.post("/api/contracts/:id/milestones/:mid/accept", ctx => acceptMilestone(ctx.user!, id(ctx.params.id), id(ctx.params.mid), ctx.body));
+  r.post("/api/contracts/:id/payments", ctx => raisePayment(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/contracts/:id/variations", ctx => proposeVariation(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/contracts/:id/variations/:vid/decision", ctx => decideVariation(ctx.user!, id(ctx.params.id), id(ctx.params.vid), ctx.body));
+  r.post("/api/contracts/:id/close", ctx => closeContract(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/contracts/:id/terminate", ctx => terminateContract(ctx.user!, id(ctx.params.id), ctx.body));
   r.post("/api/commitments/:id/close", ctx => closeCommitment(ctx.user!, id(ctx.params.id), ctx.body));
   // GRP 4 – Fixed assets and stores
   r.get("/api/assets", async ctx => maybeCsv(ctx, await listAssets(ctx.user!), "asset-register",
@@ -332,6 +347,7 @@ export function buildRoutes(): Router {
   r.post("/api/helpdesk/tickets/:id/answer", ctx => answerTicket(ctx.user!, id(ctx.params.id), ctx.body.answer));
 
   // Public portal (no sign-in): budget data, helpdesk, receipt verification
+  r.get("/api/public/contracts", () => publicContracts(), { auth: false });
   r.get("/api/public/budget", () => publicBudget(), { auth: false });
   r.post("/api/public/forms/verify", ctx => { publicRateLimit("verify:" + clientIp(ctx.req), 60); return verifyPrinted(ctx.body.code); }, { auth: false });
   r.post("/api/public/helpdesk", ctx => { publicRateLimit(clientIp(ctx.req)); return submitQuestion(ctx.body); }, { auth: false });

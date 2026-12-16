@@ -278,6 +278,8 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
     { upTo: 15_000_000, method: "RFQ", minBids: 3, minDays: 0 },
     { upTo: null, method: "OPEN_TENDER", minBids: 1, minDays: 21 },
   ] }, `${year}-01-01`, "SAMPLE thresholds in new pounds – to confirm under Law 51/2004; World Bank Procurement Regulations apply to Bank-financed contracts");
+  await rule("CONTRACT_MANAGEMENT", null, { variationLimitPct: 15, maxAdvancePct: 20, maxRetentionPct: 10, maxPerformancePct: 10, guaranteeWarningDays: 30 },
+    `${year}-01-01`, "SAMPLE limits – to confirm with the Ministry; for Bank-financed contracts the World Bank's prior-review and variation rules apply");
   // demo: two-step sign-in available to everyone but required of no role, so rehearsals run unattended;
   // production: required of the roles that move or account for money and of administrators
   await rule("SECURITY", null, demo

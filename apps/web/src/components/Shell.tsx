@@ -35,6 +35,7 @@ function Notifications() {
     else if (String(n.key).startsWith("asset.")) window.location.hash = "/assets";
     else if (String(n.key).startsWith("stock.")) window.location.hash = "/assets/stores";
     else if (String(n.key).startsWith("commit.")) window.location.hash = "/procurement/commitments";
+    else if (String(n.key).startsWith("contract.")) window.location.hash = n.params?.contractId ? `/contracts/${n.params.contractId}` : "/contracts";
   };
   return (
     <div className="notif">
@@ -63,6 +64,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/documents", "nav.requests", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/documents/new", "nav.new", me.role === "SPENDING_UNIT"],
     ["/procurement", "nav.procurement", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/contracts", "nav.contracts", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/assets", "nav.assets", ["STORES_OFFICER", "MINISTRY_APPROVER", "ACCOUNTANT", "TREASURY_HQ", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/statements", "nav.statements", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/gfs", "nav.gfs", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],

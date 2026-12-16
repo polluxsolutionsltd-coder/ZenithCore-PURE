@@ -51,6 +51,7 @@ export const template: CountryPack = {
     ];
     await c.query("INSERT INTO hr_grades (code, name_en, name_ar, name_fr, min_gross, max_gross) VALUES ('G1','Grade 1','الفئة 1','Catégorie 1',1000,5000)");
     rules.push(["PROCUREMENT_METHOD", { bands: [{ upTo: 100_000, method: "DIRECT", minBids: 1, minDays: 0 }, { upTo: null, method: "OPEN_TENDER", minBids: 1, minDays: 14 }] }]);
+    rules.push(["CONTRACT_MANAGEMENT", { variationLimitPct: 15, maxAdvancePct: 20, maxRetentionPct: 10, maxPerformancePct: 10, guaranteeWarningDays: 30 }]);
     rules.push(["FIXED_ASSETS", { threshold: 1_000, classes: [{ code: "ROADS", economic: ["3112"], lifeYears: 20, name: { en: "Roads", ar: "الطرق", fr: "Routes" } }] }]);
     rules.push(["SECURITY", ctx.demo ? { passwordMinLength: 10, passwordHistory: 5, passwordMaxAgeDays: 0, mfaRequiredRoles: [] } : { passwordMinLength: 12, passwordHistory: 5, passwordMaxAgeDays: 90, mfaRequiredRoles: ["ADMIN", "TREASURY_HQ"] }]);
     rules.push(["LEAVE", { weekend: [0, 6], entitlements: { ANNUAL: 25, SICK: 10 }, unpaid: [] }]);

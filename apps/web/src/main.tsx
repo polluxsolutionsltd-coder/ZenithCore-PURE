@@ -19,6 +19,7 @@ import { LedgerPage } from "./pages/Ledger";
 import { ReleasesPage } from "./pages/Releases";
 import { HRPage } from "./pages/HR";
 import { ProcurementPage } from "./pages/Procurement";
+import { ContractPage, ContractsPage } from "./pages/Contracts";
 import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
@@ -66,6 +67,7 @@ function App() {
   const drawMatch = /^\/documents\/new\/commitment\/(\d+)$/.exec(route);
   const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|stores))?$/.exec(route);
   const fsMatch = /^\/statements(?:\/(cash|budget|notes|yearend))?$/.exec(route);
+  const contractMatch = /^\/contracts\/(\d+)$/.exec(route);
   const procMatch = /^\/procurement(?:\/(procurements|commitments|suppliers))?$/.exec(route);
   let page: React.ReactNode;
   if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
@@ -74,6 +76,8 @@ function App() {
   else if (route === "/inbox" && me.role === "STORES_OFFICER") page = <AssetsPage role={me.role} />;
   else if (assetMatch) page = <AssetsPage key={route} role={me.role} tab={assetMatch[1] as any} />;
   else if (fsMatch) page = <StatementsPage key={route} role={me.role} tab={fsMatch[1] as any} />;
+  else if (route === "/contracts") page = <ContractsPage role={me.role} />;
+  else if (contractMatch) page = <ContractPage key={route} id={Number(contractMatch[1])} role={me.role} />;
   else if (procMatch) page = <ProcurementPage key={route} role={me.role} tab={procMatch[1] as any} />;
   else if (drawMatch) page = <NewDocument key={route} commitmentId={Number(drawMatch[1])} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;

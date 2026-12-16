@@ -226,3 +226,8 @@ ul.codes { list-style: none; padding: 0; margin: 0; display: grid; grid-template
 .print-ctl { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
 .print-ctl select { padding: 2px 4px; font-size: .8rem; min-height: 0; }
 .btn.small { padding: 3px 9px; font-size: .82rem; }
+
+/* contracts */
+.kpis small { color: var(--muted); font-size: .75rem; }
+.chip.quiet { background: transparent; border: 1px solid var(--line, #d0d7de); }
+.card { border: 1px solid var(--line, #d0d7de); border-radius: 8px; padding: 10px 12px; }

@@ -143,6 +143,8 @@ export async function closeCommitment(u: AuthUser, id: number, input: { reason?:
     if (!["SPENDING_UNIT", "MINISTRY_APPROVER"].includes(u.role)) throw forbidden();
     if (u.role === "SPENDING_UNIT" ? u.orgId !== k.spending_unit_id : u.orgId !== k.ministry_id) throw forbidden();
     if (!OPEN_COMMITMENT.includes(k.status)) throw conflict("commitment.not_open");
+    const ct = (await c.query("SELECT ref FROM contracts WHERE commitment_id = $1", [id])).rows[0];
+    if (ct) throw conflict("commitment.under_contract", { ref: ct.ref }); // closed through the contract
     const min = await minReason(c);
     if (reason.length < min) throw badRequest("commitment.reason_required", { min });
     const pending = (await c.query("SELECT ref FROM documents WHERE commitment_id = $1 AND status = ANY($2)", [id, IN_APPROVAL])).rows;
@@ -174,7 +176,8 @@ export async function listCommitments(u: AuthUser, q: { status?: string; line?: 
             b.name_en AS line_en, b.name_ar AS line_ar, b.name_fr AS line_fr,
             commitment_consumed(k.id)::float8 AS drawn,
             COALESCE((SELECT SUM(po.amount) FROM payment_orders po JOIN documents d ON d.id = po.document_id WHERE d.commitment_id = k.id AND po.status = 'SETTLED'), 0)::float8 AS paid,
-            cu.username AS created_by_name, vu.username AS visa_by_name
+            cu.username AS created_by_name, vu.username AS visa_by_name,
+            (SELECT ct.id FROM contracts ct WHERE ct.commitment_id = k.id) AS contract_id, (SELECT ct.ref FROM contracts ct WHERE ct.commitment_id = k.id) AS contract_ref
        FROM commitments k JOIN suppliers s ON s.id = k.supplier_id JOIN budget_lines b ON b.id = k.budget_line_id
        LEFT JOIN procurements p ON p.id = k.procurement_id JOIN users cu ON cu.id = k.created_by LEFT JOIN users vu ON vu.id = k.visa_by
       WHERE ${where.join(" AND ")} ORDER BY k.id DESC LIMIT 500`, vals)).rows;
@@ -183,8 +186,8 @@ export async function listCommitments(u: AuthUser, q: { status?: string; line?: 
     const open = OPEN_COMMITMENT.includes(k.status);
     const actions: string[] = [];
     if (k.status === "PENDING_VISA" && u.role === "FIN_CONTROLLER" && fcMinistry === k.ministry_id && k.created_by !== u.id) actions.push("grant", "refuse");
-    if (open && ((u.role === "SPENDING_UNIT" && u.orgId === k.spending_unit_id) || (u.role === "MINISTRY_APPROVER" && u.orgId === k.ministry_id))) actions.push("close");
-    if (k.status === "ACTIVE" && u.role === "SPENDING_UNIT" && u.orgId === k.spending_unit_id && k.supplier_status === "ACTIVE" && k.amount - k.drawn > 0) actions.push("draw");
+    if (open && !k.contract_id && ((u.role === "SPENDING_UNIT" && u.orgId === k.spending_unit_id) || (u.role === "MINISTRY_APPROVER" && u.orgId === k.ministry_id))) actions.push("close");
+    if (k.status === "ACTIVE" && !k.contract_id && u.role === "SPENDING_UNIT" && u.orgId === k.spending_unit_id && k.supplier_status === "ACTIVE" && k.amount - k.drawn > 0) actions.push("draw");
     const { created_by, ...rest } = k;
     return { ...rest, remaining: open ? money(k.amount - k.drawn) : 0, actions };
   });

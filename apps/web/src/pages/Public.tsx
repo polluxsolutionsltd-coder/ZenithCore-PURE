@@ -6,8 +6,9 @@ import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 
 /** Transparency Portal and Citizen's Budget Helpdesk – open to everyone, no account needed. */
 export function PublicPortal() {
-  const { t, money, pct, lang, setLang, name, date } = useI18n();
+  const { t, money, pct, lang, setLang, name, date, day } = useI18n();
   const budget = useAsync(() => get("/api/public/budget"), []);
+  const contracts = useAsync(() => get<any[]>("/api/public/contracts"), []);
   const [q, setQ] = useState({ category: "BUDGET", question: "", contact: "", website: "" });
   const [asked, setAsked] = useState<any>(null);
   const [askError, setAskError] = useState<any>(null);
@@ -76,6 +77,21 @@ export function PublicPortal() {
             </div>
           )}
           {B && <p className="small muted">{t("pub.updated", { date: date(B.updatedAt) })} · <span className="chip quiet">{t("app.sample")}</span></p>}
+        </section>
+        <section className="view" data-testid="public-contracts">
+          <h2>{t("pub.contracts")}</h2>
+          <p className="muted">{t("pub.contracts_help")}</p>
+          {contracts.loading ? <Loading /> : !contracts.data?.length ? <p className="muted">{t("common.none")}</p> : (
+            <div className="tbl"><table>
+              <caption className="sr-only">{t("pub.contracts")}</caption>
+              <thead><tr><th>{t("ct.contract")}</th><th>{t("field.ministry")}</th><th>{t("pp.supplier")}</th><th>{t("pub.method")}</th><th className="n">{t("ct.value")}</th><th>{t("ct.signed_on")}</th><th>{t("field.status")}</th></tr></thead>
+              <tbody>{contracts.data.map((c: any) => (
+                <tr key={c.ref}><td><span className="mono">{c.ref}</span><div className="small">{c.title}</div></td>
+                  <td>{name({ name_en: c.ministry_en, name_ar: c.ministry_ar, name_fr: c.ministry_fr })}</td><td>{c.supplier_name}</td>
+                  <td>{c.method ? <>{t(`pp.method_${c.method}`)}<div className="small muted">{t("pp.bids_n", { n: c.bids })}</div></> : "—"}</td>
+                  <td className="n">{money(c.current_amount, c.currency)}{c.current_amount !== c.original_amount && <div className="small muted">{t("ct.original")} {money(c.original_amount, c.currency)}</div>}</td>
+                  <td>{day(c.signed_on)}</td><td>{t(`ct.status_${c.status}`)}</td></tr>))}</tbody>
+            </table></div>)}
         </section>
 
         <div className="grid2">

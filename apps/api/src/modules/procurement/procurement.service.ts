@@ -39,7 +39,9 @@ export async function listSuppliers(u: AuthUser) {
   if (["HELPDESK", "REVENUE_OFFICER"].includes(u.role)) throw forbidden();
   return (await db().query(
     `SELECT s.id, s.ref, s.name, s.tax_id, s.iban, s.status, s.status_reason, s.created_at,
-            (SELECT COUNT(*) FROM commitments k WHERE k.supplier_id = s.id AND k.status IN ('PENDING_VISA','ACTIVE'))::int AS open_commitments
+            (SELECT COUNT(*) FROM commitments k WHERE k.supplier_id = s.id AND k.status IN ('PENDING_VISA','ACTIVE'))::int AS open_commitments,
+            (SELECT COUNT(*) FROM contracts ct WHERE ct.supplier_id = s.id AND ct.status IN ('CLOSED','TERMINATED'))::int AS rated_contracts,
+            (SELECT ROUND(AVG((ct.rating_quality + ct.rating_time + ct.rating_compliance) / 3.0), 1) FROM contracts ct WHERE ct.supplier_id = s.id AND ct.status = 'CLOSED')::float8 AS rating
        FROM suppliers s ORDER BY s.name`)).rows;
 }
 

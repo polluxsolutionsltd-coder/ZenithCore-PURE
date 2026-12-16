@@ -191,7 +191,7 @@ function Commitments({ role }: { role: string }) {
           <tbody>
             {rows.map(k => (
               <tr key={k.id} data-testid={`cm-${k.ref}`}>
-                <td><b className="mono">{k.ref}</b>{k.procurement_ref && <span className="small muted"> · {k.procurement_ref}</span>}<div className="small">{k.description}</div><div className="small muted"><span className="mono">{k.budget_line_id}</span> · {name(lineName(k))}</div></td>
+                <td><b className="mono">{k.ref}</b>{k.procurement_ref && <span className="small muted"> · {k.procurement_ref}</span>}{k.contract_ref && <> · <a className="mono small" href={`#/contracts/${k.contract_id}`}>{k.contract_ref}</a></>}<div className="small">{k.description}</div><div className="small muted"><span className="mono">{k.budget_line_id}</span> · {name(lineName(k))}</div></td>
                 <td>{k.supplier_name}{k.supplier_status === "SUSPENDED" && <> <span className="chip bad">{t("sup.status_SUSPENDED")}</span></>}</td>
                 <td className="n">{money(k.amount, k.currency)}</td>
                 <td className="n">{money(k.drawn, k.currency)}</td>
@@ -278,13 +278,14 @@ function Suppliers({ role }: { role: string }) {
       <ErrorNote error={error || list.error} />
       {!list.data ? <Loading /> : (
         <div className="tbl"><table data-testid="suppliers">
-          <thead><tr><th>{t("sup.name")}</th><th>{t("sup.tax_id")}</th><th>{t("field.iban")}</th><th className="n">{t("sup.open_commitments")}</th><th>{t("field.status")}</th>{officer && <th />}</tr></thead>
+          <thead><tr><th>{t("sup.name")}</th><th>{t("sup.tax_id")}</th><th>{t("field.iban")}</th><th className="n">{t("sup.open_commitments")}</th><th className="n">{t("sup.rating")}</th><th>{t("field.status")}</th>{officer && <th />}</tr></thead>
           <tbody>{list.data.map(s => (
             <tr key={s.id}>
               <td>{s.name} <span className="mono small muted">{s.ref}</span></td>
               <td className="mono" dir="ltr">{s.tax_id}</td>
               <td className="mono small" dir="ltr">{s.iban}</td>
               <td className="n">{s.open_commitments}</td>
+              <td className="n">{s.rating === null || s.rating === undefined ? <span className="muted">—</span> : <span title={t("sup.rating_hint", { n: s.rated_contracts })}>{s.rating} / 5</span>}</td>
               <td><span className={`chip ${chip(s.status)}`}>{t(`sup.status_${s.status}`)}</span>{s.status_reason && <div className="small muted">{s.status_reason}</div>}</td>
               {officer && <td><div className="ctrl">
                 <input aria-label={`${t("gl.reason")} ${s.ref}`} placeholder={t("gl.reason")} value={reasons[s.id] ?? ""} onChange={e => setReasons({ ...reasons, [s.id]: e.target.value })} />
