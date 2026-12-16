@@ -28,6 +28,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL}
       REVIEW_USER: ${REVIEW_USER}
       REVIEW_HASH: ${REVIEW_HASH}
+      REVIEW_COOKIE: ${REVIEW_COOKIE}
     volumes:
       - ./deploy/review/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

@@ -1,20 +1,36 @@
 # Review server: everything sits behind one shared password (the demo lists its
 # sign-in accounts), with automatic HTTPS when a domain is set.
+#
+# The password is asked once (HTTP basic authentication); the answer then sets a review
+# cookie, and requests carrying the cookie pass without the password. This matters because
+# ZenithCore's own sign-in uses the Authorization header for its session token, which would
+# otherwise replace the review password on every request after signing in.
 {
 	email {$ACME_EMAIL}
 }
 
+(review_gate) {
+	@reviewed header Cookie *zc_review={$REVIEW_COOKIE}*
+	handle @reviewed {
+		reverse_proxy {args[0]}
+	}
+	handle {
+		# in this order: the cookie is only set once the password has been accepted
+		route {
+			basic_auth {
+				{$REVIEW_USER} {$REVIEW_HASH}
+			}
+			header Set-Cookie "zc_review={$REVIEW_COOKIE}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600"
+			reverse_proxy {args[0]}
+		}
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode gzip
-	basic_auth {
-		{$REVIEW_USER} {$REVIEW_HASH}
-	}
-	reverse_proxy api:8080
+	import review_gate api:8080
 }
 
 {$CBS_ADDRESS} {
-	basic_auth {
-		{$REVIEW_USER} {$REVIEW_HASH}
-	}
-	reverse_proxy cbs:8090
+	import review_gate cbs:8090
 }
