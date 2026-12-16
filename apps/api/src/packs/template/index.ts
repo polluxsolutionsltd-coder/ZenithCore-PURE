@@ -55,6 +55,7 @@ export const template: CountryPack = {
     rules.push(["SECURITY", ctx.demo ? { passwordMinLength: 10, passwordHistory: 5, passwordMaxAgeDays: 0, mfaRequiredRoles: [] } : { passwordMinLength: 12, passwordHistory: 5, passwordMaxAgeDays: 90, mfaRequiredRoles: ["ADMIN", "TREASURY_HQ"] }]);
     rules.push(["LEAVE", { weekend: [0, 6], entitlements: { ANNUAL: 25, SICK: 10 }, unpaid: [] }]);
     for (const [key, value] of rules) await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ($1,$2,$3,'Template value','seed')", [key, value, `${ctx.year}-01-01`]);
+    for (const [nat, code] of [["2211", "22"], ["3112", "3111"]]) await c.query("INSERT INTO gfs_map (scheme, national_code, gfs_code, effective_from, note, created_by) VALUES ('EXPENSE',$1,$2,$3,'Template value','seed')", [nat, code, `${ctx.year}-01-01`]);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length + 1 : 1, lines: lines.length };
   },
 };

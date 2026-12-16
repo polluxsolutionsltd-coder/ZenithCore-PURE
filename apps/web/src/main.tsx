@@ -13,7 +13,8 @@ import { AuditWorkspace, ChangePassword, DelegationsPage, ReportsPage, UsersPage
 import { HelpdeskPage, PayrollPage, ReceiptsPage } from "./pages/Services";
 import { PublicPortal } from "./pages/Public";
 import { DataLoadPage, VirementsPage } from "./pages/Syria";
-import { BudgetPrepPage, SubmissionPage } from "./pages/BudgetPrep";
+import { BudgetPrepPage, SubmissionPage, MtefReportPage } from "./pages/BudgetPrep";
+import { GfsPage } from "./pages/GFS";
 import { LedgerPage } from "./pages/Ledger";
 import { ReleasesPage } from "./pages/Releases";
 import { HRPage } from "./pages/HR";
@@ -60,6 +61,8 @@ function App() {
   const logout = () => { session.token = null; session.mustChange = false; session.mustEnroll = false; setMe(null); window.location.hash = "/inbox"; };
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
   const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
+  const mtefMatch = /^\/budget-prep\/mtef\/(\d+)$/.exec(route);
+  const gfsMatch = /^\/gfs(?:\/(statement|economic|functional|matrix|bridge))?$/.exec(route);
   const drawMatch = /^\/documents\/new\/commitment\/(\d+)$/.exec(route);
   const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|stores))?$/.exec(route);
   const fsMatch = /^\/statements(?:\/(cash|budget|notes|yearend))?$/.exec(route);
@@ -92,6 +95,8 @@ function App() {
   else if (route === "/virements") page = <VirementsPage role={me.role} />;
   else if (route === "/budget-prep") page = <BudgetPrepPage role={me.role} />;
   else if (subMatch) page = <SubmissionPage id={Number(subMatch[1])} role={me.role} />;
+  else if (mtefMatch) page = <MtefReportPage id={Number(mtefMatch[1])} />;
+  else if (gfsMatch) page = <GfsPage role={me.role} tab={(gfsMatch[1] as any) ?? undefined} />;
   else if (route === "/data-load") page = <DataLoadPage />;
   else if (route === "/security") page = <SecurityPage role={me.role} />;
   else if (route === "/migration") page = <MigrationPage role={me.role} />;

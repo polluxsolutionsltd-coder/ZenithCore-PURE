@@ -30,7 +30,8 @@ import { packInfo } from "./packs/index.js";
 import { createPosition, decideAction, decideLeave, employee, employees, grades, listActions, listLeave, positions, requestLeave, submitAction } from "./modules/hr/hr.service.js";
 import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, releaseMinistries, saveCashPlan } from "./modules/releases/releases.service.js";
 import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
-import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units } from "./modules/budgetprep/budgetprep.service.js";
+import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units, setFramework, approveFramework, prefillFromBaseline, mtefReport } from "./modules/budgetprep/budgetprep.service.js";
+import { bridge, referenceCodes, setMapping, cashStatement as gfsStatement, economic as gfsEconomic, functional as gfsFunctional, matrix as gfsMatrix, GFS_READERS } from "./modules/gfs/gfs.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
 import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
@@ -169,6 +170,20 @@ export function buildRoutes(): Router {
   r.get("/api/budget-calls/ministries", ctx => ministries(ctx.user!));
   r.get("/api/budget-calls/units", ctx => units(ctx.user!));
   r.post("/api/budget-calls/:id/enact", ctx => enact(ctx.user!, id(ctx.params.id), ctx.body));
+  // three-year budget (MTEF)
+  r.post("/api/budget-calls/:id/framework", ctx => setFramework(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/budget-calls/:id/framework/approve", ctx => approveFramework(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/budget-calls/:id/mtef", ctx => mtefReport(ctx.user!, id(ctx.params.id)));
+  r.post("/api/budget-submissions/:id/prefill", ctx => prefillFromBaseline(ctx.user!, id(ctx.params.id)));
+  // GFS 2014 and COFOG: the bridge from the national chart, and the reports
+  const GFS_COLS = ["code", "gfs", "en", "ar", "fr", "budget", "actual", "rate"];
+  r.get("/api/gfs/codes", () => referenceCodes(), { roles: GFS_READERS });
+  r.get("/api/gfs/bridge", ctx => bridge(ctx.user!));
+  r.post("/api/gfs/map", ctx => setMapping(ctx.user!, ctx.body));
+  r.get("/api/gfs/statement", async ctx => { const s = await gfsStatement(ctx.user!, ctx.query.get("year")); return ctx.query.get("format") === "csv" ? maybeCsv(ctx, s.rows, `gfs-cash-statement-${s.year}`, GFS_COLS) : s; });
+  r.get("/api/gfs/economic", async ctx => { const s = await gfsEconomic(ctx.user!, ctx.query.get("year")); return ctx.query.get("format") === "csv" ? maybeCsv(ctx, s.rows, `gfs-economic-${s.year}`, GFS_COLS) : s; });
+  r.get("/api/gfs/functional", async ctx => { const s = await gfsFunctional(ctx.user!, ctx.query.get("year")); return ctx.query.get("format") === "csv" ? maybeCsv(ctx, s.rows, `cofog-${s.year}`, GFS_COLS) : s; });
+  r.get("/api/gfs/matrix", ctx => gfsMatrix(ctx.user!, ctx.query.get("year"), ctx.query.get("measure")));
   r.get("/api/budget-submissions/:id", ctx => getSubmission(ctx.user!, id(ctx.params.id)));
   r.post("/api/budget-submissions/:id/lines", ctx => saveLines(ctx.user!, id(ctx.params.id), ctx.body.lines));
   r.post("/api/budget-submissions/:id/submit", ctx => submitBudget(ctx.user!, id(ctx.params.id)));

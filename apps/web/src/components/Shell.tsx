@@ -27,7 +27,7 @@ function Notifications() {
     setOpen(false); load();
     if (n.document_id) window.location.hash = `/documents/${n.document_id}`;
     else if (String(n.key).startsWith("virement.")) window.location.hash = "/virements";
-    else if (String(n.key).startsWith("budgetprep.")) window.location.hash = "/budget-prep";
+    else if (String(n.key).startsWith("budgetprep.") || String(n.key).startsWith("mtef.")) window.location.hash = "/budget-prep";
     else if (String(n.key).startsWith("ledger.")) window.location.hash = "/ledger";
     else if (String(n.key).startsWith("release.")) window.location.hash = "/releases";
     else if (String(n.key).startsWith("hr.")) window.location.hash = "/hr";
@@ -65,6 +65,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/procurement", "nav.procurement", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/assets", "nav.assets", ["STORES_OFFICER", "MINISTRY_APPROVER", "ACCOUNTANT", "TREASURY_HQ", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/statements", "nav.statements", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
+    ["/gfs", "nav.gfs", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/ledger", "nav.ledger", ["ACCOUNTANT", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/hr", "nav.hr", ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/releases", "nav.releases", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],

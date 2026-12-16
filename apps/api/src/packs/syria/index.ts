@@ -128,6 +128,15 @@ export const syria: CountryPack = {
     // SAMPLE: capital spending on medical equipment is under quarterly release control; 40% released so far
     await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
     await seedSyrianRules(c, year, ctx.demo);
+    // SAMPLE bridge from the national chart to GFSM 2014, to confirm with the Ministry and the IMF.
+    // Functional codes already follow COFOG classes (0731 = 07.3.1), so they need no entries.
+    const gfs: [string, string, string, string][] = [
+      ["EXPENSE", "2111", "2111", "Salaries and wages"], ["EXPENSE", "2211", "22", "Supplies"], ["EXPENSE", "2221", "22", "Medicines and medical supplies"],
+      ["EXPENSE", "2224", "22", "Vaccines"], ["EXPENSE", "2231", "22", "Maintenance"],
+      ["EXPENSE", "3112", "3111", "Buildings and works"], ["EXPENSE", "3121", "3112", "Medical equipment"], ["EXPENSE", "3131", "3112", "Vehicles"], ["EXPENSE", "3141", "3112", "IT equipment"],
+      ["REVENUE", "1101", "1151", "Customs duties"], ["REVENUE", "1201", "111", "Income tax (individuals and companies)"], ["REVENUE", "1401", "1422", "Administrative fees"],
+    ];
+    for (const [scheme, nat, code, note] of gfs) await c.query("INSERT INTO gfs_map (scheme, national_code, gfs_code, effective_from, note, created_by) VALUES ($1,$2,$3,$4,$5,'seed')", [scheme, nat, code, `${year - 1}-01-01`, `Sample: ${note}`]);
     // accounts for manual entries (the rest of the chart comes from the budget, bank accounts and revenue codes)
     const accounts: [string, string, string, string, string][] = [
       ["ADV:STAFF", "ASSET", "Staff advances", "سلف العاملين", "Avances au personnel"],
