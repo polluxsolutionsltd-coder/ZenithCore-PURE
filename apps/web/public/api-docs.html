@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZenithCore API reference</title>
+<link rel="icon" href="favicon-32.png">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .api { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; display: grid; grid-template-columns: 240px 1fr; gap: 28px; }
+  .api nav { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow: auto; font-size: 14px; }
+  .api nav ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .api nav a { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+  .api nav a:hover, .api nav a:focus-visible { background: var(--sunk); }
+  .api nav .n { color: var(--muted); }
+  .api header.top-api { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .api header img { height: 34px; }
+  .api .lead { color: var(--muted); margin: 0; max-width: 80ch; }
+  .api input[type=search] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+  .api section.tag { margin: 0 0 28px; }
+  .api section.tag > p { color: var(--muted); margin-top: 0; }
+  .op { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0; }
+  .op > summary { cursor: pointer; display: grid; grid-template-columns: 64px minmax(0, 1.1fr) minmax(0, 1.4fr); gap: 12px; align-items: baseline; padding: 10px 14px; list-style: none; }
+  .op > summary::-webkit-details-marker { display: none; }
+  .op .m { font: 600 12px var(--mono); padding: 2px 6px; border-radius: 5px; text-align: center; }
+  .op .m.get { background: var(--accent-soft); color: var(--accent-strong); }
+  .op .m.post { background: var(--indigo-soft); color: var(--indigo); }
+  .op .p { font: 13px var(--mono); overflow-wrap: anywhere; }
+  .op .body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+  .op dl { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; margin: 12px 0; }
+  .op dt { color: var(--muted); }
+  .op dd { margin: 0; }
+  .op pre { background: var(--sunk); border-radius: 8px; padding: 10px 12px; overflow: auto; font: 12.5px/1.5 var(--mono); margin: 0; }
+  .op code { font: 12.5px var(--mono); background: var(--sunk); padding: 1px 5px; border-radius: 4px; }
+  .who { font-size: 13.5px; }
+  .count { color: var(--muted); font-size: 14px; }
+  @media (max-width: 860px) { .api { grid-template-columns: 1fr; } .api nav { position: static; max-height: none; } .op > summary { grid-template-columns: 56px 1fr; } .op > summary .s { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#ops">Skip to the operations</a>
+<div class="api">
+  <header class="top-api">
+    <img src="logo.png" alt="ZenithCore">
+    <div>
+      <h1>API reference</h1>
+      <p class="lead">Every operation the ZenithCore screens use, generated from the running code. Who may call each one was found by calling it as every role. Guide: <code>docs/api/README.md</code> · machine-readable: <a href="/api/openapi.json">/api/openapi.json</a> (OpenAPI 3.1).</p>
+    </div>
+  </header>
+  <nav aria-label="Areas">
+    <label for="q" class="eyebrow">Find an operation</label>
+    <input id="q" type="search" placeholder="e.g. contracts, visa, csv" autocomplete="off">
+    <p class="count" id="count" role="status" aria-live="polite"></p>
+    <ul id="toc"></ul>
+  </nav>
+  <main id="ops" tabindex="-1"><p>Loading…</p></main>
+</div>
+<script src="api-docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,380 @@
+# ZenithCore API reference
+
+Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
+
+193 operations in 26 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+
+## Sign-in and session
+
+Sign in (with the optional second step), your profile and two-step sign-in.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | Sign in; returns a token, or a second-step challenge when two-step sign-in is on | Anyone (no sign-in) |
+| `POST` | `/api/auth/login/second-step` | Complete sign-in with the six-digit code (or a recovery code) | Anyone (no sign-in) |
+| `GET` | `/api/me` | Your profile: name, role, organisation | Any signed-in user |
+| `GET` | `/api/me/security` | Your two-step sign-in status and recent sign-ins | Any signed-in user |
+| `POST` | `/api/me/mfa/setup` | Start setting up two-step sign-in (returns the secret and QR code) | Any signed-in user |
+| `POST` | `/api/me/mfa/enable` | Turn on two-step sign-in with a first code; returns recovery codes | Any signed-in user |
+| `POST` | `/api/me/mfa/disable` | Turn off two-step sign-in (password and code required) | Any signed-in user |
+| `POST` | `/api/me/mfa/recovery-codes` | Issue new recovery codes | Any signed-in user |
+| `POST` | `/api/me/sign-out-everywhere` | End all your sessions on every device | Any signed-in user |
+| `GET` | `/api/demo-users` | Demonstration accounts (demonstration mode only; refused otherwise) | Anyone (no sign-in) |
+| `POST` | `/api/me/password` | Change your password | Any signed-in user |
+
+## Security
+
+Access review and second-step resets.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/security/access-review` | Access review: accounts, roles, last sign-in, two-step status, dormant accounts <br><small>query: `format`</small> | Administrator, Auditor |
+| `POST` | `/api/users/{id}/mfa-reset` | Reset a user's two-step sign-in (reason required, audited) | Administrator |
+
+## Payment requests
+
+Payment requests (documents): creation, submission, the approval chain, signatures.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/documents` | Payment requests in your scope <br><small>query: `scope`</small> | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/documents` | Create a payment request (draft); clientRef makes a retry safe | Spending unit |
+| `GET` | `/api/documents/{id}` | A payment request with checks, history, signatures and payment order | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/documents/{id}/submit` | Submit a draft for approval | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/documents/{id}/amend` | Amend a returned request | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/documents/{id}/actions/{action}` | Act on a request: approve, reject, grant_visa, refuse_visa, authorise (signed) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Workflow
+
+Notifications and delegations of authority.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/notifications` | Your notifications | Any signed-in user |
+| `POST` | `/api/notifications/{id}/read` | Mark a notification as read | Any signed-in user |
+| `GET` | `/api/delegations` | Delegations of authority | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/delegations` | Delegate your approvals to a colleague for a period | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/delegations/{id}/revoke` | Revoke a delegation | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Budget execution
+
+Budget lines, allotment releases, cash plan, virements.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/budget-lines` | Budget lines in your scope with allotment, commitments, payments and availability <br><small>query: `year`</small> | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/releases/position` | Allotment release position by ministry and quarter <br><small>query: `ministry`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, Treasury HQ |
+| `GET` | `/api/releases/ministries` | Ministries for the release screens | Administrator, Auditor, Budget Directorate, Ministry approver, Treasury HQ |
+| `GET` | `/api/cash-plan` | The cash plan by month <br><small>query: `year`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, Treasury HQ |
+| `POST` | `/api/cash-plan` | Update the cash plan | Ministry approver |
+| `GET` | `/api/virements` | Virements (transfers between budget lines) | Administrator, Auditor, Budget Directorate, Ministry approver, Spending unit, Treasury HQ |
+| `POST` | `/api/virements` | Request a virement between budget lines | Ministry approver, Spending unit |
+| `POST` | `/api/virements/{id}/decision` | Approve or reject a virement (signed) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Commitments
+
+Commitments (engagements) and the Financial Controller's visa.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/commitments` | Commitments in your scope, with drawn and remaining amounts <br><small>query: `format`, `line`, `status`, `supplier`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Treasury HQ |
+| `POST` | `/api/commitments` | Raise a direct commitment (within the direct-purchase band) | Spending unit |
+| `GET` | `/api/commitments/{id}` | A commitment with what was drawn on it | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Treasury HQ |
+| `POST` | `/api/commitments/{id}/visa` | Grant or refuse the Financial Controller's visa (signed) | Financial Controller |
+| `POST` | `/api/commitments/{id}/close` | Close a commitment and release what was not drawn (not one under contract) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Procurement
+
+Suppliers and procurements: request, tender, bids, award.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/suppliers` | Register a supplier (IBAN checked) | Procurement officer |
+| `POST` | `/api/suppliers/{id}/status` | Suspend or reinstate a supplier (reason required) | Procurement officer |
+| `GET` | `/api/procurements` | Procurements in your scope | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, Treasury HQ |
+| `POST` | `/api/procurements` | Request a procurement on a budget line; the method follows the estimate | Spending unit |
+| `GET` | `/api/procurements/{id}` | A procurement with its bids and history | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, Treasury HQ |
+| `POST` | `/api/procurements/{id}/open` | Open the procurement for bids with a closing date | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/procurements/{id}/bids` | Record a bid | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/procurements/{id}/propose` | Propose the award to the lowest compliant bid (or justify another) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/procurements/{id}/award` | Approve the award (signed); raises the commitment | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/procurements/{id}/cancel` | Cancel a procurement (reason required) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Contracts
+
+Contract management: register, guarantees, acceptance, payments, variations, closure.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/contracts` | Contract register: value with variations, progress, payments, alerts <br><small>query: `format`, `status`, `supplier`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Treasury HQ |
+| `POST` | `/api/contracts` | Register a contract on an awarded commitment; milestones must add up to it | Procurement officer |
+| `GET` | `/api/contracts/alerts` | Guarantees about to lapse, overdue milestones and contracts | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Treasury HQ |
+| `GET` | `/api/contracts/registrable` | Active commitments without a contract that one can be registered on | Procurement officer |
+| `GET` | `/api/contracts/{id}` | A contract: milestones, payment checks and split, guarantees, variations, signatures | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Treasury HQ |
+| `POST` | `/api/contracts/{id}/guarantees` | Record a guarantee | Procurement officer |
+| `POST` | `/api/contracts/{id}/guarantees/{gid}/release` | Release a guarantee once nothing is left for it to cover | Procurement officer |
+| `POST` | `/api/contracts/{id}/milestones/{mid}/accept` | Accept a milestone (signed acceptance certificate) | Spending unit |
+| `POST` | `/api/contracts/{id}/payments` | Raise a payment request from the contract: advance, milestone or retention release | Spending unit |
+| `POST` | `/api/contracts/{id}/variations` | Propose a variation of amount and/or end date | Procurement officer |
+| `POST` | `/api/contracts/{id}/variations/{vid}/decision` | Approve (signed) or reject a variation | Ministry approver |
+| `POST` | `/api/contracts/{id}/close` | Close a completed contract and rate the supplier | Procurement officer |
+| `POST` | `/api/contracts/{id}/terminate` | Terminate a contract (signed); optionally call the performance guarantee | Ministry approver |
+
+## Payments and bank
+
+Payment orders to the Central Bank, returns, bank accounts, reconciliation.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/payment-orders` | Payment orders and their status at the Central Bank <br><small>query: `status`</small> | Administrator, Auditor, Regional Treasury, Treasury HQ |
+| `GET` | `/api/payment-orders/{id}` | A payment order with its messages | Administrator, Auditor, Regional Treasury, Treasury HQ |
+| `POST` | `/api/payment-orders/{id}/send` | Send a payment order to the Central Bank | Administrator, Treasury HQ |
+| `POST` | `/api/payment-orders/{id}/reissue` | Reissue a returned payment | Administrator, Treasury HQ |
+| `POST` | `/api/payments/poll-returns` | Fetch returned payments from the Central Bank | Administrator, Treasury HQ |
+| `GET` | `/api/bank-accounts` | Treasury bank accounts | Administrator, Auditor, Regional Treasury, Treasury HQ |
+| `POST` | `/api/reconciliation/import` | Import a bank statement | Administrator, Treasury HQ |
+| `GET` | `/api/reconciliation` | Reconciliation: matched and unmatched lines <br><small>query: `accountId`, `period`</small> | Administrator, Auditor, Regional Treasury, Treasury HQ |
+| `POST` | `/api/reconciliation/lines/{id}/explain` | Explain an unmatched line | Administrator, Treasury HQ |
+| `POST` | `/api/reconciliation/complete` | Complete the reconciliation | Administrator, Treasury HQ |
+
+## Revenue
+
+Revenue codes, receipts and their sharing.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/revenue-codes` | Revenue codes | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/receipts/sharing` | How receipts are shared between central and local government | Administrator, Auditor, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/receipts` | Receipts issued | Administrator, Auditor, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/receipts` | Issue a receipt (with a verifiable code) | Revenue officer (cashier) |
+| `POST` | `/api/receipts/{id}/cancel` | Cancel a receipt (reason required) | Administrator, Revenue officer (cashier) |
+
+## General ledger
+
+Chart of accounts, vouchers, periods, warrants.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/ledger/accounts` | Chart of accounts | Accountant (general ledger), Administrator, Auditor, Treasury HQ |
+| `POST` | `/api/ledger/accounts` | Add an account to the chart | Accountant (general ledger), Administrator |
+| `GET` | `/api/ledger/accounts/{code}/entries` | Entries on an account, with running balance <br><small>query: `from`, `to`</small> | Accountant (general ledger), Administrator, Auditor, Treasury HQ |
+| `GET` | `/api/ledger/trial-balance` | Trial balance for a period <br><small>query: `format`, `from`, `to`</small> | Accountant (general ledger), Administrator, Auditor, Treasury HQ |
+| `GET` | `/api/ledger/periods` | Accounting periods and their status | Accountant (general ledger), Administrator, Auditor, Treasury HQ |
+| `POST` | `/api/ledger/periods/{period}/close` | Close an accounting period | Treasury HQ |
+| `GET` | `/api/ledger/vouchers` | Manual journal vouchers | Accountant (general ledger), Administrator, Auditor, Treasury HQ |
+| `POST` | `/api/ledger/vouchers` | Draft a manual journal voucher (balanced lines) | Accountant (general ledger) |
+| `POST` | `/api/ledger/vouchers/{id}/decision` | Approve (post) or reject a voucher; never by its author | Treasury HQ |
+| `POST` | `/api/ledger/vouchers/{id}/reverse` | Reverse a posted voucher | Accountant (general ledger) |
+| `GET` | `/api/warrants` | Warrants releasing allotments | Administrator, Auditor, Budget Directorate, Ministry approver, Treasury HQ |
+| `POST` | `/api/warrants` | Issue a warrant | Budget Directorate |
+| `POST` | `/api/warrants/{id}/decision` | Approve or reject a warrant | Treasury HQ |
+
+## Financial statements
+
+Cash statement, budget comparison, notes, year-end.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/statements/years` | Years with statements | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/statements/cash` | IPSAS cash-basis statement of receipts and payments <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/statements/budget` | Comparison of budget and actual amounts <br><small>query: `format`, `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/statements/notes` | Notes to the statements <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/year-end/{year}` | Year-end checklist | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `POST` | `/api/year-end/{year}/close` | Close the financial year | Treasury HQ |
+
+## GFS reporting
+
+GFSM 2014 and COFOG reports and the classification bridge.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/gfs/codes` | GFSM 2014 economic codes and COFOG functions (Arabic, English, French) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/gfs/bridge` | The bridge from national codes to GFS and COFOG | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `POST` | `/api/gfs/map` | Change a mapping from a date (reason required, audited) | Administrator, Budget Directorate |
+| `GET` | `/api/gfs/statement` | Statement of sources and uses of cash (GFSM 2014) <br><small>query: `format`, `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/gfs/economic` | Revenue, expense and investment by GFS economic code <br><small>query: `format`, `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/gfs/functional` | Outlays by COFOG division and group <br><small>query: `format`, `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+| `GET` | `/api/gfs/matrix` | Function × economic type, budget or actual <br><small>query: `measure`, `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Treasury HQ |
+
+## Budget preparation
+
+Budget calls, the three-year framework, ministry submissions, enactment.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/budget-calls` | Budget calls with each ministry's submission | Administrator, Auditor, Budget Directorate, Ministry approver, Treasury HQ |
+| `POST` | `/api/budget-calls` | Issue a budget call, one-year or three-year | Budget Directorate |
+| `GET` | `/api/budget-calls/ministries` | Ministries for the call form | Budget Directorate |
+| `GET` | `/api/budget-calls/units` | Spending units for submission lines | Ministry approver |
+| `POST` | `/api/budget-calls/{id}/enact` | Enact the budget: lines appropriated, outer years kept as forward estimates (signed) | Budget Directorate |
+| `POST` | `/api/budget-calls/{id}/framework` | Set the three-year fiscal framework | Budget Directorate |
+| `POST` | `/api/budget-calls/{id}/framework/approve` | Approve the framework with a reference (signed) | Budget Directorate |
+| `GET` | `/api/budget-calls/{id}/mtef` | Three-year report by ministry, GFS economic type and COFOG function | Administrator, Auditor, Budget Directorate, Ministry approver, Treasury HQ |
+| `POST` | `/api/budget-submissions/{id}/prefill` | Start a submission from last round's forward estimates | Ministry approver |
+| `GET` | `/api/budget-submissions/{id}` | A ministry's submission with ceilings and headroom | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/budget-submissions/{id}/lines` | Save the submission's lines | Ministry approver |
+| `POST` | `/api/budget-submissions/{id}/submit` | Submit to the Ministry of Finance | Ministry approver |
+| `POST` | `/api/budget-submissions/{id}/decision` | Approve (with changes and reasons, signed) or return a submission | Budget Directorate |
+
+## Assets and stores
+
+Fixed assets, depreciation, stock items and movements.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/assets` | Fixed asset register <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, Treasury HQ |
+| `GET` | `/api/assets/classes` | Asset classes and depreciation methods | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/assets/candidates` | Paid capital spending not yet capitalised | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, Treasury HQ |
+| `POST` | `/api/assets/capitalise` | Capitalise a paid capital purchase as an asset | Stores officer |
+| `POST` | `/api/assets/legacy` | Add an asset from the legacy register | Stores officer |
+| `POST` | `/api/assets/{id}/dispose` | Propose an asset disposal | Stores officer |
+| `POST` | `/api/assets/{id}/disposal-decision` | Approve or reject a disposal | Ministry approver |
+| `GET` | `/api/depreciation` | Depreciation runs | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, Treasury HQ |
+| `POST` | `/api/depreciation/{period}/run` | Run depreciation for a period | Accountant (general ledger) |
+| `GET` | `/api/stock/items` | Stock items and balances | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, Treasury HQ |
+| `POST` | `/api/stock/items` | Add a stock item | Stores officer |
+| `GET` | `/api/stock/units` | Stores (units holding stock) | Stores officer |
+| `GET` | `/api/stock/items/{id}/moves` | Movements of a stock item | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, Treasury HQ |
+| `POST` | `/api/stock/receipts` | Receive stock | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/stock/issues` | Issue stock | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/stock/adjustments` | Adjust stock after a count (reason required) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Human resources
+
+Grades, positions, employees, personnel actions, leave.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/hr/grades` | Grades and salary scales | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/positions` | Positions (establishment) | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/positions` | Create a position | HR officer |
+| `GET` | `/api/hr/employees` | Employees | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/employees/{no}` | An employee's record | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/actions` | Personnel actions (appointments, promotions, transfers, exits) | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/actions` | Propose a personnel action | HR officer |
+| `POST` | `/api/hr/actions/{id}/decision` | Approve or reject a personnel action | Ministry approver |
+| `GET` | `/api/hr/leave` | Leave requests | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/leave` | Request leave | HR officer |
+| `POST` | `/api/hr/leave/{id}/decision` | Approve or reject leave | Ministry approver |
+
+## Payroll
+
+Payroll runs, employees, biometric checks.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/payroll/runs` | Payroll runs | Administrator, Auditor, HR officer, Treasury HQ |
+| `POST` | `/api/payroll/runs` | Calculate a payroll run | Administrator, HR officer |
+| `GET` | `/api/payroll/runs/{id}` | A payroll run with its lines | Administrator, Auditor, HR officer, Treasury HQ |
+| `POST` | `/api/payroll/runs/{id}/approve` | Approve a payroll run | Treasury HQ |
+| `GET` | `/api/payroll/employees` | Payroll employees <br><small>query: `limit`</small> | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/employees/summary` | Payroll employees summary | Administrator, Auditor, HR officer, Treasury HQ |
+| `POST` | `/api/payroll/employees/{no}/biometric` | Record a biometric check of an employee | HR officer |
+
+## Reports
+
+Budget execution, payments and results indicators.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/reports/budget-execution` | Budget execution by ministry, line and quarter <br><small>query: `format`</small> | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/reports/payments` | Payments report <br><small>query: `format`, `from`, `to`</small> | Administrator, Auditor, Regional Treasury, Treasury HQ |
+| `GET` | `/api/indicators` | Results indicators for the project | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+
+## Audit
+
+Audit trail, chain and signature verification, exceptions.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/audit` | Audit trail (filter by entity) <br><small>query: `entity`, `entityId`</small> | Administrator, Auditor |
+| `GET` | `/api/audit/verify` | Verify the hash chain of the whole audit trail | Administrator, Auditor |
+| `GET` | `/api/signatures/verify` | Verify every electronic signature | Administrator, Auditor |
+| `GET` | `/api/documents/{id}/signatures` | Electronic signatures on a request, each verified | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/audit/search` | Search the audit trail <br><small>query: `action`, `actor`, `entity`, `format`, `from`, `to`</small> | Administrator, Auditor |
+| `GET` | `/api/audit/exceptions` | Exceptions: overrides, after-hours approvals, rejections | Administrator, Auditor |
+
+## Printing
+
+Printed forms with verification codes.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/print/{form}/{id}` | Printed form as PDF, in the requested language, with a verification code <br><small>query: `lang`</small> | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/print/{form}/{id}/history` | Who printed which copy of a form, and when | Administrator, Auditor, Treasury HQ |
+
+## Administration
+
+Users, organisations, rules, country pack, data loading.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/pack` | The country pack in use (name, currency, languages) | Anyone (no sign-in) |
+| `GET` | `/api/currency` | Redenomination settings and exchange rates | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/loaders/{kind}` | Bulk-load reference data (CSV) | Administrator |
+| `GET` | `/api/rules` | Effective-dated business rules | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/rules` | Add a rule value from a date (validated, audited) | Administrator |
+| `GET` | `/api/config` | Client configuration (demonstration mode, sandbox link) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/users` | User accounts | Administrator, Auditor |
+| `POST` | `/api/users` | Create a user account | Administrator |
+| `GET` | `/api/orgs` | Organisations: ministries, units, treasuries | Administrator, Auditor |
+| `POST` | `/api/users/{id}` | Change a user's role, organisation or status | Administrator |
+
+## Data migration
+
+Loading legacy data with dry runs and rollback.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/migration/kinds` | What can be migrated, and the order | Administrator, Auditor |
+| `GET` | `/api/migration/batches` | Migration batches with their results | Administrator, Auditor |
+| `GET` | `/api/migration/templates/{kind}` | Template file for a kind of data | Administrator, Auditor |
+| `POST` | `/api/migration/{kind}` | Load a file: dry run or real load, with a row-by-row report | Administrator |
+| `POST` | `/api/migration/batches/{id}/rollback` | Roll back a batch | Administrator |
+
+## Integration
+
+Inbound interfaces and the message log.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `POST` | `/api/v1/moad/personnel` | Inbound personnel records from the civil service system (API key; Idempotency-Key header) | Interface client with an API key |
+| `GET` | `/api/integration/messages` | Interface message log <br><small>query: `correlationId`, `direction`, `partner`, `status`</small> | Administrator, Auditor, Treasury HQ |
+| `GET` | `/api/integration/messages/{id}` | One message with its payload and attempts | Administrator, Auditor, Treasury HQ |
+| `GET` | `/api/integration/summary` | Interface health summary | Administrator, Auditor, Treasury HQ |
+| `POST` | `/api/integration/messages/{id}/retry` | Retry a failed message | Administrator, Treasury HQ |
+| `GET` | `/api/moad/match` | Match personnel records against payroll | Administrator, Auditor, Treasury HQ |
+
+## Help desk
+
+Supplier and citizen enquiries.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/helpdesk/tickets` | Enquiries from suppliers and citizens <br><small>query: `status`</small> | Administrator, Auditor, Help desk |
+| `POST` | `/api/helpdesk/tickets/{id}/answer` | Answer an enquiry | Help desk |
+
+## Public
+
+The public portal: no sign-in.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/public/contracts` | Contract awards | Anyone (no sign-in) |
+| `GET` | `/api/public/budget` | The budget and its execution, by ministry | Anyone (no sign-in) |
+| `POST` | `/api/public/forms/verify` | Verify a printed form's code | Anyone (no sign-in) |
+| `POST` | `/api/public/helpdesk` | Send an enquiry to the help desk | Anyone (no sign-in) |
+| `POST` | `/api/public/helpdesk/status` | Follow an enquiry | Anyone (no sign-in) |
+| `POST` | `/api/public/receipts/verify` | Verify a receipt | Anyone (no sign-in) |
+
+## Monitoring
+
+Health and metrics.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/health` | Liveness: the service answers | Anyone (no sign-in) |
+| `GET` | `/api/health/deep` | Readiness: database, migrations, Central Bank link (503 when not ready) | Anyone (no sign-in) |
+| `GET` | `/api/metrics` | Prometheus metrics (bearer METRICS_TOKEN) | Monitoring, with the metrics token |
+| `GET` | `/api/openapi.json` | This API description (OpenAPI 3.1) | Anyone (no sign-in) |

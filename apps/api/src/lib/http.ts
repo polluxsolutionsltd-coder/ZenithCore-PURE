@@ -38,7 +38,7 @@ export interface Ctx {
 
 export type Handler = (ctx: Ctx) => Promise<any> | any;
 
-type Route = { method: string; pattern: RegExp; keys: string[]; handler: Handler; auth: boolean; roles?: string[] };
+type Route = { method: string; path: string; pattern: RegExp; keys: string[]; handler: Handler; auth: boolean; roles?: string[] };
 
 /** Tiny router: `/api/documents/:id` style paths, optional auth and role checks. */
 export class Router {
@@ -47,7 +47,7 @@ export class Router {
   add(method: string, path: string, handler: Handler, opts: { auth?: boolean; roles?: string[] } = {}) {
     const keys: string[] = [];
     const pattern = new RegExp("^" + path.replace(/:(\w+)/g, (_, k) => { keys.push(k); return "([^/]+)"; }) + "$");
-    this.routes.push({ method, pattern, keys, handler, auth: opts.auth ?? true, roles: opts.roles });
+    this.routes.push({ method, path, pattern, keys, handler, auth: opts.auth ?? true, roles: opts.roles });
   }
   get(p: string, h: Handler, o?: { auth?: boolean; roles?: string[] }) { this.add("GET", p, h, o); }
   post(p: string, h: Handler, o?: { auth?: boolean; roles?: string[] }) { this.add("POST", p, h, o); }

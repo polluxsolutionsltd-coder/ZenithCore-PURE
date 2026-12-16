@@ -106,7 +106,7 @@ const plan = [
   ["budget.mof", "fr", ["/budget-prep", "/releases"]],
   ["budget.mof", "ar", ["/budget-prep"]],
   ["min.health", "en", ["/releases", "/hr", "/assets"]],
-  ["hr.health", "ar", ["/hr"]],
+  ["hr.health", "ar", ["/hr", "/help"]],
   ["fc.health", "fr", ["/procurement/commitments"]],
   ["stores.health", "ar", ["/assets/register", ["/assets/stores", async function item() { await page.locator("[data-testid=stock] tbody tr").first().getByRole("button").click(); await page.waitForSelector("[data-testid=moves]"); }], "/assets/capitalise"]],
   ["stores.health", "en", [["/assets/register", async function legacyForm() { await page.getByRole("button", { name: "Add an asset from the legacy register" }).click(); }]]],

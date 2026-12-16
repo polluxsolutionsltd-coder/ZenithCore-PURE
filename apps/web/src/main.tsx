@@ -20,6 +20,7 @@ import { ReleasesPage } from "./pages/Releases";
 import { HRPage } from "./pages/HR";
 import { ProcurementPage } from "./pages/Procurement";
 import { ContractPage, ContractsPage } from "./pages/Contracts";
+import { HelpPage } from "./pages/Help";
 import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
@@ -103,6 +104,7 @@ function App() {
   else if (gfsMatch) page = <GfsPage role={me.role} tab={(gfsMatch[1] as any) ?? undefined} />;
   else if (route === "/data-load") page = <DataLoadPage />;
   else if (route === "/security") page = <SecurityPage role={me.role} />;
+  else if (route === "/help") page = <HelpPage role={me.role} />;
   else if (route === "/migration") page = <MigrationPage role={me.role} />;
   else if (route === "/rules") page = <RulesPage canEdit={me.role === "ADMIN"} />;
   else if (route === "/payments") page = <PaymentsPage />;

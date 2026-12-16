@@ -33,6 +33,7 @@ import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, 
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units, setFramework, approveFramework, prefillFromBaseline, mtefReport } from "./modules/budgetprep/budgetprep.service.js";
 import { bridge, referenceCodes, setMapping, cashStatement as gfsStatement, economic as gfsEconomic, functional as gfsFunctional, matrix as gfsMatrix, GFS_READERS } from "./modules/gfs/gfs.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
+import { buildOpenApi } from "./api-docs/openapi.js";
 import { acceptMilestone, closeContract, createContract, decideVariation, getContract, listAlerts, listContracts, proposeVariation, publicContracts, raisePayment, recordGuarantee, registrable, releaseGuarantee, terminateContract } from "./modules/contracts/contracts.service.js";
 import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
@@ -380,5 +381,8 @@ export function buildRoutes(): Router {
   // Results indicators
   r.get("/api/indicators", () => computeIndicators());
 
+  // The API description, built from the routes above (cached: they do not change while running)
+  let spec: any = null;
+  r.get("/api/openapi.json", () => (spec ??= buildOpenApi(r.routes, process.env.npm_package_version ?? "4.0.0-dev")), { auth: false });
   return r;
 }

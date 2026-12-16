@@ -231,3 +231,8 @@ ul.codes { list-style: none; padding: 0; margin: 0; display: grid; grid-template
 .kpis small { color: var(--muted); font-size: .75rem; }
 .chip.quiet { background: transparent; border: 1px solid var(--line, #d0d7de); }
 .card { border: 1px solid var(--line, #d0d7de); border-radius: 8px; padding: 10px 12px; }
+
+/* help */
+.help-task > summary { cursor: pointer; }
+.help-task ol { margin: 10px 0 0; padding-inline-start: 22px; }
+.help-task li { margin: 4px 0; }

@@ -81,6 +81,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/helpdesk", "nav.helpdesk", ["HELPDESK", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/reports", "nav.reports", !["HELPDESK", "REVENUE_OFFICER", "HR_OFFICER"].includes(me.role)],
     ["/dashboard", "nav.dashboard", true],
+    ["/help", "nav.help", true],
     ["/audit", "nav.audit", ["AUDITOR", "ADMIN"].includes(me.role)],
     ["/delegations", "nav.delegations", ["MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/users", "nav.users", ["ADMIN", "AUDITOR"].includes(me.role)],

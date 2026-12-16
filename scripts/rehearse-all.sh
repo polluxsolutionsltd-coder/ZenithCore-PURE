@@ -41,6 +41,8 @@ run story scripts/e2e-story.mjs "$API" "$OUT/e2e-story"
 run security scripts/e2e-security.mjs "$API" "$OUT/e2e-security"
 # printed forms: every official form in Arabic (and one in English and French), copies, public check
 run print scripts/e2e-print.mjs "$API" "$OUT/e2e-print"
+# guides and API documentation: the Help screen by role and language, the API reference page
+run docs scripts/e2e-docs.mjs "$API" "$OUT/e2e-docs"
 # accessibility: every screen and tab, WCAG 2.1 A/AA with axe-core, in Arabic and English/French
 run a11y scripts/e2e-a11y.mjs "$API" "$OUT/e2e-a11y"
 echo "All rehearsals passed."

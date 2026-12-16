@@ -2,7 +2,7 @@
   "name": "zenithcore-fmis",
   "version": "4.0.0-dev",
   "private": true,
-  "description": "ZenithCore FMIS 4.0 – SIFMIS edition (Millenium Instrumentation Ltd)",
+  "description": "ZenithCore FMIS 4.0 \u2013 SIFMIS edition (Millenium Instrumentation Ltd)",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -25,7 +25,9 @@
     "rehearse": "scripts/rehearse-all.sh",
     "backup": "scripts/backup.sh",
     "verify:db": "node --import tsx scripts/verify-db.ts",
-    "load": "node --import tsx scripts/load.ts"
+    "load": "node --import tsx scripts/load.ts",
+    "docs:api": "node --import tsx scripts/gen-api-docs.ts",
+    "docs:guide": "node --import tsx scripts/user-guide.ts"
   },
   "dependencies": {
     "react": "^19.2.0",
