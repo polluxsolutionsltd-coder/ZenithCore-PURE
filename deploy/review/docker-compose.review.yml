@@ -32,6 +32,7 @@ services:
     volumes:
       - ./deploy/review/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./deploy/review/site.d:/etc/caddy/site.d:ro
+      - ./deploy/review/reviewers:/etc/caddy/reviewers:ro
       - caddy_data:/data
       - caddy_config:/config
     extra_hosts: ["host.docker.internal:host-gateway"]   # services running on the server itself (legacy-web.sh)

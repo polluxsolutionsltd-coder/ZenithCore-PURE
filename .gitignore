@@ -8,3 +8,5 @@ deploy/review/.review-password
 
 # server-specific routes written by deploy/review/legacy-web.sh
 deploy/review/site.d/*.caddy
+# reviewer logins written by deploy/review/reviewer.sh
+deploy/review/reviewers/*.login

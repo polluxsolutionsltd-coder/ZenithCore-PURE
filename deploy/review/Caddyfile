@@ -19,6 +19,8 @@
 		route {
 			basic_auth {
 				{$REVIEW_USER} {$REVIEW_HASH}
+				# extra reviewer logins, one file each (reviewer.sh; not in git)
+				import /etc/caddy/reviewers/*.login
 			}
 			header Set-Cookie "zc_review={$REVIEW_COOKIE}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600"
 			reverse_proxy {args[0]}

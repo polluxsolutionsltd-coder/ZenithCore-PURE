@@ -34,7 +34,7 @@ docker compose exec api npm run db:seed       # demonstration data – WIPES the
 
 The demonstration accounts use the password set by `SEED_PASSWORD` (default `Demo@2027`).
 
-`deploy/review/` installs the same stack on a single server behind Caddy, for an online review, with automatic HTTPS when a domain is given (`install.sh`). Everything is behind one shared review password, asked once and then remembered by a cookie, so it does not interfere with ZenithCore's own sign-in. Use `update.sh` to deploy the latest code, and `set-password.sh` to change the review password (all browsers then have to enter the new one).
+`deploy/review/` installs the same stack on a single server behind Caddy, for an online review, with automatic HTTPS when a domain is given (`install.sh`). Everything is behind one shared review password, asked once and then remembered by a cookie, so it does not interfere with ZenithCore's own sign-in. Use `update.sh` to deploy the latest code, and `set-password.sh` to change the review password (all browsers then have to enter the new one). People outside the team (an expert, a partner, an evaluator) get their own review login with `reviewer.sh add <name>`, and lose it with `reviewer.sh remove <name>`.
 
 ### Production
 
