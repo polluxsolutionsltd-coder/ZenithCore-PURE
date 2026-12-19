@@ -38,3 +38,7 @@
 {$CBS_ADDRESS} {
 	import review_gate cbs:8090
 }
+
+# Other platforms on this server with their own address (ZenithCore ERP, ...), one file each,
+# written by app-site.sh and not in git. Each file is a whole site block.
+import /etc/caddy/site.d/apps/*.caddy
