@@ -8,6 +8,7 @@
  * other rule value is a SAMPLE until confirmed by a Syrian legal / PFM adviser.
  * Organisation, people and amount values are sample data, not real figures.
  */
+import crypto from "node:crypto";
 import { sha256 } from "../../lib/security.js";
 import { computePension } from "../../modules/pensions/pensions.service.js";
 import { lastQuarters } from "../../modules/reconciliation/reconciliation.service.js";
@@ -76,6 +77,7 @@ const LINES: [string, string, string, string, string, string, string, string, st
 /** Demo API key for the MoAD interface. Override with MOAD_API_KEY; never use the default outside a demo. */
 export const DEMO_MOAD_KEY = process.env.MOAD_API_KEY ?? "zc-demo-moad-7f3a9c2e51b84d06";
 export const DEMO_ABIS_KEY = process.env.BIOMETRIC_API_KEY ?? "zc-demo-abis-4c81e0b7a29f5d13";
+export const DEMO_PAYSYS_KEY = process.env.PAYMENT_SYSTEM_API_KEY ?? "zc-demo-paysys-91d2e6a07c3b48f5";
 
 export const SAMPLE_SUPPLIER = { name: "Al-Sham Medical Supplies", iban: makeIban("SY", "0010000000123456789012") };
 
@@ -138,7 +140,7 @@ export const syria: CountryPack = {
       ["EXPENSE", "2111", "2111", "Salaries and wages"], ["EXPENSE", "2121", "212", "Employer social contributions"], ["EXPENSE", "2731", "273", "Civil service pensions"], ["EXPENSE", "2211", "22", "Supplies"], ["EXPENSE", "2221", "22", "Medicines and medical supplies"],
       ["EXPENSE", "2224", "22", "Vaccines"], ["EXPENSE", "2231", "22", "Maintenance"],
       ["EXPENSE", "3112", "3111", "Buildings and works"], ["EXPENSE", "3121", "3112", "Medical equipment"], ["EXPENSE", "3131", "3112", "Vehicles"], ["EXPENSE", "3141", "3112", "IT equipment"],
-      ["REVENUE", "1101", "1151", "Customs duties"], ["REVENUE", "1201", "111", "Income tax (individuals and companies)"], ["REVENUE", "1401", "1422", "Administrative fees"],
+      ["REVENUE", "1101", "1151", "Customs duties"], ["REVENUE", "1201", "111", "Income tax (individuals and companies)"], ["REVENUE", "1401", "1422", "Administrative fees"], ["REVENUE", "1501", "1422", "Municipal fees"], ["REVENUE", "9999", "144", "Unclassified receipts – until reclassified"],
     ];
     for (const [scheme, nat, code, note] of gfs) await c.query("INSERT INTO gfs_map (scheme, national_code, gfs_code, effective_from, note, created_by) VALUES ($1,$2,$3,$4,$5,'seed')", [scheme, nat, code, `${year - 1}-01-01`, `Sample: ${note}`]);
     // accounts for manual entries (the rest of the chart comes from the budget, bank accounts and revenue codes)
@@ -310,6 +312,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedPayroll(c, year, demo);
   await seedBiometrics(c, year, demo);
   await seedPensions(c, year, demo);
+  await seedRevenueManagement(c, year, demo);
 }
 
 /**
@@ -557,4 +560,93 @@ async function seedPensions(c: any, year: number, demo: boolean) {
     [e.full_name_ar, e.national_id, `${year + 1}-01-01`, service, Number(e.monthly_gross), calc.monthly, calc.lumpSum,
      JSON.stringify({ rule, serviceYears: service, priorServiceYears: 0, reference: { amount: Number(e.monthly_gross), basis: "current basic salary (sample)" }, ...calc }),
      makeIban("SY", "0010000000790000000037")]);
+}
+
+/**
+ * Revenue management: governorates and tax offices, the revenue control accounts, the
+ * "unclassified receipts" code, code attributes (customs central, income tax and fees shared,
+ * municipal fees local and shared by hand), revenue-collecting banks and the payment system as
+ * a partner client. Demo: collectors, annual plans spread over the months, taxpayers with
+ * assessments (one in arrears), and today's payment-order file from the Commercial Bank of
+ * Syria imported but not yet posted – one line with an unknown code, one to a wrong account.
+ */
+async function seedRevenueManagement(c: any, year: number, demo: boolean) {
+  const govs: [string, string, string, string][] = [
+    ["DAM", "Damascus", "دمشق", "Damas"], ["RDM", "Rural Damascus", "ريف دمشق", "Rif Dimachq"], ["ALE", "Aleppo", "حلب", "Alep"], ["HMS", "Homs", "حمص", "Homs"],
+    ["HAM", "Hama", "حماة", "Hama"], ["LAT", "Lattakia", "اللاذقية", "Lattaquié"], ["TAR", "Tartous", "طرطوس", "Tartous"], ["IDL", "Idlib", "إدلب", "Idleb"],
+    ["DEZ", "Deir ez-Zor", "دير الزور", "Deir ez-Zor"], ["RAQ", "Raqqa", "الرقة", "Raqqa"], ["HAS", "Al-Hasakah", "الحسكة", "Hassaké"], ["DAR", "Daraa", "درعا", "Deraa"],
+    ["SWE", "As-Suwayda", "السويداء", "Soueïda"], ["QUN", "Quneitra", "القنيطرة", "Kuneitra"],
+  ];
+  for (const g of govs) await c.query("INSERT INTO governorates (code, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", g);
+  await c.query(`INSERT INTO tax_offices (code, name_en, name_ar, name_fr, governorate) VALUES
+    ('TX-DAM-01','Damascus Finance Directorate – income tax','مديرية مالية دمشق – ضريبة الدخل','Direction des finances de Damas – impôt sur le revenu','DAM'),
+    ('TX-ALE-01','Aleppo Finance Directorate','مديرية مالية حلب','Direction des finances d’Alep','ALE'),
+    ('TX-HMS-01','Homs Finance Directorate','مديرية مالية حمص','Direction des finances de Homs','HMS')`);
+  const ctl: [string, string, string, string, string][] = [
+    ["CASH_CONTROL", "BANK:SY-CBS-COL-0001", "Cash control account (revenue collection account)", "حساب مراقبة النقد (حساب تحصيل الإيرادات)", "Compte de contrôle de caisse (compte de recettes)"],
+    ["SHARED_RECEIPTS", "DEP:SHARED_RECEIPTS", "Shared revenue – receipts awaiting sharing", "الإيرادات المشتركة – مقبوضات بانتظار التوزيع", "Recettes partagées – encaissements à répartir"],
+    ["SHARED_REFUNDS", "DEP:SHARED_REFUNDS", "Shared revenue – refunds awaiting sharing", "الإيرادات المشتركة – مبالغ مردودة بانتظار التوزيع", "Recettes partagées – remboursements à répartir"],
+    ["INTER_SETTLEMENT", "GOV:", "Revenue inter-settlement with local budgets", "حساب التسوية مع الموازنات المحلية", "Compte de règlement avec les budgets locaux"],
+    ["TSA_REGIONAL", "BANK:SY-CBS-TSA-0001", "Regional revenues deposited in the TSA", "إيرادات المحافظات المودعة في حساب الخزينة الموحد", "Recettes régionales déposées au CUT"],
+    ["INCORRECT", "DEP:INCORRECT_RECEIPTS", "Incorrect receipts", "مقبوضات خاطئة", "Encaissements erronés"],
+    ["TSA_CONTROL", "BANK:SY-CBS-TSA-0001", "TSA control account", "حساب مراقبة حساب الخزينة الموحد", "Compte de contrôle du CUT"],
+  ];
+  for (const [code, account, en, ar, fr] of ctl) await c.query("INSERT INTO revenue_control_accounts (code, account, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4,$5)", [code, account, en, ar, fr]);
+  await c.query("UPDATE revenue_codes SET kind = 'TAX', budget = 'CENTRAL' WHERE code = '1101'");
+  await c.query("UPDATE revenue_codes SET kind = 'TAX', budget = 'SHARED' WHERE code = '1201'");
+  await c.query("UPDATE revenue_codes SET kind = 'NON_TAX', budget = 'SHARED' WHERE code = '1401'");
+  await c.query(`INSERT INTO revenue_codes (code, name_en, name_ar, name_fr, account_id, kind, budget, sharing) VALUES
+    ('1501','Municipal fees and charges','الرسوم والبدلات البلدية','Taxes et redevances municipales','SY-CBS-COL-0001','NON_TAX','SHARED','MANUAL')`);
+  await c.query(`INSERT INTO revenue_codes (code, name_en, name_ar, name_fr, account_id, kind, budget, sharing, unclassified) VALUES
+    ('9999','Unclassified receipts','مقبوضات غير مصنفة','Encaissements non classés','SY-CBS-COL-0001','NON_TAX','CENTRAL','AUTO',TRUE)`);
+  await c.query(`INSERT INTO revenue_banks (code, name_en, name_ar, name_fr, address, created_by) VALUES
+    ('CBOS','Commercial Bank of Syria','المصرف التجاري السوري','Banque commerciale de Syrie','Yousef Al-Azmeh Square, Damascus','seed'),
+    ('REB','Real Estate Bank','المصرف العقاري','Banque immobilière','Al-Tajhiz Street, Damascus','seed'),
+    ('INDB','Industrial Bank','المصرف الصناعي','Banque industrielle','Al-Mutanabbi Street, Damascus','seed'),
+    ('PCB','Popular Credit Bank','مصرف التسليف الشعبي','Banque de crédit populaire','Al-Thawra Street, Damascus','seed')`);
+  if (demo || process.env.PAYMENT_SYSTEM_API_KEY) await c.query("INSERT INTO api_clients (id, name, key_hash, scopes, rate_per_minute) VALUES ('PAYSYS', 'Central Bank payment system', $1, $2, 120)",
+    [sha256(DEMO_PAYSYS_KEY), ["revenue.write"]]);
+  if (!demo) return;
+  await c.query(`INSERT INTO revenue_collectors (collector_no, name, national_id, office_id, governorate, appointed_on, created_by) VALUES
+    ('COL-DAM-001','خالد الدروبي',$1,'RTO-DAM','DAM',$4,'seed'), ('COL-DAM-002','ريم الحكيم',$2,'RTO-DAM','DAM',$4,'seed'), ('COL-ALE-001','أنس شهابي',$3,'RTO-ALE','ALE',$4,'seed')`,
+    [sampleNid(701), sampleNid(702), sampleNid(703), `${year - 1}-03-01`]);
+  // plans: central, Damascus and Aleppo, spread evenly
+  const plans: [string, string | null, number][] = [["1101", null, 2_400_000_000], ["1201", null, 1_800_000_000], ["1201", "DAM", 300_000_000], ["1201", "ALE", 180_000_000],
+    ["1401", null, 360_000_000], ["1401", "DAM", 120_000_000], ["1401", "ALE", 96_000_000], ["1501", "DAM", 60_000_000]];
+  for (const [code, gov, annual] of plans) {
+    const m = Math.floor(annual / 12 * 100) / 100, months = Array(12).fill(m); months[11] = Math.round((annual - m * 11) * 100) / 100;
+    await c.query("INSERT INTO revenue_plans (year, revenue_code, governorate, version, annual, months, reason, created_by) VALUES ($1,$2,$3,1,$4,$5,'Budget law (sample figures)','seed')", [year, code, gov, annual, months]);
+  }
+  // taxpayers (TIN with check digit) and assessments
+  const check = (nine: string) => String((11 - (nine.split("").reduce((a, d, k) => a + Number(d) * (10 - k), 0) % 11)) % 11 % 10);
+  const tps: [string, string, string, string, string][] = [["COMPANY", "شركة الشام للأدوية المساهمة", "CR-DAM-55102", "DAM", "TX-DAM-01"], ["COMPANY", "مؤسسة حلب للنسيج", "CR-ALE-22871", "ALE", "TX-ALE-01"],
+    ["INDIVIDUAL", "سامر العلي", sampleNid(711), "DAM", "TX-DAM-01"], ["SOLE_TRADER", "مكتبة النور", "CR-HMS-90314", "HMS", "TX-HMS-01"]];
+  const tins: string[] = [];
+  for (const [cls, name, id, gov, office] of tps) {
+    const n = String((await c.query("SELECT nextval('tin_seq') AS n")).rows[0].n).padStart(9, "0"), tin = n + check(n);
+    tins.push(tin);
+    await c.query("INSERT INTO taxpayers (tin, class, name, identity_no, governorate, tax_office, registered_by) VALUES ($1,$2,$3,$4,$5,$6,'seed')", [tin, cls, name, id, gov, office]);
+  }
+  await c.query("INSERT INTO tax_assessments (tin, revenue_code, period, amount, due_date, reference, created_by) VALUES ($1,'1201',$2,45000000,$3,'Assessment 2219 (sample)','seed'), ($4,'1201',$2,12000000,$5,'Assessment 2240 (sample)','seed')",
+    [tins[0], String(year - 1), `${year}-04-30`, tins[1], `${year + 1}-04-30`]);
+  // today's file from the Commercial Bank of Syria, imported, not yet posted
+  const d = new Date().toISOString().slice(0, 10);
+  const rows = [
+    ["CB-PO-24001", "FT24001", d, "شركة الشام للأدوية المساهمة", tins[0], "CBOS", "SY-CBOS-1100245", "CBS", "SY-CBS-COL-0001", "1201", "DAM", "TX-DAM-01", "15000000"],
+    ["CB-PO-24002", "FT24002", d, "سامر العلي", tins[2], "CBOS", "SY-CBOS-1100877", "CBS", "SY-CBS-COL-0001", "1201", "DAM", "TX-DAM-01", "1250000"],
+    ["CB-PO-24003", "FT24003", d, "مؤسسة حلب للنسيج", tins[1], "CBOS", "SY-CBOS-2200511", "CBS", "SY-CBS-COL-0001", "1401", "ALE", "TX-ALE-01", "820000"],
+    ["CB-PO-24004", "FT24004", d, "مطعم الياسمين", "", "CBOS", "SY-CBOS-1100903", "CBS", "SY-CBS-COL-0001", "1199", "DAM", "TX-DAM-01", "430000"],
+    ["CB-PO-24005", "FT24005", d, "مكتبة النور", tins[3], "CBOS", "SY-CBOS-3300120", "CBS", "SY-CBS-TSA-0099", "1401", "HMS", "TX-HMS-01", "260000"],
+    ["CB-PO-24006", "FT24006", d, "بلدية المزة", "", "CBOS", "SY-CBOS-1100114", "CBS", "SY-CBS-COL-0001", "1501", "DAM", "", "2400000"],
+  ];
+  const total = rows.reduce((s, r) => s + Number(r[12]), 0);
+  const text = [`#BANK,CBOS,${d},${rows.length},${total}`, "po_number,bank_ref,value_date,payer_name,payer_tin,payer_bank,payer_account,recipient_bank,recipient_account,revenue_code,governorate,tax_office,amount", ...rows.map(r => r.join(","))].join("\n");
+  const f = (await c.query(`INSERT INTO revenue_po_files (ref, bank_code, source, file_date, file_name, sha256, records, total, imported_by) VALUES ($1,'CBOS','DIRECT',$2,$3,$4,$5,$6,'cashier.damascus') RETURNING id`,
+    [`RPF-${d.replace(/-/g, "")}-CBOS-0000`, d, `CBOS-${d}.csv`, crypto.createHash("sha256").update(text).digest("hex"), rows.length, total])).rows[0];
+  for (const r of rows) {
+    const known = ["1201", "1401", "1501"].includes(r[9]), wrong = r[8] !== "SY-CBS-COL-0001";
+    await c.query(`INSERT INTO revenue_payment_orders (file_id, po_number, bank_ref, value_date, payer_name, payer_tin, payer_bank, payer_account, recipient_bank, recipient_account, revenue_code, given_code, governorate, tax_office, amount, bank_code, status)
+                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'CBOS',$16)`,
+      [f.id, r[0], r[1], r[2], r[3], r[4] || null, r[5], r[6], r[7], r[8], known ? r[9] : "9999", r[9], r[10], r[11] || null, Number(r[12]), wrong ? "INCORRECT_RECIPIENT" : known ? "VALID" : "UNCLASSIFIED"]);
+  }
 }

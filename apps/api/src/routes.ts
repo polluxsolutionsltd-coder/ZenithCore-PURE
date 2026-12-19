@@ -24,6 +24,9 @@ import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, l
 import { addStation, decideCase, employeeBiometrics, ingestEnrolment, ingestVerification, listCases, listStations, overview as biometricOverview, recentActivity as biometricActivity, recordManual, setStationActive } from "./modules/biometrics/biometrics.service.js";
 import { simulateStation } from "./modules/biometrics/station.sim.js";
 import * as pensions from "./modules/pensions/pensions.service.js";
+import * as revenue from "./modules/revenue/revenue.service.js";
+import * as revenueSetup from "./modules/revenue/revenue.setup.js";
+import { reportList as revenueReportList, runReport as revenueReport } from "./modules/revenue/revenue.reports.js";
 import { assignElement, calendar as payrollCalendar, channels as payrollChannels, createElement, createVariation, decideVariation as decidePayVariation, employeeElements, endElement, listElements, listVariations, setCalendar, setElementActive, setPayDetails, setRate } from "./modules/payroll/payroll.setup.js";
 import { deepHealth, metrics } from "./modules/ops/ops.service.js";
 import { decideVirement, listVirements, requestVirement } from "./modules/virements/virements.service.js";
@@ -283,6 +286,56 @@ export function buildRoutes(): Router {
     const out = await idempotentInbound({
       client, msgType: "moad.personnel", key: ctx.req.headers["idempotency-key"] as string | undefined, body: ctx.body,
       correlationId: ctx.correlationId, res: ctx.res, run: () => ingestPersonnel(client.id, ctx.correlationId, ctx.body),
+    });
+    send(ctx.res, out.status, out.body);
+  }, { auth: false });
+
+  // FMIS – revenue management
+  r.get("/api/revenue/classification", ctx => revenueSetup.listCodes(ctx.user!));
+  r.post("/api/revenue/classification", ctx => revenueSetup.saveCode(ctx.user!, ctx.body));
+  r.get("/api/revenue/governorates", ctx => revenueSetup.listGovernorates(ctx.user!));
+  r.post("/api/revenue/governorates", ctx => revenueSetup.saveGovernorate(ctx.user!, ctx.body));
+  r.get("/api/revenue/tax-offices", ctx => revenueSetup.listTaxOffices(ctx.user!));
+  r.get("/api/revenue/collectors", ctx => revenueSetup.listCollectors(ctx.user!));
+  r.post("/api/revenue/collectors", ctx => revenueSetup.saveCollector(ctx.user!, ctx.body));
+  r.post("/api/revenue/collectors/:no/remove", ctx => revenueSetup.removeCollector(ctx.user!, ctx.params.no, ctx.body));
+  r.get("/api/revenue/banks", ctx => revenueSetup.listBanks(ctx.user!));
+  r.post("/api/revenue/banks", ctx => revenueSetup.saveBank(ctx.user!, ctx.body));
+  r.post("/api/revenue/banks/:code/delete", ctx => revenueSetup.deleteBank(ctx.user!, ctx.params.code));
+  r.get("/api/revenue/control-accounts", ctx => revenueSetup.controlAccounts(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+  r.get("/api/revenue/plans", ctx => revenueSetup.listPlans(ctx.user!, Number(ctx.query.get("year") ?? new Date().getUTCFullYear())));
+  r.post("/api/revenue/plans", ctx => revenueSetup.setPlan(ctx.user!, ctx.body));
+  r.post("/api/revenue/plans/import", ctx => revenueSetup.importPlans(ctx.user!, ctx.body));
+  r.get("/api/revenue/plans/history", ctx => revenueSetup.planHistory(ctx.user!, Number(ctx.query.get("year")), ctx.query.get("code") ?? "", ctx.query.get("governorate") ?? undefined));
+  r.get("/api/revenue/taxpayers", ctx => revenueSetup.listTaxpayers(ctx.user!, ctx.query.get("q") ?? undefined));
+  r.post("/api/revenue/taxpayers", ctx => revenueSetup.registerTaxpayer(ctx.user!, ctx.body));
+  r.get("/api/revenue/taxpayers/:tin", ctx => revenueSetup.taxpayerAccount(ctx.user!, ctx.params.tin));
+  r.post("/api/revenue/taxpayers/:tin/assessments", ctx => revenueSetup.assess(ctx.user!, ctx.params.tin, ctx.body));
+  r.get("/api/revenue/files", ctx => revenue.listFiles(ctx.user!));
+  r.post("/api/revenue/files", ctx => revenue.uploadPaymentOrders(ctx.user!, ctx.body));
+  r.get("/api/revenue/files/:id/orders", ctx => revenue.fileOrders(ctx.user!, id(ctx.params.id)));
+  r.post("/api/revenue/files/:id/post", ctx => revenue.postFile(ctx.user!, id(ctx.params.id)));
+  r.get("/api/revenue/statements", ctx => revenue.listStatements(ctx.user!));
+  r.post("/api/revenue/statements", ctx => revenue.enterStatement(ctx.user!, ctx.body));
+  r.post("/api/revenue/statements/:id/banked", ctx => revenue.confirmBanking(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/revenue/fx-advices", ctx => revenue.recordFxAdvice(ctx.user!, ctx.body));
+  r.get("/api/revenue/pending", ctx => revenue.pending(ctx.user!));
+  r.post("/api/revenue/sharing", ctx => revenue.runSharing(ctx.user!, ctx.body));
+  r.post("/api/revenue/sharing/manual", ctx => revenue.shareManually(ctx.user!, ctx.body));
+  r.post("/api/revenue/reclassify", ctx => revenue.reclassify(ctx.user!, ctx.body));
+  r.post("/api/revenue/office-transfer", ctx => revenue.transferOffice(ctx.user!, ctx.body));
+  r.get("/api/revenue/refunds", ctx => revenue.listRefunds(ctx.user!));
+  r.post("/api/revenue/refunds", ctx => revenue.requestRefund(ctx.user!, ctx.body));
+  r.post("/api/revenue/refunds/:id/decision", ctx => revenue.decideRefund(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/revenue/year-end/:year", ctx => revenue.yearEndCheck(ctx.user!, Number(ctx.params.year)));
+  r.get("/api/revenue/reports", ctx => revenueReportList());
+  r.get("/api/revenue/reports/:key", async ctx => { const rows = await revenueReport(ctx.user!, ctx.params.key, ctx.query); return maybeCsv(ctx, rows, `revenue-${ctx.params.key}`, rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  // payment orders sent by the payment system (API key, Idempotency-Key)
+  r.post("/api/v1/revenue/payment-orders", async ctx => {
+    const client = await clientFromKey(ctx.req, "revenue.write");
+    const out = await idempotentInbound({
+      client, msgType: "revenue.payment_orders", key: ctx.req.headers["idempotency-key"] as string | undefined, body: ctx.body, correlationId: ctx.correlationId, res: ctx.res,
+      run: async (): Promise<any> => ({ status: 200, body: await revenue.importPaymentOrders(client.id, { ...ctx.body, raw: JSON.stringify(ctx.body) }, "PAYMENT_SYSTEM", ctx.correlationId), businessRef: ctx.body?.bankCode }),
     });
     send(ctx.res, out.status, out.body);
   }, { auth: false });

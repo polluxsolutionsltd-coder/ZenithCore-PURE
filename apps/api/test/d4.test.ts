@@ -173,7 +173,7 @@ test("Citizen's Budget Helpdesk: ask without an account, follow up with the code
   assert.equal((await (await app.as("su.health")).get("/api/helpdesk/tickets")).status, 403);
 
   const portal = await fetch(app.base + "/api/public/budget").then(r => r.json());
-  assert.ok(portal.ministries.length === 3 && portal.revenue.length === 3, "Health, Education, and Finance (civil service pensions)");
+  assert.ok(portal.ministries.length === 3 && portal.revenue.length === 4, "Health, Education, and Finance (civil service pensions); four revenue codes");
 
   resetPublicLimits();
   const codes: number[] = [];

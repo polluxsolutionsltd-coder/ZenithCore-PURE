@@ -1175,6 +1175,400 @@
    "query": [],
    "csv": false
   },
+  "GET /api/revenue/classification": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/classification": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/governorates": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/governorates": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/tax-offices": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/collectors": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/collectors": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/collectors/:no/remove": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/banks": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/banks": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/banks/:code/delete": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/control-accounts": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "GET /api/revenue/plans": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/revenue/plans": {
+   "who": [
+    "BUDGET_DIRECTOR",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/plans/import": {
+   "who": [
+    "BUDGET_DIRECTOR",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/plans/history": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "code",
+    "governorate",
+    "year"
+   ],
+   "csv": false
+  },
+  "GET /api/revenue/taxpayers": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "q"
+   ],
+   "csv": false
+  },
+  "POST /api/revenue/taxpayers": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/taxpayers/:tin": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/taxpayers/:tin/assessments": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/files": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/files": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/files/:id/orders": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/files/:id/post": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/statements": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/statements": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/statements/:id/banked": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/fx-advices": {
+   "who": [
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/pending": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/sharing": {
+   "who": [
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/sharing/manual": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/reclassify": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/office-transfer": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/refunds": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/refunds": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/refunds/:id/decision": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/year-end/:year": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/reports": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/reports/:key": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/v1/revenue/payment-orders": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
   "GET /api/pensions/cases": {
    "who": [
     "ADMIN",

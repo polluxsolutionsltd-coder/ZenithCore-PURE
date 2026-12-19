@@ -317,6 +317,12 @@ Vous délivrez les quittances officielles des sommes encaissées.
 3. Annulez une quittance émise par erreur avec un motif ; l’annulation est enregistrée et l’écriture contre-passée.
 4. Le partage entre administration centrale et locale est appliqué automatiquement.
 
+### Ordres de paiement, collecteurs et répartition
+
+1. Ouvrez « Recettes ». Sous « Ordres de paiement », importez le fichier du jour de chaque banque, vérifiez les lignes non classées ou vers un mauvais compte, puis « Comptabiliser » – un fichier n’est comptabilisé qu’une fois.
+2. Sous « Collecteurs », saisissez chaque bordereau et confirmez le versement à réception du bordereau bancaire.
+3. Sous « Répartition », donnez leur code aux encaissements non classés, puis « Lancer la répartition » entre budget central et gouvernorats.
+
 ## Assistance budget citoyen
 
 Vous répondez aux questions envoyées par les citoyens et fournisseurs via le portail public.

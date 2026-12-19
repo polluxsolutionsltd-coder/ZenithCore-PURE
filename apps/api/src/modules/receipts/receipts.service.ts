@@ -18,10 +18,10 @@ export const verifyCode = (ref: string, amount: number, issuedAt: string) =>
   crypto.createHmac("sha256", secret()).update(`${ref}|${amount.toFixed(2)}|${issuedAt.slice(0, 10)}`).digest("hex").slice(0, 10).toUpperCase();
 
 export async function revenueCodes() {
-  return (await db().query("SELECT * FROM revenue_codes ORDER BY code")).rows;
+  return (await db().query("SELECT * FROM revenue_codes WHERE active AND NOT unclassified ORDER BY code")).rows;
 }
 
-export async function issueReceipt(u: AuthUser, input: { revenueCode: string; payerName: string; payerId?: string; amount: number; method: string; clientRef?: string }) {
+export async function issueReceipt(u: AuthUser, input: { revenueCode: string; payerName: string; payerId?: string; payerTin?: string; amount: number; method: string; clientRef?: string }) {
   if (!ISSUERS.includes(u.role)) throw forbidden();
   const amount = Number(input.amount);
   if (!(amount > 0) || Math.round(amount * 100) !== amount * 100) throw badRequest("receipt.invalid_amount");
@@ -33,22 +33,27 @@ export async function issueReceipt(u: AuthUser, input: { revenueCode: string; pa
       const prev = (await c.query("SELECT id, ref, verify_code FROM receipts WHERE issued_by = $1 AND client_ref = $2", [u.id, clientRef])).rows[0];
       if (prev) return { id: prev.id, ref: prev.ref, verifyCode: prev.verify_code, replay: true };
     }
-    const code = (await c.query("SELECT * FROM revenue_codes WHERE code = $1", [input.revenueCode])).rows[0];
+    const code = (await c.query("SELECT * FROM revenue_codes WHERE code = $1 AND active AND NOT unclassified", [input.revenueCode])).rows[0];
     if (!code) throw badRequest("receipt.unknown_revenue_code");
+    const tin = input.payerTin ? (await c.query("SELECT tin FROM taxpayers WHERE tin = $1", [input.payerTin])).rows[0]?.tin : null;
+    if (input.payerTin && !tin) throw badRequest("revenue.unknown_tin");
     const seq = (await c.query("SELECT nextval('receipt_ref_seq') AS n")).rows[0].n;
     const issuedAt = new Date().toISOString();
     const ref = `RC-${issuedAt.slice(0, 4)}-${String(seq).padStart(6, "0")}`;
     const vc = verifyCode(ref, amount, issuedAt);
     // central / governorate revenue sharing (REVENUE_SHARING rule, scope = revenue code)
     const office = (await c.query("SELECT governorate FROM orgs WHERE id = $1", [u.orgId])).rows[0];
-    const share = (await getRule("REVENUE_SHARING", [code.code], issuedAt.slice(0, 10), c))?.governorateShare ?? 0;
+    const share = code.budget === "CENTRAL" ? 0 : code.budget === "LOCAL" ? 1 : (await getRule("REVENUE_SHARING", [code.code], issuedAt.slice(0, 10), c))?.governorateShare ?? 0;
     const governorate = office?.governorate ?? null;
     const govAmount = governorate ? Math.round(amount * share * 100) / 100 : 0;
     const centralAmount = Math.round((amount - govAmount) * 100) / 100;
     const r = (await c.query(
-      `INSERT INTO receipts (ref, revenue_code, payer_name, payer_id, amount, method, office_id, account_id, verify_code, issued_by, issued_at, client_ref, governorate, central_amount, governorate_amount)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
-      [ref, code.code, input.payerName.trim(), input.payerId?.trim() || null, amount, input.method, u.orgId, code.account_id, vc, u.id, issuedAt, clientRef, governorate, centralAmount, govAmount])).rows[0];
+      `INSERT INTO receipts (ref, revenue_code, payer_name, payer_id, amount, method, office_id, account_id, verify_code, issued_by, issued_at, client_ref, governorate, central_amount, governorate_amount, payer_tin)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+      [ref, code.code, input.payerName.trim(), input.payerId?.trim() || null, amount, input.method, u.orgId, code.account_id, vc, u.id, issuedAt, clientRef, governorate, centralAmount, govAmount, tin])).rows[0];
+    // the revenue book: shared at issue
+    await c.query(`INSERT INTO revenue_entries (source, source_ref, value_date, revenue_code, governorate, payer_tin, amount, central, local, share_status, shared_at, created_by)
+                   VALUES ('RECEIPT',$1,$2,$3,$4,$5,$6,$7,$8,'SHARED',now(),$9)`, [ref, issuedAt.slice(0, 10), code.code, governorate, tin, amount, centralAmount, govAmount, u.username]);
     const j = `RCT-${ref}`;
     await c.query("INSERT INTO ledger_entries (journal, account, debit, source, source_ref, memo) VALUES ($1,$2,$3,'receipt',$4,'Revenue received')", [j, `BANK:${code.account_id}`, amount, ref]);
     await c.query("INSERT INTO ledger_entries (journal, account, credit, source, source_ref, memo) VALUES ($1,$2,$3,'receipt',$4,'Revenue received – central share')", [j, `REV:${code.code}`, centralAmount, ref]);
@@ -72,6 +77,8 @@ export async function cancelReceipt(u: AuthUser, id: number, reason: string) {
     const gov = Number(r.governorate_amount ?? 0), central = r.central_amount === null ? Number(r.amount) : Number(r.central_amount);
     await c.query("INSERT INTO ledger_entries (journal, account, debit, source, source_ref, memo) VALUES ($1,$2,$3,'receipt',$4,'Receipt cancelled')", [j, `REV:${r.revenue_code}`, central, r.ref]);
     if (gov > 0) await c.query("INSERT INTO ledger_entries (journal, account, debit, source, source_ref, memo) VALUES ($1,$2,$3,'receipt',$4,'Receipt cancelled')", [j, `GOV:${r.governorate}:${r.revenue_code}`, gov, r.ref]);
+    await c.query(`INSERT INTO revenue_entries (source, source_ref, value_date, revenue_code, governorate, payer_tin, amount, central, local, share_status, shared_at, note, created_by)
+                   VALUES ('RECEIPT',$1,CURRENT_DATE,$2,$3,$4,$5,$6,$7,'SHARED',now(),$8,$9)`, [r.ref, r.revenue_code, r.governorate, r.payer_tin, -Number(r.amount), -central, -gov, `Cancelled: ${reason.trim()}`, u.username]);
     await audit(c, { actor: u.username, action: "receipt.cancel", entity: "receipt", entityId: id, data: { ref: r.ref, reason: reason.trim() } });
     return { ok: true };
   });

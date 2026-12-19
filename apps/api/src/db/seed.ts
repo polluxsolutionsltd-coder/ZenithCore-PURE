@@ -12,7 +12,7 @@ import { audit } from "../modules/audit/audit.service.js";
 import { activePack } from "../packs/index.js";
 
 // Re-exported for tests and scripts that use the Syria demonstration data
-export { makeIban, DEMO_MOAD_KEY, DEMO_ABIS_KEY, SAMPLE_SUPPLIER, sampleNid } from "../packs/syria/index.js";
+export { makeIban, DEMO_MOAD_KEY, DEMO_ABIS_KEY, DEMO_PAYSYS_KEY, SAMPLE_SUPPLIER, sampleNid } from "../packs/syria/index.js";
 
 export async function seed(opts: { password?: string; demo?: boolean } = {}) {
   await migrate({ reset: true, quiet: true });

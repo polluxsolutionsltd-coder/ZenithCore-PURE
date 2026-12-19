@@ -13,6 +13,7 @@ import { AuditWorkspace, ChangePassword, DelegationsPage, ReportsPage, UsersPage
 import { HelpdeskPage, ReceiptsPage } from "./pages/Services";
 import { PayrollPage } from "./pages/Payroll";
 import { PensionsPage } from "./pages/Pensions";
+import { RevenuePage } from "./pages/Revenue";
 import { PublicPortal } from "./pages/Public";
 import { DataLoadPage, VirementsPage } from "./pages/Syria";
 import { BudgetPrepPage, SubmissionPage, MtefReportPage } from "./pages/BudgetPrep";
@@ -100,6 +101,7 @@ function App() {
   else if (route === "/helpdesk") page = <HelpdeskPage canAnswer={me.role === "HELPDESK"} />;
   else if (route === "/payroll") page = <PayrollPage role={me.role} />;
   else if (route === "/pensions") page = <PensionsPage role={me.role} />;
+  else if (route === "/revenue") page = <RevenuePage role={me.role} />;
   else if (route === "/password") page = <ChangePassword onDone={() => { window.location.hash = "/inbox"; }} />;
   else if (route === "/virements") page = <VirementsPage role={me.role} />;
   else if (route === "/budget-prep") page = <BudgetPrepPage role={me.role} />;

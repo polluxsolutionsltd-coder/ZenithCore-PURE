@@ -317,6 +317,12 @@ You issue official receipts for money collected.
 3. Cancel a receipt issued in error with a reason; the cancellation is recorded and the ledger reversed.
 4. The sharing between central and local government is applied automatically.
 
+### Bank payment orders, collectors and sharing
+
+1. Open “Revenue”. Under “Bank payment orders”, import the day's file from each bank, check the unclassified and wrong-account lines, then “Post file” – a file is posted only once.
+2. Under “Collectors”, enter each collector statement and confirm the bank deposit when the slip arrives.
+3. Under “Sharing”, give unclassified receipts their code, then “Run sharing” to split the day's revenue between the central budget and the governorates.
+
 ## Citizen's Budget Helpdesk
 
 You answer the questions sent by citizens and suppliers through the public portal.

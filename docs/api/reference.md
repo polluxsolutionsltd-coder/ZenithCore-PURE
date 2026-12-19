@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-248 operations in 28 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+288 operations in 28 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -140,10 +140,50 @@ Payment orders to the Central Bank, returns, bank accounts, reconciliation.
 
 ## Revenue
 
-Revenue codes, receipts and their sharing.
+Revenue management: codes, receipts, plans, collectors, bank payment orders, collector statements, sharing, refunds, taxpayers and reports.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/revenue/classification` | Revenue codes with kind, budget, sharing and current governorate share | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/classification` | Create or change a revenue code | Administrator, Treasury HQ |
+| `GET` | `/api/revenue/governorates` | Governorates and whether they receive shares | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/governorates` | Create or change a governorate | Administrator, Treasury HQ |
+| `GET` | `/api/revenue/tax-offices` | Tax offices | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/collectors` | Collectors of public monies | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/collectors` | Appoint or change a collector | Administrator, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/collectors/{no}/remove` | Remove a collector (deleted if never used, otherwise ended) | Administrator, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/banks` | Revenue-collecting banks | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/banks` | Create or change a revenue-collecting bank | Administrator, Treasury HQ |
+| `POST` | `/api/revenue/banks/{code}/delete` | Delete a bank no record refers to | Administrator, Treasury HQ |
+| `GET` | `/api/revenue/control-accounts` | Revenue control accounts: opening, entries and balance (?year=) <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/plans` | Current revenue plans of a year (?year=) <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/plans` | Set or revise a plan (annual, monthly spread or given months) | Budget Directorate, Treasury HQ |
+| `POST` | `/api/revenue/plans/import` | Import plans from a file (revenue_code,governorate,annual[,12 months]) | Budget Directorate, Treasury HQ |
+| `GET` | `/api/revenue/plans/history` | Every version of a plan (?year=&code=&governorate=) <br><small>query: `code`, `governorate`, `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/taxpayers` | Taxpayers (?q= name or TIN) <br><small>query: `q`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/taxpayers` | Register a taxpayer and issue the TIN | Administrator, Revenue officer (cashier) |
+| `GET` | `/api/revenue/taxpayers/{tin}` | A taxpayer's account: assessed, paid, arrears | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/taxpayers/{tin}/assessments` | Record a tax assessment | Administrator, Revenue officer (cashier) |
+| `GET` | `/api/revenue/files` | Payment-order files from the banks | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/files` | Import a bank's payment-order file (CSV with control totals) | Administrator, Revenue officer (cashier) |
+| `GET` | `/api/revenue/files/{id}/orders` | The payment orders of a file | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/files/{id}/post` | Post a file (once): Cash Control, Shared Revenue – Receipts, Incorrect Receipts | Administrator, Revenue officer (cashier) |
+| `GET` | `/api/revenue/statements` | Collector statements | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/statements` | Enter a collector statement | Administrator, Revenue officer (cashier) |
+| `POST` | `/api/revenue/statements/{id}/banked` | Confirm the bank deposit of a statement | Administrator, Revenue officer (cashier) |
+| `POST` | `/api/revenue/fx-advices` | Record foreign-currency revenue advised by the Central Bank | Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/pending` | Collections waiting: unclassified, manual codes, not yet shared | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/sharing` | Run the sharing of everything collected up to a date | Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/sharing/manual` | Share manual-code collections by hand (Treasury HQ) | Treasury HQ |
+| `POST` | `/api/revenue/reclassify` | Move a collection to the right revenue code | Administrator, Revenue officer (cashier) |
+| `POST` | `/api/revenue/office-transfer` | Move a collection to another tax office (analysis only) | Administrator, Revenue officer (cashier) |
+| `GET` | `/api/revenue/refunds` | Revenue refunds | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/refunds` | Request a refund | Administrator, Revenue officer (cashier) |
+| `POST` | `/api/revenue/refunds/{id}/decision` | Approve or reject a refund (Treasury HQ, not the requester) | Treasury HQ |
+| `GET` | `/api/revenue/year-end/{year}` | What still keeps the revenue year open | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/reports` | The revenue reports available | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/revenue/reports/{key}` | A revenue report (?date=, month=, year=, from=, to=; CSV with ?format=csv) <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/v1/revenue/payment-orders` | Payment system: send a bank's payment orders (API key, Idempotency-Key) | Anyone (no sign-in) |
 | `GET` | `/api/revenue-codes` | Revenue codes | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
 | `GET` | `/api/receipts/sharing` | How receipts are shared between central and local government | Administrator, Auditor, Revenue officer (cashier), Treasury HQ |
 | `GET` | `/api/receipts` | Receipts issued | Administrator, Auditor, Revenue officer (cashier), Treasury HQ |
