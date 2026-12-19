@@ -38,7 +38,7 @@ Ce dont chaque utilisateur a besoin : connexion, langues, tâches, travail hors 
 
 ### Vos tâches et notifications
 
-1. « Mes tâches » liste ce qui attend votre décision ; ouvrez un élément pour voir ses contrôles, son historique et ses pièces.
+1. « Mes tâches » liste ce qui attend votre décision ; ouvrez un élément pour voir ses contrôles et son historique.
 2. La cloche affiche vos notifications ; choisissez-en une pour ouvrir directement le dossier.
 3. Le travail qui vous est délégué apparaît avec le nom de la personne qui l’a délégué.
 
@@ -61,7 +61,7 @@ Vous préparez les demandes de paiement et d’achat de votre unité, réception
 ### Créer et soumettre une demande de paiement
 
 1. Ouvrez « Nouvelle demande » et choisissez la ligne budgétaire ; le disponible s’affiche.
-2. Saisissez le nom et l’IBAN du fournisseur (contrôlé), le montant et l’objet ; joignez les pièces justificatives.
+2. Saisissez le nom et l’IBAN du fournisseur (contrôlé), le montant et l’objet.
 3. Enregistrez, puis « Soumettre ». La demande passe par l’approbateur du ministère, le contrôleur financier si un visa est requis, la trésorerie régionale et le Trésor central, qui autorise le paiement.
 4. Suivez chaque étape sous « Demandes de paiement » ; une demande renvoyée peut être corrigée et soumise à nouveau.
 
@@ -97,7 +97,7 @@ Vous approuvez les demandes de paiement, attributions, avenants, décisions RH e
 ### Approuver ou rejeter une demande de paiement
 
 1. Ouvrez « Mes tâches » et choisissez la demande.
-2. Vérifiez la ligne budgétaire, le fournisseur, les pièces et les contrôles automatiques affichés.
+2. Vérifiez la ligne budgétaire, le fournisseur et les contrôles automatiques affichés.
 3. Choisissez « Approuver » (votre signature électronique est apposée) ou « Rejeter » avec un motif ; le demandeur est informé aussitôt.
 
 ### Approuver une attribution
@@ -153,7 +153,7 @@ Vous contrôlez les demandes de paiement de votre gouvernorat avant le Trésor c
 ### Contrôler et transmettre les demandes
 
 1. Ouvrez « Mes tâches » : les demandes de votre gouvernorat approuvées par leur ministère.
-2. Vérifiez les pièces, les coordonnées bancaires du fournisseur et les contrôles affichés, dont la limite mensuelle de trésorerie du ministère.
+2. Vérifiez la demande, les coordonnées bancaires du fournisseur et les contrôles affichés, dont la limite mensuelle de trésorerie du ministère.
 3. Choisissez « Approuver » pour transmettre au Trésor central, ou « Rejeter » avec un motif.
 
 ### Suivre les paiements

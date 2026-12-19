@@ -10,3 +10,5 @@ deploy/review/.review-password
 deploy/review/site.d/*.caddy
 # reviewer logins written by deploy/review/reviewer.sh
 deploy/review/reviewers/*.login
+shots/
+shots-*.log

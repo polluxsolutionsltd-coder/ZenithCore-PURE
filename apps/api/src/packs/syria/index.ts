@@ -90,6 +90,7 @@ export const syria: CountryPack = {
     foreign_currency: { ref: "Central Bank of Syria rate", title: { en: "Donor funds in foreign currency", ar: "أموال المانحين بالعملة الأجنبية", fr: "Fonds des bailleurs en devises" }, status: "sample", note: "Rate source to confirm." },
     budget_preparation: { ref: "Legislative Decree 54/2006", title: { en: "Budget preparation and approval", ar: "إعداد الموازنة وإقرارها", fr: "Préparation et adoption du budget" }, status: "sample", note: "Calendar and ceiling rules to confirm." },
     procurement: { ref: "Law 51/2004", title: { en: "Public contracts system", ar: "نظام العقود للجهات العامة", fr: "Régime des marchés publics" }, status: "sample", note: "Method thresholds are samples; World Bank rules apply to Bank-financed contracts." },
+    payroll: { ref: "Social insurance and payroll regulations", title: { en: "Allowances, deductions and contributions", ar: "التعويضات والحسميات والاشتراكات", fr: "Indemnités, retenues et cotisations" }, status: "sample", note: "Pay elements and rates are samples until confirmed with the Ministry of Finance and the social insurance organisation." },
     civil_service: { ref: "Law 50/2004", title: { en: "Basic Law for State Employees", ar: "القانون الأساسي للعاملين في الدولة", fr: "Statut général des fonctionnaires" }, status: "sample", note: "Leave entitlements are samples." },
     fixed_assets: { ref: "Government accounting rules", title: { en: "Fixed assets and stores", ar: "الأصول الثابتة والمستودعات", fr: "Immobilisations et magasins" }, status: "sample", note: "Useful lives are samples." },
   },
@@ -131,7 +132,7 @@ export const syria: CountryPack = {
     // SAMPLE bridge from the national chart to GFSM 2014, to confirm with the Ministry and the IMF.
     // Functional codes already follow COFOG classes (0731 = 07.3.1), so they need no entries.
     const gfs: [string, string, string, string][] = [
-      ["EXPENSE", "2111", "2111", "Salaries and wages"], ["EXPENSE", "2211", "22", "Supplies"], ["EXPENSE", "2221", "22", "Medicines and medical supplies"],
+      ["EXPENSE", "2111", "2111", "Salaries and wages"], ["EXPENSE", "2121", "212", "Employer social contributions"], ["EXPENSE", "2211", "22", "Supplies"], ["EXPENSE", "2221", "22", "Medicines and medical supplies"],
       ["EXPENSE", "2224", "22", "Vaccines"], ["EXPENSE", "2231", "22", "Maintenance"],
       ["EXPENSE", "3112", "3111", "Buildings and works"], ["EXPENSE", "3121", "3112", "Medical equipment"], ["EXPENSE", "3131", "3112", "Vehicles"], ["EXPENSE", "3141", "3112", "IT equipment"],
       ["REVENUE", "1101", "1151", "Customs duties"], ["REVENUE", "1201", "111", "Income tax (individuals and companies)"], ["REVENUE", "1401", "1422", "Administrative fees"],
@@ -299,7 +300,11 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   // a donor-funded line in USD and a salaries line (chapter 21, protected from virements)
   await c.query(`INSERT INTO budget_lines (id, ministry_id, spending_unit_id, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, year, fund, currency)
     VALUES ('0203-01-2224','MIN-0203','SU-0203-01','2224','0731','P07','Vaccines (donor grant, USD)','لقاحات (منحة مانحين، دولار)','Vaccins (don, USD)',250000,250000,$1,'DON','USD'),
-           ('0203-01-2111','MIN-0203','SU-0203-01','2111','0731','P07','Salaries and wages','الرواتب والأجور','Salaires et traitements',40000000,40000000,$1,'01','SYP')`, [year]);
+           ('0203-01-2111','MIN-0203','SU-0203-01','2111','0731','P07','Salaries and wages','الرواتب والأجور','Salaires et traitements',300000000,300000000,$1,'01','SYP'),
+           ('0203-01-2121','MIN-0203','SU-0203-01','2121','0731','P07','Employer social contributions','اشتراكات التأمينات الاجتماعية (حصة الجهة)','Cotisations sociales employeur',45000000,45000000,$1,'01','SYP'),
+           ('0410-05-2111','MIN-0410','SU-0410-05','2111','0912','P12','Salaries and wages','الرواتب والأجور','Salaires et traitements',300000000,300000000,$1,'01','SYP'),
+           ('0410-05-2121','MIN-0410','SU-0410-05','2121','0912','P12','Employer social contributions','اشتراكات التأمينات الاجتماعية (حصة الجهة)','Cotisations sociales employeur',45000000,45000000,$1,'01','SYP')`, [year]);
+  await seedPayroll(c, year, demo);
 }
 
 /**
@@ -387,4 +392,60 @@ async function seedAssetsAndStores(c: any, year: number) {
     await c.query("INSERT INTO stock_moves (ref, item_id, kind, qty, value, note, created_by) VALUES ($1,$2,'RECEIPT',$3,$4,'Opening stock count (sample)',$5)",
       [`GRN-${year}-${String(n).padStart(6, "0")}`, it.id, qty, qty * cost, by.id]);
   }
+}
+
+/**
+ * Payroll reference data. SAMPLE elements and rates for demonstration, to replace with the
+ * Syrian allowances, social insurance rates and deductions once confirmed: cost-of-living and
+ * family allowances, a remote-area allowance, social insurance (employee and employer shares),
+ * union dues and salary-advance recovery. Banks and a wallet salaries are paid through; each
+ * employee's pay details; the calendar of the year.
+ */
+async function seedPayroll(c: any, year: number, demo: boolean) {
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('PAYROLL', $1, $2, 'Salaries on economic code 2111; income tax withheld goes to revenue code 1201', 'seed')",
+    [{ salaryEconomic: "2111", taxRevenueCode: "1201" }, `${year - 1}-01-01`]);
+  const gosi = makeIban("SY", "0010000000900000000001"), union = makeIban("SY", "0010000000900000000002");
+  const els: any[] = [
+    ["COLA", "EARNING", "Cost-of-living allowance", "تعويض غلاء المعيشة", "Indemnité de vie chère", "FIXED", true, false, false, false, null, null, null, { amount: 75_000 }],
+    ["FAMILY", "EARNING", "Family allowance", "التعويض العائلي", "Allocations familiales", "PER_EMPLOYEE", false, false, false, false, null, null, null, null],
+    ["REMOTE", "EARNING", "Remote-area allowance", "تعويض المناطق النائية", "Indemnité de zone éloignée", "PCT_BASIC", false, true, true, false, null, null, null, { rate: 0.10 }],
+    ["SOCIAL_EE", "DEDUCTION", "Social insurance – employee share", "التأمينات الاجتماعية – حصة العامل", "Assurance sociale – part salariale", "PCT_PENSIONABLE", true, false, false, false, null,
+      "General Organisation for Social Insurance", gosi, { rate: 0.07 }],
+    ["UNION", "DEDUCTION", "Union dues", "اشتراك النقابة", "Cotisation syndicale", "FIXED", false, false, false, false, null, "General Federation of Trade Unions", union, { amount: 1_500 }],
+    ["ADVANCE", "DEDUCTION", "Salary advance recovery", "استرداد سلفة على الراتب", "Remboursement d’avance sur salaire", "PER_EMPLOYEE", false, false, false, false, null, null, null, null],
+    ["SOCIAL_ER", "EMPLOYER", "Social insurance – employer share", "التأمينات الاجتماعية – حصة الجهة", "Assurance sociale – part patronale", "PCT_PENSIONABLE", true, false, false, false, "2121",
+      "General Organisation for Social Insurance", gosi, { rate: 0.14 }],
+  ];
+  for (const [code, kind, en, ar, fr, method, all, taxable, pensionable, preTax, economic, payee, iban, rate] of els) {
+    await c.query(`INSERT INTO pay_elements (code, kind, name_en, name_ar, name_fr, method, applies_to_all, taxable, pensionable, pre_tax, economic, payee_name, payee_iban, created_by)
+                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'seed')`, [code, kind, en, ar, fr, method, all, taxable, pensionable, preTax, economic, payee, iban]);
+    if (rate) await c.query("INSERT INTO pay_element_rates (element, effective_from, amount, rate, note, created_by) VALUES ($1,$2,$3,$4,'SAMPLE rate – to confirm','seed')",
+      [code, `${year - 1}-01-01`, rate.amount ?? null, rate.rate ?? null]);
+  }
+  const channels: [string, string, string, string, string, string][] = [
+    ["CBOS", "BANK", "Commercial Bank of Syria", "المصرف التجاري السوري", "Banque commerciale de Syrie", makeIban("SY", "0010000000800000000001")],
+    ["REB", "BANK", "Real Estate Bank", "المصرف العقاري", "Banque immobilière", makeIban("SY", "0020000000800000000001")],
+    ["SHAMCASH", "WALLET", "ShamCash wallet", "محفظة شام كاش", "Portefeuille ShamCash", makeIban("SY", "0030000000800000000001")],
+  ];
+  for (const ch of channels) await c.query("INSERT INTO payroll_channels (code, kind, name_en, name_ar, name_fr, settlement_iban) VALUES ($1,$2,$3,$4,$5,$6)", ch);
+  for (let m = 1; m <= 12; m++) {
+    const p = `${year}-${String(m).padStart(2, "0")}`;
+    await c.query("INSERT INTO payroll_calendar (period, cutoff_date, pay_date, updated_by) VALUES ($1,$2,$3,'seed')", [p, `${p}-20`, `${p}-25`]);
+  }
+  await c.query("UPDATE payroll_employees SET spending_unit_id = CASE ministry_id WHEN 'MIN-0203' THEN 'SU-0203-01' WHEN 'MIN-0410' THEN 'SU-0410-05' END");
+  if (!demo) return;
+  const emps = (await c.query("SELECT employee_no FROM payroll_employees ORDER BY employee_no")).rows;
+  for (const [k, e] of emps.entries()) {
+    const i = k + 1;
+    if (i % 7 === 0) await c.query("UPDATE payroll_employees SET pay_method = 'CASH', disbursement_centre = $2 WHERE employee_no = $1",
+      [e.employee_no, i % 2 ? "Damascus Health Directorate – pay office" : "Aleppo Education Directorate – pay office"]);
+    else if (i % 5 === 0) await c.query("UPDATE payroll_employees SET pay_method = 'WALLET', pay_channel = 'SHAMCASH', account_no = $2 WHERE employee_no = $1", [e.employee_no, `0944${String(100000 + i * 37).slice(-6)}`]);
+    else await c.query("UPDATE payroll_employees SET pay_method = 'BANK', pay_channel = $2, account_no = $3 WHERE employee_no = $1",
+      [e.employee_no, i % 2 ? "CBOS" : "REB", makeIban("SY", `${i % 2 ? "001" : "002"}0000000${String(700000000000 + i).slice(-12)}`)]);
+    // samples: family allowance for every third employee, remote-area allowance in Aleppo, union dues for some
+    if (i % 3 === 0) await c.query("INSERT INTO employee_pay_elements (employee_no, element, amount, from_period, reference, created_by) VALUES ($1,'FAMILY',$2,$3,'Sample – 2 children','seed')", [e.employee_no, 20_000, `${year - 1}-01`]);
+    if (i % 2 === 0 && i % 4 === 0) await c.query("INSERT INTO employee_pay_elements (employee_no, element, from_period, reference, created_by) VALUES ($1,'REMOTE',$2,'Sample – remote school','seed')", [e.employee_no, `${year - 1}-01`]);
+    if (i % 4 === 1) await c.query("INSERT INTO employee_pay_elements (employee_no, element, from_period, created_by) VALUES ($1,'UNION',$2,'seed')", [e.employee_no, `${year - 1}-01`]);
+  }
+  await c.query("INSERT INTO employee_pay_elements (employee_no, element, amount, total_limit, from_period, reference, created_by) VALUES ('EMP-00001','ADVANCE',50000,150000,$1,'Sample – salary advance of 150,000 in three months','seed')", [`${year}-01`]);
 }

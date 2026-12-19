@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-193 operations in 26 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+215 operations in 26 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -266,11 +266,33 @@ Payroll runs, employees, biometric checks.
 |---|---|---|---|
 | `GET` | `/api/payroll/runs` | Payroll runs | Administrator, Auditor, HR officer, Treasury HQ |
 | `POST` | `/api/payroll/runs` | Calculate a payroll run | Administrator, HR officer |
-| `GET` | `/api/payroll/runs/{id}` | A payroll run with its lines | Administrator, Auditor, HR officer, Treasury HQ |
-| `POST` | `/api/payroll/runs/{id}/approve` | Approve a payroll run | Treasury HQ |
+| `GET` | `/api/payroll/runs/{id}` | A payroll run with its lines, totals by element and transfers | Administrator, Auditor, HR officer, Treasury HQ |
+| `POST` | `/api/payroll/runs/{id}/approve` | Approve a payroll run: reserves the lines, posts to the ledger, prepares the transfers | Treasury HQ |
 | `GET` | `/api/payroll/employees` | Payroll employees <br><small>query: `limit`</small> | Administrator, Auditor, HR officer, Treasury HQ |
 | `GET` | `/api/payroll/employees/summary` | Payroll employees summary | Administrator, Auditor, HR officer, Treasury HQ |
 | `POST` | `/api/payroll/employees/{no}/biometric` | Record a biometric check of an employee | HR officer |
+| `GET` | `/api/payroll/runs/{id}/employees/{no}` | One employee's pay in a run, element by element (payslip) | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/runs/{id}/reports/{kind}` | Run report: register, cost, rejection, exceptions or elements (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/transfers` | Payroll transfers (net pay per bank or wallet, cash, deductions, contributions) <br><small>query: `run`</small> | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/transfers/{id}/detail` | The credits behind a transfer: bank file, pay sheet or contributors (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Treasury HQ |
+| `POST` | `/api/payroll/transfers/{id}/send` | Send a transfer to the Central Bank of Syria (ISO 20022 pacs.008) | Administrator, Treasury HQ |
+| `POST` | `/api/payroll/transfers/{id}/cash-paid` | Confirm cash salaries were paid by the paymasters | Regional Treasury, Treasury HQ |
+| `GET` | `/api/payroll/employees/{no}/history` | An employee's pay month by month (approved runs) <br><small>query: `from`, `to`</small> | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/employees/{no}/earnings/{year}` | Statement of an employee's earnings for a year | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/employees/{no}/elements` | Pay elements assigned to an employee | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/employees/{no}/elements` | Assign a pay element to an employee | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/payroll/employees/{no}/elements/{eid}/end` | End an employee's pay element after a period | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/payroll/employees/{no}/pay-details` | How and where an employee is paid | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/payroll/elements` | Pay elements with their current, next and past rates | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/elements` | Create a pay element (MoF HR) | Administrator, HR officer |
+| `POST` | `/api/payroll/elements/{code}/rates` | Set a pay element's rate from the first day of a month | Administrator, HR officer |
+| `POST` | `/api/payroll/elements/{code}/active` | Activate or deactivate a pay element | Administrator, HR officer |
+| `GET` | `/api/payroll/variations` | Payroll variations (one-off amounts for a month) <br><small>query: `period`, `status`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/variations` | Enter a variation for an employee and month | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/payroll/variations/{id}/decision` | Approve or reject a variation (the employee's ministry) | Ministry approver |
+| `GET` | `/api/payroll/calendar` | Payroll calendar of a year <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/calendar/{period}` | Set a month's cut-off and pay date, or close it | Administrator, HR officer |
+| `GET` | `/api/payroll/channels` | Banks and wallets salaries are paid through | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
 
 ## Reports
 

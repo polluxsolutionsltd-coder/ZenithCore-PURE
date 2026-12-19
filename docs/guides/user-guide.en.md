@@ -38,7 +38,7 @@ What every user needs: signing in, languages, your inbox, working without a conn
 
 ### Your inbox and notifications
 
-1. “My inbox” lists what is waiting for your decision; open an item to see its checks, history and attachments.
+1. “My inbox” lists what is waiting for your decision; open an item to see its checks and history.
 2. The bell shows your notifications; choose one to go straight to the record.
 3. Work delegated to you appears in your inbox with the name of the person who delegated it.
 
@@ -61,7 +61,7 @@ You prepare your unit's payment requests and procurement requests, accept delive
 ### Create and submit a payment request
 
 1. Open “New request” and choose the budget line; the amount still available is shown.
-2. Enter the supplier's name and IBAN (it is checked), the amount and what it pays for; attach the supporting documents.
+2. Enter the supplier's name and IBAN (it is checked), the amount and what it pays for.
 3. Save, then “Submit”. The request goes to your ministry's approver, to the Financial Controller when a visa is needed, to the Regional Treasury Office and to Treasury HQ, which authorises the payment.
 4. Follow each step under “Payment requests”; a returned request can be corrected and submitted again.
 
@@ -97,7 +97,7 @@ You approve your ministry's payment requests, awards, contract variations, perso
 ### Approve or reject a payment request
 
 1. Open “My inbox” and choose the request.
-2. Check the budget line, supplier, attachments and the automatic checks shown with the request.
+2. Check the budget line, supplier and the automatic checks shown with the request.
 3. Choose “Approve” (your electronic signature is applied) or “Reject” with a reason; the requester is notified at once.
 
 ### Approve an award
@@ -153,7 +153,7 @@ You check the payment requests of your governorate before Treasury HQ, within th
 ### Check and pass on payment requests
 
 1. Open “My inbox”: requests of your governorate approved by their ministry.
-2. Check the supporting documents, the supplier's bank details and the checks shown, including the ministry's monthly cash limit.
+2. Check the request, the supplier's bank details and the checks shown, including the ministry's monthly cash limit.
 3. Choose “Approve” to pass the request to Treasury HQ, or “Reject” with a reason.
 
 ### Follow payments

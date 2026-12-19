@@ -47,7 +47,7 @@ test("a hire fills a vacancy only once the ministry approves; the new employee w
   const pos = (await hr.get("/api/hr/positions")).body.find((p: any) => p.id === "POS-0203-V01");
   assert.equal(pos.employee_no, d.body.employeeNo);
   const line = (await run("MIN-0203")).find((l: any) => l.employee_no === d.body.employeeNo);
-  assert.deepEqual([line.gross, line.included, line.exclusion], [1_000_000, false, "NOT_IN_REGISTRY"]);
+  assert.deepEqual([line.basic, line.included, line.exclusion], [1_000_000, false, "NOT_IN_REGISTRY"]);
 });
 
 test("promotion, transfer (approved by the receiving ministry) and exit change the record and payroll", async () => {
@@ -55,7 +55,7 @@ test("promotion, transfer (approved by the receiving ministry) and exit change t
   const p = await hr.post("/api/hr/actions", { kind: "PROMOTION", effectiveDate: today, employeeNo: "EMP-00001", grade: "4A", monthlyGross: 1_100_000 });
   assert.equal((await hr.post("/api/hr/actions", { kind: "EXIT", effectiveDate: today, employeeNo: "EMP-00001", reason: "Resigned to study abroad" })).body.error, "hr.action_pending");
   await (await app.as("min.health")).post(`/api/hr/actions/${p.body.id}/decision`, { decision: "approve" });
-  assert.equal((await run("MIN-0203")).find((l: any) => l.employee_no === "EMP-00001").gross, 1_100_000);
+  assert.equal((await run("MIN-0203")).find((l: any) => l.employee_no === "EMP-00001").basic, 1_100_000);
 
   const t = await hr.post("/api/hr/actions", { kind: "TRANSFER", effectiveDate: today, employeeNo: "EMP-00001", positionId: "POS-0410-V01" });
   assert.equal((await (await app.as("min.health")).post(`/api/hr/actions/${t.body.id}/decision`, { decision: "approve" })).status, 403, "the receiving ministry decides");

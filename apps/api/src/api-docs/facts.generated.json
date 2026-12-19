@@ -1567,6 +1567,210 @@
    "query": [],
    "csv": false
   },
+  "GET /api/payroll/runs/:id/employees/:no": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/runs/:id/reports/:kind": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/payroll/transfers": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "run"
+   ],
+   "csv": false
+  },
+  "GET /api/payroll/transfers/:id/detail": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/payroll/transfers/:id/send": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/transfers/:id/cash-paid": {
+   "who": [
+    "REGIONAL_TREASURY",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/employees/:no/history": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "from",
+    "to"
+   ],
+   "csv": false
+  },
+  "GET /api/payroll/employees/:no/earnings/:year": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/employees/:no/elements": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/employees/:no/elements": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/employees/:no/elements/:eid/end": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/employees/:no/pay-details": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/elements": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/elements": {
+   "who": [
+    "ADMIN",
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/elements/:code/rates": {
+   "who": [
+    "ADMIN",
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/elements/:code/active": {
+   "who": [
+    "ADMIN",
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/variations": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "period",
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/payroll/variations": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payroll/variations/:id/decision": {
+   "who": [
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/calendar": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/payroll/calendar/:period": {
+   "who": [
+    "ADMIN",
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payroll/channels": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
   "GET /api/health/deep": {
    "who": "public",
    "query": [],

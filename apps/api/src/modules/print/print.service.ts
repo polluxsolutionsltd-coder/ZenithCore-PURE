@@ -230,6 +230,9 @@ const builders: Record<FormName, Builder> = {
     if (!e) throw notFound();
     const L = (q: LabelKey, x?: any) => label(lang, q, x);
     const cur = "SYP";
+    const items = (await db().query(
+      `SELECT i.element, i.kind, i.amount::float8 AS amount, e.name_en, e.name_ar, e.name_fr FROM payroll_run_items i LEFT JOIN pay_elements e ON e.code = i.element
+        WHERE i.run_id = $1 AND i.employee_no = $2 AND i.kind <> 'EMPLOYER' ORDER BY i.kind DESC, i.element = 'BASIC' DESC, i.element = 'TAX', i.element`, [run.id, e.employee_no])).rows;
     return {
       objectId: `${run.id}:${e.employee_no}`, ref: `${e.employee_no}-${run.period}`, date: run.approved_at ?? run.created_at, issuer: [country(lang), nm(e, lang), lang === "ar" ? "مديرية الشؤون الإدارية – الرواتب" : lang === "fr" ? "Service de la paie" : "Payroll"],
       facts: { run: run.id, period: run.period, employee: e.employee_no, net: e.net, gross: e.gross, tax: e.tax, included: e.included },
@@ -238,8 +241,12 @@ const builders: Record<FormName, Builder> = {
           [{ label: L("ps_employee"), value: e.full_name_ar, strong: true, w: 0.5 }, { label: L("ps_employee_no"), value: e.employee_no, w: 0.25 }, { label: L("ps_period"), value: run.period, w: 0.25 }],
           [{ label: L("ministry"), value: nm(e, lang) }, { label: L("ps_run"), value: `${run.id} – ${st(run.status, lang)}` }],
         ]);
-        // runs from before gross and tax were kept show the net only
-        if (e.gross !== null) f.table([{ title: "", w: 0.6 }, { title: L("amount"), w: 0.4, align: "end" }],
+        // element by element; runs from before the payroll engine show gross and tax, the oldest the net only
+        const nameOf = (i: any) => i.element === "BASIC" ? L("ps_basic") : i.element === "TAX" ? L("ps_tax") : (lang === "ar" ? i.name_ar : lang === "fr" ? i.name_fr : i.name_en) ?? i.element;
+        if (items.length) f.table([{ title: "", w: 0.6 }, { title: L("amount"), w: 0.4, align: "end" }],
+          items.map((i: any) => [nameOf(i), money(i.kind === "DEDUCTION" ? -i.amount : i.amount, cur, lang)]),
+          { total: [L("ps_net"), money(e.net, cur, lang)] });
+        else if (e.gross !== null) f.table([{ title: "", w: 0.6 }, { title: L("amount"), w: 0.4, align: "end" }],
           [[L("ps_gross"), money(e.gross, cur, lang)], [L("ps_tax"), money(-(e.tax ?? 0), cur, lang)]],
           { total: [L("ps_net"), money(e.net, cur, lang)] });
         f.amount(L("ps_net"), money(e.net, cur, lang), amountInWords(e.net, cur, lang), L("in_words"));

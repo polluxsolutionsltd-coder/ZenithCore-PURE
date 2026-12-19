@@ -102,6 +102,7 @@ const L = {
   ps_employee: ["الموظف", "Employee", "Agent"],
   ps_employee_no: ["الرقم الوظيفي", "Employee number", "Matricule"],
   ps_gross: ["الراتب الإجمالي", "Gross pay", "Salaire brut"],
+  ps_basic: ["الراتب الأساسي", "Basic salary", "Traitement de base"],
   ps_tax: ["ضريبة الرواتب والأجور", "Income tax", "Impôt sur le revenu"],
   ps_net: ["صافي الراتب", "Net pay", "Salaire net"],
   ps_included: ["مشمول في المسير", "Included in the payroll", "Inclus dans la paie"],
@@ -152,5 +153,10 @@ export const EXCLUSION: Record<string, [string, string, string]> = {
   NOT_IN_REGISTRY: ["غير موجود في السجل", "not in the registry", "absent du registre"],
   ON_UNPAID_LEAVE: ["إجازة بلا راتب", "unpaid leave", "congé sans solde"],
   NO_BIOMETRIC: ["لم يُسجَّل حيوياً", "biometrics not enrolled", "biométrie non enregistrée"],
+  DIFFERENT_MINISTRY: ["مسجَّل في وزارة أخرى", "registered with another ministry", "rattaché à un autre ministère"],
+  INSUFFICIENT_FUNDS: ["الاعتماد غير كافٍ", "not enough funds on the budget line", "crédits insuffisants sur la ligne"],
+  NO_BUDGET_LINE: ["لا يوجد بند في الموازنة", "no budget line for this year", "pas de ligne budgétaire pour l’année"],
+  NET_BELOW_ZERO: ["الحسميات تتجاوز الاستحقاقات", "deductions exceed pay", "retenues supérieures à la paie"],
+  NO_PAY_ACCOUNT: ["لا يوجد حساب للدفع", "no account to pay into", "pas de compte de paiement"],
 };
 export const pick = (m: Record<string, [string, string, string]>, k: string, lang: Lang) => m[k]?.[IDX[lang]] ?? k;

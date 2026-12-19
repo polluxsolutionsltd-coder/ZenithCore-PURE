@@ -29,7 +29,7 @@ export interface LegalReference {
 /** Configurable features whose legal basis differs by country. */
 export type Feature =
   | "virements" | "income_tax" | "revenue_sharing" | "e_signature" | "redenomination" | "foreign_currency"
-  | "budget_preparation" | "procurement" | "civil_service" | "fixed_assets";
+  | "budget_preparation" | "procurement" | "civil_service" | "fixed_assets" | "payroll";
 
 export interface SeedContext {
   year: number;

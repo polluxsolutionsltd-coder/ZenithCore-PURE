@@ -20,7 +20,8 @@ import { createDelegation, listDelegations, revokeDelegation } from "./modules/d
 import { auditSearch, budgetExecution, exceptions, paymentsReport, toCsv } from "./modules/reports/reports.service.js";
 import { cancelReceipt, issueReceipt, listReceipts, revenueSharing, revenueCodes, verifyReceipt } from "./modules/receipts/receipts.service.js";
 import { answerTicket, listTickets, publicBudget, publicRateLimit, questionStatus, submitQuestion } from "./modules/helpdesk/helpdesk.service.js";
-import { approveRun, calculateRun, getRun, listEmployees, employeeSummary, listRuns, recordBiometric } from "./modules/payroll/payroll.service.js";
+import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, listEmployees, employeeSummary, listRuns, listTransfers, payHistory, recordBiometric, runEmployee, runReport, sendTransfer, transferDetail } from "./modules/payroll/payroll.service.js";
+import { assignElement, calendar as payrollCalendar, channels as payrollChannels, createElement, createVariation, decideVariation as decidePayVariation, employeeElements, endElement, listElements, listVariations, setCalendar, setElementActive, setPayDetails, setRate } from "./modules/payroll/payroll.setup.js";
 import { deepHealth, metrics } from "./modules/ops/ops.service.js";
 import { decideVirement, listVirements, requestVirement } from "./modules/virements/virements.service.js";
 import { verifyAllSignatures, verifyDocumentSignatures } from "./modules/esign/esign.service.js";
@@ -363,6 +364,31 @@ export function buildRoutes(): Router {
   r.get("/api/payroll/employees", ctx => listEmployees(ctx.user!, Number(ctx.query.get("limit") ?? 1000)));
   r.get("/api/payroll/employees/summary", ctx => employeeSummary(ctx.user!));
   r.post("/api/payroll/employees/:no/biometric", ctx => recordBiometric(ctx.user!, ctx.params.no, ctx.body));
+  r.get("/api/payroll/runs/:id/employees/:no", ctx => runEmployee(ctx.user!, id(ctx.params.id), ctx.params.no));
+  r.get("/api/payroll/runs/:id/reports/:kind", ctx => {
+    const rows = runReport(ctx.user!, id(ctx.params.id), ctx.params.kind);
+    return rows.then(r => maybeCsv(ctx, r, `payroll-${ctx.params.id}-${ctx.params.kind}`, r.length ? Object.keys(r[0]) : ["empty"]));
+  });
+  r.get("/api/payroll/transfers", ctx => listTransfers(ctx.user!, ctx.query.get("run") ? id(ctx.query.get("run")!) : undefined));
+  r.get("/api/payroll/transfers/:id/detail", async ctx => { const rows = await transferDetail(ctx.user!, id(ctx.params.id)); return maybeCsv(ctx, rows, `payroll-transfer-${ctx.params.id}`, rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  r.post("/api/payroll/transfers/:id/send", ctx => sendTransfer(ctx.user!, id(ctx.params.id), ctx.correlationId));
+  r.post("/api/payroll/transfers/:id/cash-paid", ctx => confirmCashPaid(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/payroll/employees/:no/history", ctx => payHistory(ctx.user!, ctx.params.no, ctx.query.get("from") ?? undefined, ctx.query.get("to") ?? undefined));
+  r.get("/api/payroll/employees/:no/earnings/:year", ctx => earningsStatement(ctx.user!, ctx.params.no, Number(ctx.params.year)));
+  r.get("/api/payroll/employees/:no/elements", ctx => employeeElements(ctx.user!, ctx.params.no));
+  r.post("/api/payroll/employees/:no/elements", ctx => assignElement(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/payroll/employees/:no/elements/:eid/end", ctx => endElement(ctx.user!, ctx.params.no, id(ctx.params.eid), ctx.body));
+  r.post("/api/payroll/employees/:no/pay-details", ctx => setPayDetails(ctx.user!, ctx.params.no, ctx.body));
+  r.get("/api/payroll/elements", ctx => listElements(ctx.user!));
+  r.post("/api/payroll/elements", ctx => createElement(ctx.user!, ctx.body));
+  r.post("/api/payroll/elements/:code/rates", ctx => setRate(ctx.user!, ctx.params.code, ctx.body));
+  r.post("/api/payroll/elements/:code/active", ctx => setElementActive(ctx.user!, ctx.params.code, ctx.body));
+  r.get("/api/payroll/variations", ctx => listVariations(ctx.user!, { period: ctx.query.get("period") ?? undefined, status: ctx.query.get("status") ?? undefined }));
+  r.post("/api/payroll/variations", ctx => createVariation(ctx.user!, ctx.body));
+  r.post("/api/payroll/variations/:id/decision", ctx => decidePayVariation(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/payroll/calendar", ctx => payrollCalendar(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+  r.post("/api/payroll/calendar/:period", ctx => setCalendar(ctx.user!, ctx.params.period, ctx.body));
+  r.get("/api/payroll/channels", ctx => payrollChannels(ctx.user!));
 
   // D5 – operations
   r.get("/api/health/deep", async ctx => {

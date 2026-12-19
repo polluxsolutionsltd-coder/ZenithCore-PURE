@@ -194,15 +194,15 @@ export async function decideAction(u: AuthUser, id: number, input: { decision: "
       if ((await c.query("SELECT 1 FROM payroll_employees WHERE position_id = $1 AND active", [h.positionId])).rows[0]) throw conflict("hr.position_filled", { position: h.positionId });
       const n = (await c.query("SELECT COALESCE(max(substring(employee_no from 5)::int), 0) + 1 AS n FROM payroll_employees WHERE employee_no ~ '^EMP-[0-9]+$'")).rows[0].n;
       employeeNo = `EMP-${String(n).padStart(5, "0")}`;
-      await c.query(`INSERT INTO payroll_employees (employee_no, national_id, full_name_ar, full_name_en, ministry_id, position_id, grade, hire_date, monthly_gross, monthly_net)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`, [employeeNo, h.nationalId, h.fullNameAr, h.fullNameEn, pos.ministry_id, pos.id, pos.grade, a.ed, h.monthlyGross]);
+      await c.query(`INSERT INTO payroll_employees (employee_no, national_id, full_name_ar, full_name_en, ministry_id, position_id, grade, hire_date, monthly_gross, monthly_net, spending_unit_id)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10)`, [employeeNo, h.nationalId, h.fullNameAr, h.fullNameEn, pos.ministry_id, pos.id, pos.grade, a.ed, h.monthlyGross, pos.unit_id]);
       await c.query("UPDATE hr_actions SET employee_no = $2 WHERE id = $1", [id, employeeNo]);
     } else if (a.kind === "PROMOTION") {
       await c.query("UPDATE payroll_employees SET grade = $2, monthly_gross = $3 WHERE employee_no = $1", [employeeNo, p.grade, p.monthlyGross]);
     } else if (a.kind === "TRANSFER") {
       if ((await c.query("SELECT 1 FROM payroll_employees WHERE position_id = $1 AND active", [p.positionId])).rows[0]) throw conflict("hr.position_filled", { position: p.positionId });
-      const pos = (await c.query("SELECT grade FROM hr_positions WHERE id = $1", [p.positionId])).rows[0];
-      await c.query("UPDATE payroll_employees SET position_id = $2, ministry_id = $3, grade = $4 WHERE employee_no = $1", [employeeNo, p.positionId, p.ministryId, pos.grade]);
+      const pos = (await c.query("SELECT grade, unit_id FROM hr_positions WHERE id = $1", [p.positionId])).rows[0];
+      await c.query("UPDATE payroll_employees SET position_id = $2, ministry_id = $3, grade = $4, spending_unit_id = $5 WHERE employee_no = $1", [employeeNo, p.positionId, p.ministryId, pos.grade, pos.unit_id]);
     } else if (a.kind === "EXIT") {
       await c.query("UPDATE payroll_employees SET active = FALSE, exit_date = $2, exit_reason = $3 WHERE employee_no = $1", [employeeNo, a.ed, p.reason]);
     }

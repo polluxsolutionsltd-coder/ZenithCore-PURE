@@ -69,7 +69,7 @@ test("income tax is withheld from gross pay by the dated rule; a new law applies
   const detail = (await hr.get(`/api/payroll/runs/${run.id}`)).body;
   const inc = detail.lines.filter((l: any) => l.included);
   assert.ok(inc.length > 0);
-  for (const l of inc) assert.deepEqual([l.tax, l.net], [incomeTax(l.gross, sample), Math.round((l.gross - l.tax) * 100) / 100]);
+  for (const l of inc) assert.deepEqual([l.tax, l.net], [incomeTax(l.taxable, sample), Math.round((l.gross - l.tax - l.deductions) * 100) / 100]);
   assert.equal(detail.total_gross, Math.round(inc.reduce((s: number, l: any) => s + l.gross, 0) * 100) / 100);
   assert.ok(detail.total_tax > 0);
 
@@ -78,8 +78,10 @@ test("income tax is withheld from gross pay by the dated rule; a new law applies
   assert.equal((await admin.post("/api/rules", { key: "INCOME_TAX", value: law, effectiveFrom: from, note: "SAMPLE: new law from next month" })).status, 200);
   const later = (await hr.post("/api/payroll/runs", { period: from.slice(0, 7), ministryId: "MIN-0203" })).body;
   const ld = (await hr.get(`/api/payroll/runs/${later.id}`)).body;
-  for (const l of ld.lines.filter((x: any) => x.included)) assert.equal(l.tax, incomeTax(l.gross, law));
-  assert.ok(ld.total_tax < detail.total_tax, "this month keeps the old rule, next month uses the new one");
+  // amounts are worked out for every line, also those left out (next year may have no budget line yet)
+  for (const l of ld.lines) assert.equal(l.tax, incomeTax(l.taxable, law));
+  const taxOf = (lines: any[]) => lines.reduce((s, l) => s + l.tax, 0);
+  assert.ok(taxOf(ld.lines) < taxOf(detail.lines), "this month keeps the old rule, next month uses the new one");
 });
 
 test("revenue sharing: the governorate's share is split at the receipt and reversed on cancellation", async () => {
