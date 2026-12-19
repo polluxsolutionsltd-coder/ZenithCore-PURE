@@ -20,7 +20,9 @@ import { createDelegation, listDelegations, revokeDelegation } from "./modules/d
 import { auditSearch, budgetExecution, exceptions, paymentsReport, toCsv } from "./modules/reports/reports.service.js";
 import { cancelReceipt, issueReceipt, listReceipts, revenueSharing, revenueCodes, verifyReceipt } from "./modules/receipts/receipts.service.js";
 import { answerTicket, listTickets, publicBudget, publicRateLimit, questionStatus, submitQuestion } from "./modules/helpdesk/helpdesk.service.js";
-import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, listEmployees, employeeSummary, listRuns, listTransfers, payHistory, recordBiometric, runEmployee, runReport, sendTransfer, transferDetail } from "./modules/payroll/payroll.service.js";
+import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, listEmployees, employeeSummary, listRuns, listTransfers, payHistory, runEmployee, runReport, sendTransfer, transferDetail } from "./modules/payroll/payroll.service.js";
+import { addStation, decideCase, employeeBiometrics, ingestEnrolment, ingestVerification, listCases, listStations, overview as biometricOverview, recentActivity as biometricActivity, recordManual, setStationActive } from "./modules/biometrics/biometrics.service.js";
+import { simulateStation } from "./modules/biometrics/station.sim.js";
 import { assignElement, calendar as payrollCalendar, channels as payrollChannels, createElement, createVariation, decideVariation as decidePayVariation, employeeElements, endElement, listElements, listVariations, setCalendar, setElementActive, setPayDetails, setRate } from "./modules/payroll/payroll.setup.js";
 import { deepHealth, metrics } from "./modules/ops/ops.service.js";
 import { decideVirement, listVirements, requestVirement } from "./modules/virements/virements.service.js";
@@ -284,6 +286,31 @@ export function buildRoutes(): Router {
     send(ctx.res, out.status, out.body);
   }, { auth: false });
 
+  // GRP 7 – results from the biometric identification system (no session; API key + Idempotency-Key)
+  for (const [path, msgType, run] of [["/api/v1/biometrics/enrolments", "biometric.enrolment", ingestEnrolment], ["/api/v1/biometrics/verifications", "biometric.verification", ingestVerification]] as const) {
+    r.post(path, async ctx => {
+      const client = await clientFromKey(ctx.req, "biometric.write");
+      const out = await idempotentInbound({
+        client, msgType, key: ctx.req.headers["idempotency-key"] as string | undefined, body: ctx.body,
+        correlationId: ctx.correlationId, res: ctx.res, run: (): Promise<any> => run(client.id, ctx.correlationId, ctx.body),
+      });
+      send(ctx.res, out.status, out.body);
+    }, { auth: false });
+  }
+  r.get("/api/biometrics/overview", ctx => biometricOverview(ctx.user!));
+  r.get("/api/biometrics/cases", ctx => listCases(ctx.user!, ctx.query.get("status") ?? undefined));
+  r.post("/api/biometrics/cases/:id/decision", ctx => decideCase(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/biometrics/activity", ctx => biometricActivity(ctx.user!));
+  r.get("/api/biometrics/employees/:no", ctx => employeeBiometrics(ctx.user!, ctx.params.no));
+  r.get("/api/biometrics/stations", ctx => listStations(ctx.user!));
+  r.post("/api/biometrics/stations", ctx => addStation(ctx.user!, ctx.body));
+  r.post("/api/biometrics/stations/:id/active", ctx => setStationActive(ctx.user!, ctx.params.id, ctx.body));
+  // demonstration only: a simulated enrolment station sending through the same partner interface
+  r.post("/api/demo/biometric-station", async ctx => {
+    if (process.env.DEMO_MODE !== "1") throw forbidden();
+    return simulateStation(ctx.user!, ctx.body, ctx.correlationId, ctx.res);
+  });
+
   // D2 – monitoring console
   r.get("/api/integration/messages", ctx => listMessages({
     status: ctx.query.get("status") ?? undefined, partner: ctx.query.get("partner") ?? undefined,
@@ -363,7 +390,7 @@ export function buildRoutes(): Router {
   r.post("/api/payroll/runs/:id/approve", ctx => approveRun(ctx.user!, id(ctx.params.id)));
   r.get("/api/payroll/employees", ctx => listEmployees(ctx.user!, Number(ctx.query.get("limit") ?? 1000)));
   r.get("/api/payroll/employees/summary", ctx => employeeSummary(ctx.user!));
-  r.post("/api/payroll/employees/:no/biometric", ctx => recordBiometric(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/payroll/employees/:no/biometric", ctx => recordManual(ctx.user!, ctx.params.no, ctx.body));
   r.get("/api/payroll/runs/:id/employees/:no", ctx => runEmployee(ctx.user!, id(ctx.params.id), ctx.params.no));
   r.get("/api/payroll/runs/:id/reports/:kind", ctx => {
     const rows = runReport(ctx.user!, id(ctx.params.id), ctx.params.kind);

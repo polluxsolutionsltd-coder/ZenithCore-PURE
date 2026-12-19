@@ -81,7 +81,11 @@
   },
   {
    "name": "Payroll",
-   "description": "Payroll runs, employees, biometric checks."
+   "description": "Payroll runs, pay elements, variations, calendar, transfers and reports."
+  },
+  {
+   "name": "Biometrics",
+   "description": "Results from the biometric identification system, duplicate cases, proof of life and enrolment stations."
   },
   {
    "name": "Reports",
@@ -9581,6 +9585,738 @@
     }
    }
   },
+  "/api/v1/biometrics/enrolments": {
+   "post": {
+    "operationId": "postV1BiometricsEnrolments",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Identification system: report an enrolment and any match with other employees (API key, Idempotency-Key)",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "stationId": "ST-DAM-HLT-01",
+        "employeeNo": "EMP-00003",
+        "nationalId": "01234567890",
+        "enrolmentRef": "ABIS-2027-000123",
+        "modalities": [
+         "FINGER",
+         "FACE"
+        ],
+        "quality": 78,
+        "capturedAt": "2027-01-10T09:30:00Z",
+        "matches": []
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/biometrics/verifications": {
+   "post": {
+    "operationId": "postV1BiometricsVerifications",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Identification system: report a proof of life (API key, Idempotency-Key)",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": [],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "stationId": "ST-DAM-HLT-01",
+        "employeeNo": "EMP-00003",
+        "verificationRef": "VER-2027-000456",
+        "purpose": "PROOF_OF_LIFE",
+        "result": "MATCH",
+        "score": 0.97,
+        "verifiedAt": "2027-06-10T09:30:00Z"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/overview": {
+   "get": {
+    "operationId": "getBiometricsOverview",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Enrolment, duplicate cases, proof of life and the rule in force",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/cases": {
+   "get": {
+    "operationId": "getBiometricsCases",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Duplicate cases (?status=OPEN|CLEARED|CONFIRMED)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/cases/{id}/decision": {
+   "post": {
+    "operationId": "postBiometricsCasesByIdDecision",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Clear or confirm a duplicate case (MoF HR)",
+    "description": "**Who may call it:** HR officer.",
+    "x-who": [
+     "HR_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "decision": "confirm",
+        "reason": "Same person paid twice under two names"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/activity": {
+   "get": {
+    "operationId": "getBiometricsActivity",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Latest enrolments and verifications",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/employees/{no}": {
+   "get": {
+    "operationId": "getBiometricsEmployeesByNo",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "An employee's enrolments and verifications",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/stations": {
+   "get": {
+    "operationId": "getBiometricsStations",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Enrolment stations",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postBiometricsStations",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Register an enrolment station (administrator)",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "id": "ST-HMS-HLT-01",
+        "name": "Enrolment station 1 – Homs Health",
+        "orgId": "MIN-0203",
+        "location": "Homs, Health Directorate"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/biometrics/stations/{id}/active": {
+   "post": {
+    "operationId": "postBiometricsStationsByIdActive",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Activate or deactivate a station",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "active": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/demo/biometric-station": {
+   "post": {
+    "operationId": "postDemoBiometricStation",
+    "tags": [
+     "Biometrics"
+    ],
+    "summary": "Demonstration only: simulated enrolment station",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "action": "enrol",
+        "employeeNo": "EMP-00021",
+        "stationId": "ST-DAM-HLT-01",
+        "outcome": "clean"
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/integration/messages": {
    "get": {
     "operationId": "getIntegrationMessages",
@@ -12607,7 +13343,7 @@
     "tags": [
      "Payroll"
     ],
-    "summary": "Record a biometric check of an employee",
+    "summary": "Record an enrolment by hand (only while the BIOMETRIC rule allows it)",
     "description": "**Who may call it:** HR officer.",
     "x-who": [
      "HR_OFFICER"
@@ -12669,6 +13405,10 @@
       "application/json": {
        "schema": {
         "type": "object"
+       },
+       "example": {
+        "deviceRef": "BIO-DAM-0042",
+        "reason": "Station cannot reach the identification system"
        }
       }
      }

@@ -72,6 +72,7 @@ The reasons are printed at start-up.
 | `TOTP_KEY` | Encrypts the two-step sign-in keys. At least 32 characters. Changing it means every user sets up two-step sign-in again. |
 | `RECEIPT_SECRET` | Signs the verification codes on receipts and printed forms |
 | `MOAD_API_KEY` | API key of the civil service (MoAD) personnel interface. The demonstration key is public and must never be used. |
+| `BIOMETRIC_API_KEY` | API key of the biometric identification system (ABIS). Without it the biometric interface has no client and refuses every call. The demonstration key is public and must never be used. |
 | `METRICS_TOKEN` | Bearer token for `/api/metrics`. Without it, metrics are refused in production. |
 | `CBS_URL` | Central Bank payment interface |
 

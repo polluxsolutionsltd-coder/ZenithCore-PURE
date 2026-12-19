@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-215 operations in 26 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+226 operations in 27 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -260,7 +260,7 @@ Grades, positions, employees, personnel actions, leave.
 
 ## Payroll
 
-Payroll runs, employees, biometric checks.
+Payroll runs, pay elements, variations, calendar, transfers and reports.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
@@ -270,7 +270,7 @@ Payroll runs, employees, biometric checks.
 | `POST` | `/api/payroll/runs/{id}/approve` | Approve a payroll run: reserves the lines, posts to the ledger, prepares the transfers | Treasury HQ |
 | `GET` | `/api/payroll/employees` | Payroll employees <br><small>query: `limit`</small> | Administrator, Auditor, HR officer, Treasury HQ |
 | `GET` | `/api/payroll/employees/summary` | Payroll employees summary | Administrator, Auditor, HR officer, Treasury HQ |
-| `POST` | `/api/payroll/employees/{no}/biometric` | Record a biometric check of an employee | HR officer |
+| `POST` | `/api/payroll/employees/{no}/biometric` | Record an enrolment by hand (only while the BIOMETRIC rule allows it) | HR officer |
 | `GET` | `/api/payroll/runs/{id}/employees/{no}` | One employee's pay in a run, element by element (payslip) | Administrator, Auditor, HR officer, Treasury HQ |
 | `GET` | `/api/payroll/runs/{id}/reports/{kind}` | Run report: register, cost, rejection, exceptions or elements (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Treasury HQ |
 | `GET` | `/api/payroll/transfers` | Payroll transfers (net pay per bank or wallet, cash, deductions, contributions) <br><small>query: `run`</small> | Administrator, Auditor, HR officer, Treasury HQ |
@@ -293,6 +293,24 @@ Payroll runs, employees, biometric checks.
 | `GET` | `/api/payroll/calendar` | Payroll calendar of a year <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
 | `POST` | `/api/payroll/calendar/{period}` | Set a month's cut-off and pay date, or close it | Administrator, HR officer |
 | `GET` | `/api/payroll/channels` | Banks and wallets salaries are paid through | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+
+## Biometrics
+
+Results from the biometric identification system, duplicate cases, proof of life and enrolment stations.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `POST` | `/api/v1/biometrics/enrolments` | Identification system: report an enrolment and any match with other employees (API key, Idempotency-Key) | Anyone (no sign-in) |
+| `POST` | `/api/v1/biometrics/verifications` | Identification system: report a proof of life (API key, Idempotency-Key) | Anyone (no sign-in) |
+| `GET` | `/api/biometrics/overview` | Enrolment, duplicate cases, proof of life and the rule in force | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/biometrics/cases` | Duplicate cases (?status=OPEN|CLEARED|CONFIRMED) <br><small>query: `status`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/biometrics/cases/{id}/decision` | Clear or confirm a duplicate case (MoF HR) | HR officer |
+| `GET` | `/api/biometrics/activity` | Latest enrolments and verifications | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/biometrics/employees/{no}` | An employee's enrolments and verifications | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/biometrics/stations` | Enrolment stations | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/biometrics/stations` | Register an enrolment station (administrator) | Administrator |
+| `POST` | `/api/biometrics/stations/{id}/active` | Activate or deactivate a station | Administrator |
+| `POST` | `/api/demo/biometric-station` | Demonstration only: simulated enrolment station | Administrator, HR officer |
 
 ## Reports
 

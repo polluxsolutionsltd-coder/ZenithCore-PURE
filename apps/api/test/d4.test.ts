@@ -201,9 +201,16 @@ test("payroll run excludes staff not active at MoAD; four-eyes approval; indicat
   assert.notEqual(n4.detail.periods["MIN-0410"], period);
   assert.equal(n4.numerator, i4.numerator, "same staff paid, now through this month's run");
 
-  const emp = (await hr.get("/api/payroll/employees")).body.find((e: any) => !e.biometric_enrolled);
-  assert.equal((await hr.post(`/api/payroll/employees/${emp.employee_no}/biometric`, { deviceRef: "BIO-DAM-0042" })).status, 200);
-  assert.equal((await hr.post(`/api/payroll/employees/${emp.employee_no}/biometric`, { deviceRef: "BIO-DAM-0042" })).status, 409);
+  // enrolment comes from the biometric identification system; a hand-made record is refused while the rule does not allow it
+  const emp = (await hr.get("/api/payroll/employees")).body.find((e: any) => !e.biometric_enrolled && e.employee_no !== "EMP-00012");
+  assert.equal((await hr.post(`/api/payroll/employees/${emp.employee_no}/biometric`, { deviceRef: "BIO-DAM-0042", reason: "Station offline" })).body.error, "biometric.manual_not_allowed");
+  const { DEMO_ABIS_KEY } = await import("../src/db/seed.js");
+  const { db } = await import("../src/db/index.js");
+  const nid = (await db().query("SELECT national_id FROM payroll_employees WHERE employee_no = $1", [emp.employee_no])).rows[0].national_id;
+  const st = emp.ministry_id === "MIN-0203" ? "ST-DAM-HLT-01" : "ST-ALP-EDU-01";
+  const r = await fetch(`${app.base}/api/v1/biometrics/enrolments`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": DEMO_ABIS_KEY, "idempotency-key": "d4-enrol-0042" },
+    body: JSON.stringify({ stationId: st, employeeNo: emp.employee_no, nationalId: nid, enrolmentRef: "ABIS-D4-0042", modalities: ["FINGER", "FACE"], quality: 77, capturedAt: new Date().toISOString(), matches: [] }) });
+  assert.equal(r.status, 200, await r.clone().text());
   assert.equal((await ind(7)).numerator, i7.numerator + 1);
 });
 

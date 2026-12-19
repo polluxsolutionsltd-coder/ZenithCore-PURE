@@ -1174,6 +1174,102 @@
    "query": [],
    "csv": false
   },
+  "POST /api/v1/biometrics/enrolments": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/v1/biometrics/verifications": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/overview": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/cases": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/biometrics/cases/:id/decision": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/activity": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/employees/:no": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/stations": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/biometrics/stations": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/biometrics/stations/:id/active": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/demo/biometric-station": {
+   "who": [
+    "ADMIN",
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
   "GET /api/integration/messages": {
    "who": [
     "ADMIN",

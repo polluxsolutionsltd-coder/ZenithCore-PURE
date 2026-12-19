@@ -73,6 +73,7 @@ const LINES: [string, string, string, string, string, string, string, string, st
 
 /** Demo API key for the MoAD interface. Override with MOAD_API_KEY; never use the default outside a demo. */
 export const DEMO_MOAD_KEY = process.env.MOAD_API_KEY ?? "zc-demo-moad-7f3a9c2e51b84d06";
+export const DEMO_ABIS_KEY = process.env.BIOMETRIC_API_KEY ?? "zc-demo-abis-4c81e0b7a29f5d13";
 
 export const SAMPLE_SUPPLIER = { name: "Al-Sham Medical Supplies", iban: makeIban("SY", "0010000000123456789012") };
 
@@ -305,6 +306,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
            ('0410-05-2111','MIN-0410','SU-0410-05','2111','0912','P12','Salaries and wages','الرواتب والأجور','Salaires et traitements',300000000,300000000,$1,'01','SYP'),
            ('0410-05-2121','MIN-0410','SU-0410-05','2121','0912','P12','Employer social contributions','اشتراكات التأمينات الاجتماعية (حصة الجهة)','Cotisations sociales employeur',45000000,45000000,$1,'01','SYP')`, [year]);
   await seedPayroll(c, year, demo);
+  await seedBiometrics(c, year, demo);
 }
 
 /**
@@ -448,4 +450,39 @@ async function seedPayroll(c: any, year: number, demo: boolean) {
     if (i % 4 === 1) await c.query("INSERT INTO employee_pay_elements (employee_no, element, from_period, created_by) VALUES ($1,'UNION',$2,'seed')", [e.employee_no, `${year - 1}-01`]);
   }
   await c.query("INSERT INTO employee_pay_elements (employee_no, element, amount, total_limit, from_period, reference, created_by) VALUES ('EMP-00001','ADVANCE',50000,150000,$1,'Sample – salary advance of 150,000 in three months','seed')", [`${year}-01`]);
+}
+
+/**
+ * Biometrics: the BIOMETRIC rule (enrolment not yet required this year; required for pay from
+ * next year with a proof of life every 12 months – a SAMPLE policy), the identification system
+ * as a partner client, and two enrolment stations. Demo: the staff marked enrolled get their
+ * enrolment record, some a recent proof of life, and one enrolment matched another employee
+ * (an open duplicate case to investigate).
+ */
+async function seedBiometrics(c: any, year: number, demo: boolean) {
+  const base = { proofOfLifeMonths: 12, minQuality: 40, allowManual: false };
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('BIOMETRIC', $1, $2, 'Enrolment campaign under way: not yet a condition of pay', 'seed')",
+    [{ ...base, requiredForPay: false }, `${year - 1}-01-01`]);
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('BIOMETRIC', $1, $2, 'SAMPLE policy: enrolment and a yearly proof of life required to be paid', 'seed')",
+    [{ ...base, requiredForPay: true }, `${year + 1}-01-01`]);
+  if (demo || process.env.BIOMETRIC_API_KEY) await c.query("INSERT INTO api_clients (id, name, key_hash, scopes, rate_per_minute) VALUES ('ABIS', 'Biometric identification system (ABIS)', $1, $2, 600)",
+    [sha256(DEMO_ABIS_KEY), ["biometric.write"]]);
+  if (!demo) return;
+  await c.query(`INSERT INTO biometric_stations (id, name, org_id, location, created_by) VALUES
+    ('ST-DAM-HLT-01', 'Enrolment station 1 – Health Directorate', 'MIN-0203', 'Damascus, Health Directorate HR office', 'seed'),
+    ('ST-ALP-EDU-01', 'Enrolment station 1 – Education Directorate', 'MIN-0410', 'Aleppo, Education Directorate HR office', 'seed')`);
+  const enrolled = (await c.query("SELECT employee_no, ministry_id FROM payroll_employees WHERE biometric_enrolled ORDER BY employee_no")).rows;
+  for (const [k, e] of enrolled.entries()) {
+    const st = e.ministry_id === "MIN-0203" ? "ST-DAM-HLT-01" : "ST-ALP-EDU-01";
+    const ref = `ABIS-${year - 1}-${String(1000 + k)}`;
+    await c.query(`INSERT INTO biometric_enrolments (enrolment_ref, employee_no, station_id, source, modalities, quality, captured_at, status, recorded_by, correlation_id)
+                   VALUES ($1,$2,$3,'ABIS',$4,$5,now() - make_interval(days => $6),'ENROLLED','ABIS','seed')`, [ref, e.employee_no, st, ["FINGER", "FACE"], 62 + (k * 7) % 35, 200 + k * 9]);
+    await c.query("UPDATE payroll_employees SET biometric_ref = $2, biometric_at = now() - make_interval(days => $3) WHERE employee_no = $1", [e.employee_no, ref, 200 + k * 9]);
+    if (k % 3 === 0) await c.query(`INSERT INTO biometric_verifications (verification_ref, employee_no, station_id, purpose, result, score, verified_at, recorded_by, correlation_id)
+                   VALUES ($1,$2,$3,'PROOF_OF_LIFE','MATCH',0.97,now() - make_interval(days => $4),'ABIS','seed')`, [`VER-${year}-${String(100 + k)}`, e.employee_no, st, 20 + k]);
+  }
+  // sample: EMP-00012 enrolled and matched EMP-00004's fingerprints – one of the two records may be a ghost
+  const en = (await c.query(`INSERT INTO biometric_enrolments (enrolment_ref, employee_no, station_id, source, modalities, quality, captured_at, status, recorded_by, correlation_id)
+                VALUES ($1,'EMP-00012','ST-ALP-EDU-01','ABIS',$2,81,now() - interval '3 days','DUPLICATE_SUSPECTED','ABIS','seed') RETURNING id`, [`ABIS-${year}-2001`, ["FINGER", "FACE"]])).rows[0];
+  await c.query("INSERT INTO biometric_cases (ref, enrolment_id, employee_no, matched_employee_no, score) VALUES ('BC-' || lpad(nextval('biometric_case_seq')::text, 6, '0'), $1, 'EMP-00012', 'EMP-00004', 0.982)", [en.id]);
 }

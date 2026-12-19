@@ -158,5 +158,8 @@ export const EXCLUSION: Record<string, [string, string, string]> = {
   NO_BUDGET_LINE: ["لا يوجد بند في الموازنة", "no budget line for this year", "pas de ligne budgétaire pour l’année"],
   NET_BELOW_ZERO: ["الحسميات تتجاوز الاستحقاقات", "deductions exceed pay", "retenues supérieures à la paie"],
   NO_PAY_ACCOUNT: ["لا يوجد حساب للدفع", "no account to pay into", "pas de compte de paiement"],
+  DUPLICATE_SUSPECTED: ["تكرار محتمل قيد التحقيق", "possible duplicate under investigation", "doublon possible en examen"],
+  DUPLICATE_CONFIRMED: ["سجل مكرر مؤكد", "confirmed duplicate record", "doublon confirmé"],
+  PROOF_OF_LIFE_DUE: ["إثبات الحياة متأخر", "proof of life overdue", "preuve de vie en retard"],
 };
 export const pick = (m: Record<string, [string, string, string]>, k: string, lang: Lang) => m[k]?.[IDX[lang]] ?? k;

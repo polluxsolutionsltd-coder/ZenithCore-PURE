@@ -256,23 +256,113 @@ function Calendar({ role }: { role: string }) {
 }
 
 function Enrolment({ role }: { role: string }) {
-  const { t } = useI18n();
+  const { t, num, date } = useI18n();
+  const ov = useAsync(() => get<any>("/api/biometrics/overview"), []);
+  const cases = useAsync(() => get<any[]>("/api/biometrics/cases"), []);
+  const act = useAsync(() => get<any[]>("/api/biometrics/activity"), []);
+  const stations = useAsync(() => get<any[]>("/api/biometrics/stations"), []);
   const emps = useAsync(() => get<any[]>("/api/payroll/employees?limit=200"), []);
-  const empSum = useAsync(() => get<any>("/api/payroll/employees/summary"), []);
+  const cfg = useAsync(() => get<any>("/api/config"), []);
   const [error, setError] = useState<any>(null);
-  const enrol = async (no: string) => { setError(null); try { await post(`/api/payroll/employees/${no}/biometric`, { deviceRef: "BIO-" + no.slice(-5) }); emps.reload(); empSum.reload(); } catch (e) { setError(e); } };
+  const [reason, setReason] = useState<Record<number, string>>({});
+  const reload = () => { ov.reload(); cases.reload(); act.reload(); emps.reload(); };
+  const decide = async (id: number, decision: string) => {
+    setError(null);
+    try { await post(`/api/biometrics/cases/${id}/decision`, { decision, reason: reason[id] ?? "" }); setReason({}); reload(); } catch (e) { setError(e); }
+  };
+  const o = ov.data, rule = o?.rule;
+  const mofHr = role === "HR_OFFICER" || role === "ADMIN";
   return (
-    <div className="panel stack">
-      <div className="eyebrow">{t("pr.biometric")}</div>
-      <p>{t("pr.enrolled", { n: empSum.data?.enrolled ?? 0, total: empSum.data?.total ?? 0 })}</p>
-      <ErrorNote error={error} />
+    <div className="stack">
+      <p className="small muted">{t("bio.help")}</p>
+      <ErrorNote error={error || ov.error} />
+      {o && <dl className="facts" data-testid="bio-overview">
+        <dt>{t("bio.enrolled")}</dt><dd><b>{num(o.enrolled)}</b> / {num(o.total)}</dd>
+        <dt>{t("bio.open_cases")}</dt><dd>{o.open_cases > 0 ? <span className="chip bad">{num(o.open_cases)}</span> : num(0)}</dd>
+        <dt>{t("bio.confirmed")}</dt><dd>{num(o.confirmed)}</dd>
+        <dt>{t("bio.proof_due")}</dt><dd>{num(o.proof_of_life_due)}</dd>
+        <dt>{t("bio.no_match")}</dt><dd>{num(o.no_match_30d)}</dd>
+      </dl>}
+      {rule && <div className="note small" data-testid="bio-rule">{rule.requiredForPay ? t("bio.rule_on", { months: rule.proofOfLifeMonths ?? "—" }) : t("bio.rule_off")} {t("bio.rule_quality", { q: rule.minQuality })}</div>}
+
+      <div className="eyebrow">{t("bio.cases")}</div>
+      <div className="tbl"><table data-testid="bio-cases">
+        <thead><tr><th>{t("prl.ref")}</th><th>{t("bio.enrolled_person")}</th><th>{t("bio.matched")}</th><th className="n">{t("bio.score")}</th><th>{t("pay.status")}</th><th></th></tr></thead>
+        <tbody>{(cases.data ?? []).map(k => (
+          <tr key={k.id}><td className="mono">{k.ref}<div className="small muted">{k.station_id} · {date(k.opened_at)}</div></td>
+            <td><span className="mono">{k.employee_no}</span> · <span lang="ar">{k.full_name_ar}</span><div className="small muted">{k.ministry_id} · {k.national_id}</div></td>
+            <td><span className="mono">{k.matched_employee_no}</span> · <span lang="ar">{k.matched_name}</span><div className="small muted">{k.matched_ministry} · {k.matched_national_id}</div></td>
+            <td className="n">{(k.score * 100).toFixed(1)}%</td>
+            <td><span className={`chip ${k.status === "OPEN" ? "warn" : k.status === "CONFIRMED" ? "bad" : "ok"}`}>{t(`bio.case_${k.status}`)}</span>
+              {k.decision_reason && <div className="small">{k.decision_reason}<div className="muted">{k.decided_by}</div></div>}</td>
+            <td>{k.status === "OPEN" && mofHr && <div className="stack">
+              <input aria-label={t("prl.reason")} placeholder={t("bio.decision_reason")} value={reason[k.id] ?? ""} onChange={e => setReason({ ...reason, [k.id]: e.target.value })} />
+              <div className="ctrl"><button className="btn" onClick={() => decide(k.id, "clear")}>{t("bio.clear")}</button>
+                <button className="btn danger" onClick={() => decide(k.id, "confirm")}>{t("bio.confirm")}</button></div></div>}</td></tr>
+        ))}</tbody>
+      </table></div>
+      {!(cases.data ?? []).length && <div className="small muted">{t("bio.no_cases")}</div>}
+
+      {cfg.data?.demoMode && ["HR_OFFICER", "ADMIN"].includes(role) && <StationSim stations={stations.data ?? []} employees={emps.data ?? []} onDone={reload} />}
+
+      <div className="eyebrow">{t("bio.activity")}</div>
       <div className="tbl"><table>
-        <thead><tr><th>{t("int.employee")}</th><th>{t("field.ministry")}</th><th>{t("pr.biometric")}</th></tr></thead>
+        <thead><tr><th>{t("bio.when")}</th><th>{t("prl.kind")}</th><th>{t("int.employee")}</th><th>{t("bio.station")}</th><th>{t("bio.outcome")}</th><th>{t("prl.ref")}</th></tr></thead>
+        <tbody>{(act.data ?? []).map(a => (
+          <tr key={a.kind + a.ref}><td className="small">{date(a.at)}</td><td>{t(`bio.k_${a.kind}`)}</td>
+            <td><span className="mono">{a.employee_no}</span> · <span lang="ar">{a.full_name_ar}</span></td><td className="mono small">{a.station_id ?? "—"}</td>
+            <td><span className={`chip ${["ENROLLED", "MATCH"].includes(a.outcome) ? "ok" : a.outcome === "SUPERSEDED" ? "quiet" : "bad"}`}>{t(`bio.o_${a.outcome}`)}</span>
+              {a.quality !== null && a.quality !== undefined && <span className="small muted"> · {t("bio.quality", { q: a.quality })}</span>}</td>
+            <td className="mono small">{a.ref}</td></tr>
+        ))}</tbody>
+      </table></div>
+
+      <div className="eyebrow">{t("bio.not_enrolled_list")}</div>
+      <div className="tbl"><table>
+        <thead><tr><th>{t("int.employee")}</th><th>{t("field.ministry")}</th></tr></thead>
         <tbody>{(emps.data ?? []).filter(e => !e.biometric_enrolled).map(e => (
-          <tr key={e.employee_no}><td><span className="mono">{e.employee_no}</span> · <span lang="ar">{e.full_name_ar}</span></td><td>{e.ministry_id}</td>
-            <td>{role === "HR_OFFICER" ? <button className="btn" onClick={() => enrol(e.employee_no)}>{t("pr.enrol")}</button> : <span className="chip warn">{t("pr.not_enrolled")}</span>}</td></tr>
+          <tr key={e.employee_no}><td><span className="mono">{e.employee_no}</span> · <span lang="ar">{e.full_name_ar}</span></td><td>{e.ministry_id}</td></tr>
+        ))}</tbody>
+      </table></div>
+
+      <div className="eyebrow">{t("bio.stations")}</div>
+      <div className="tbl"><table>
+        <thead><tr><th>{t("bio.station")}</th><th>{t("bio.location")}</th><th className="n">{t("bio.enrolments")}</th><th>{t("pay.status")}</th></tr></thead>
+        <tbody>{(stations.data ?? []).map(s => (
+          <tr key={s.id}><td><b className="mono">{s.id}</b> · {s.name}</td><td>{s.location}</td><td className="n">{s.enrolments}</td>
+            <td><span className={`chip ${s.active ? "ok" : "quiet"}`}>{t(s.active ? "bio.active" : "prl.inactive")}</span></td></tr>
         ))}</tbody>
       </table></div>
     </div>
+  );
+}
+
+/** Demonstration only: what a real station and identification system would send. */
+function StationSim({ stations, employees, onDone }: { stations: any[]; employees: any[]; onDone: () => void }) {
+  const { t } = useI18n();
+  const [f, setF] = useState<Record<string, string>>({ action: "enrol", outcome: "clean" });
+  const [out, setOut] = useState<any>(null);
+  const [error, setError] = useState<any>(null);
+  const outcomes = f.action === "enrol" ? ["clean", "duplicate", "poor"] : ["match", "no_match"];
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault(); setError(null); setOut(null);
+    try { setOut(await post("/api/demo/biometric-station", f)); onDone(); } catch (err) { setError(err); onDone(); }
+  };
+  return (
+    <form className="panel form stack sim" onSubmit={run} data-testid="station-sim">
+      <div className="row-between"><b>{t("bio.sim_title")}</b><span className="chip warn">{t("bio.sim_badge")}</span></div>
+      <p className="small muted">{t("bio.sim_help")}</p>
+      <div className="grid2">
+        <Field label={t("bio.station")}><select required value={f.stationId ?? ""} onChange={e => setF({ ...f, stationId: e.target.value })}><option value="" />{stations.filter(s => s.active).map(s => <option key={s.id} value={s.id}>{s.id}</option>)}</select></Field>
+        <Field label={t("int.employee")}><select required value={f.employeeNo ?? ""} onChange={e => setF({ ...f, employeeNo: e.target.value })}><option value="" />{employees.map(x => <option key={x.employee_no} value={x.employee_no}>{x.employee_no} · {x.full_name_ar}{x.biometric_enrolled ? " ✓" : ""}</option>)}</select></Field>
+        <Field label={t("bio.sim_action")}><select value={f.action} onChange={e => setF({ ...f, action: e.target.value, outcome: e.target.value === "enrol" ? "clean" : "match" })}>
+          <option value="enrol">{t("bio.sim_enrol")}</option><option value="verify">{t("bio.sim_verify")}</option></select></Field>
+        <Field label={t("bio.sim_outcome")}><select value={f.outcome} onChange={e => setF({ ...f, outcome: e.target.value })}>{outcomes.map(o => <option key={o} value={o}>{t(`bio.sim_${o}`)}</option>)}</select></Field>
+        {f.outcome === "duplicate" && <Field label={t("bio.matched")}><select required value={f.matchEmployeeNo ?? ""} onChange={e => setF({ ...f, matchEmployeeNo: e.target.value })}><option value="" />{employees.filter(x => x.biometric_enrolled && x.employee_no !== f.employeeNo).map(x => <option key={x.employee_no} value={x.employee_no}>{x.employee_no} · {x.full_name_ar}</option>)}</select></Field>}
+      </div>
+      <div className="row-end"><button className="btn primary">{t("bio.sim_send")}</button></div>
+      <ErrorNote error={error} />
+      {out && <pre className="small mono" dir="ltr" data-testid="sim-result">{JSON.stringify(out.response, null, 2)}</pre>}
+    </form>
   );
 }

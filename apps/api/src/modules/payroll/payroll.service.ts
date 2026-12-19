@@ -18,6 +18,7 @@
  */
 import crypto from "node:crypto";
 import { onUnpaidLeave } from "../hr/hr.service.js";
+import { payHolds } from "../biometrics/biometrics.service.js";
 import { db, tx, Db } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
 import { audit } from "../audit/audit.service.js";
@@ -108,6 +109,7 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
     const lineFor = (unit: string | null, economic: string) => (unit ? byUnit.get(`${unit}|${economic}`) : undefined) ?? (unit ? undefined : byMinistry.get(economic));
 
     const unpaid = await onUnpaidLeave(c, input.period);
+    const holds = await payHolds(c, m.id, input.period); // biometrics: duplicates, enrolment and proof of life when required
     const lines = emps.map(e => {
       const pay = computePay(Number(e.basic), defs, assigned.get(e.employee_no) ?? [], vars.get(e.employee_no) ?? [], taxRule);
       const charges = pay.items.filter(i => i.kind !== "DEDUCTION").map(i => {
@@ -115,6 +117,7 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
         return { ...i, budgetLineId: lineFor(e.spending_unit_id, economic) ?? null };
       });
       const exclusion = !e.moad_status ? "NOT_IN_REGISTRY" : e.moad_status !== "ACTIVE" ? "NOT_ACTIVE_IN_REGISTRY" : e.moad_ministry !== m.id ? "DIFFERENT_MINISTRY"
+        : holds.has(e.employee_no) ? holds.get(e.employee_no)!
         : unpaid.has(e.employee_no) ? "ON_UNPAID_LEAVE"
         : charges.some(ch => !ch.budgetLineId) ? "NO_BUDGET_LINE"
         : pay.net < 0 ? "NET_BELOW_ZERO"
@@ -475,20 +478,6 @@ export async function listEmployees(u: AuthUser, limit = 1000) {
 export async function employeeSummary(u: AuthUser) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   return (await db().query("SELECT count(*)::int AS total, count(*) FILTER (WHERE biometric_enrolled)::int AS enrolled FROM payroll_employees WHERE active")).rows[0];
-}
-
-/** Records that an employee's biometrics were captured (the template itself stays in the enrolment system). */
-export async function recordBiometric(u: AuthUser, employeeNo: string, input: { deviceRef: string }) {
-  if (u.role !== "HR_OFFICER") throw forbidden();
-  if (!input.deviceRef || !/^[A-Za-z0-9-]{4,40}$/.test(input.deviceRef)) throw badRequest("payroll.device_ref_required");
-  return tx(async c => {
-    const e = (await c.query("SELECT * FROM payroll_employees WHERE employee_no = $1 FOR UPDATE", [employeeNo])).rows[0];
-    if (!e) throw notFound();
-    if (e.biometric_enrolled) throw conflict("payroll.already_enrolled");
-    await c.query("UPDATE payroll_employees SET biometric_enrolled = TRUE, biometric_ref = $2, biometric_at = now() WHERE employee_no = $1", [employeeNo, input.deviceRef]);
-    await audit(c, { actor: u.username, action: "payroll.biometric_enrolled", entity: "employee", entityId: employeeNo, data: { deviceRef: input.deviceRef } });
-    return { ok: true };
-  });
 }
 
 /**
