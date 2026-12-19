@@ -257,33 +257,43 @@ async function prepareTransfers(c: Db, r: any) {
   return out;
 }
 
+/** Salaries and pensions are paid the same way; each has its own transfers, runs and payable account. */
+export type Book = "payroll" | "pension";
+const BOOK = {
+  payroll: { t: "payroll_transfers", r: "payroll_runs", net: "PAY:NET_SALARIES", memo: "Payroll" },
+  pension: { t: "pension_transfers", r: "pension_runs", net: "PAY:NET_PENSIONS", memo: "Pensions" },
+} as const;
 const T_COLS = `t.id, t.ref, t.run_id, t.kind, t.channel, t.beneficiary_name, t.beneficiary_iban, t.amount::float8 AS amount, t.employees, t.status, t.end_to_end_id, t.cbs_reason, t.sent_at, t.settled_at`;
 
-export async function listTransfers(u: AuthUser, runId?: number) {
-  if (!VIEWERS.includes(u.role)) throw forbidden();
-  return (await db().query(`SELECT ${T_COLS}, r.period, r.ministry_id FROM payroll_transfers t JOIN payroll_runs r ON r.id = t.run_id ${runId ? "WHERE t.run_id = $1" : ""} ORDER BY t.id DESC LIMIT 500`, runId ? [runId] : [])).rows;
+const TVIEWERS = [...VIEWERS, "PENSION_OFFICER"];
+export async function listTransfers(u: AuthUser, runId?: number, book: Book = "payroll") {
+  if (!TVIEWERS.includes(u.role)) throw forbidden();
+  const B = BOOK[book];
+  return (await db().query(`SELECT ${T_COLS}, r.period${book === "payroll" ? ", r.ministry_id" : ""} FROM ${B.t} t JOIN ${B.r} r ON r.id = t.run_id ${runId ? "WHERE t.run_id = $1" : ""} ORDER BY t.id DESC LIMIT 500`, runId ? [runId] : [])).rows;
 }
 
-const payableOf = (t: any) => t.kind === "NET_PAY" || t.kind === "CASH" ? "PAY:NET_SALARIES" : `PAY:${t.channel}`;
+const payableOf = (t: any, book: Book) => t.kind === "NET_PAY" || t.kind === "CASH" ? BOOK[book].net : `PAY:${t.channel}`;
 
-async function postSettled(c: Db, t: any) {
+async function postSettled(c: Db, t: any, book: Book) {
   const tsa = (await getRule("TSA_DEBIT_ACCOUNT", [null], undefined, c))?.account ?? "SY-CBS-TSA-0001";
-  const j = `PTS-${t.ref}`, memo = t.kind === "CASH" ? "Salaries paid in cash" : "Payroll transfer settled";
-  await c.query("INSERT INTO ledger_entries (journal, account, debit, source, source_ref, memo) VALUES ($1,$2,$3,'payroll_transfer',$4,$5)", [j, payableOf(t), t.amount, t.ref, memo]);
-  await c.query("INSERT INTO ledger_entries (journal, account, credit, source, source_ref, memo) VALUES ($1,$2,$3,'payroll_transfer',$4,$5)", [j, `BANK:${tsa}`, t.amount, t.ref, memo]);
+  const j = `PTS-${t.ref}`, memo = `${BOOK[book].memo}: ${t.kind === "CASH" ? "paid in cash" : "transfer settled"}`;
+  const src = `${book}_transfer`;
+  await c.query("INSERT INTO ledger_entries (journal, account, debit, source, source_ref, memo) VALUES ($1,$2,$3,$4,$5,$6)", [j, payableOf(t, book), t.amount, src, t.ref, memo]);
+  await c.query("INSERT INTO ledger_entries (journal, account, credit, source, source_ref, memo) VALUES ($1,$2,$3,$4,$5,$6)", [j, `BANK:${tsa}`, t.amount, src, t.ref, memo]);
 }
 
 /** Sends a transfer to the Central Bank (ISO 20022 pacs.008). Same safety rule as payment orders: a resend first asks for the status. */
-export async function sendTransfer(u: AuthUser, id: number, correlationId: string) {
+export async function sendTransfer(u: AuthUser, id: number, correlationId: string, book: Book = "payroll") {
   if (!["TREASURY_HQ", "ADMIN"].includes(u.role)) throw forbidden();
+  const B = BOOK[book];
   const claim = await tx(async c => {
-    const t = (await c.query(`SELECT ${T_COLS}, r.period FROM payroll_transfers t JOIN payroll_runs r ON r.id = t.run_id WHERE t.id = $1 FOR UPDATE OF t`, [id])).rows[0];
+    const t = (await c.query(`SELECT ${T_COLS}, r.period FROM ${B.t} t JOIN ${B.r} r ON r.id = t.run_id WHERE t.id = $1 FOR UPDATE OF t`, [id])).rows[0];
     if (!t) throw notFound();
     if (t.kind === "CASH") throw conflict("payroll.cash_not_sent");
     if (!["READY", "SEND_FAILED"].includes(t.status)) throw conflict("payment.not_sendable", { status: t.status });
     const e2e = t.end_to_end_id ?? `E2E-${t.ref}-${crypto.randomUUID().slice(0, 8)}`;
-    await c.query("UPDATE payroll_transfers SET status = 'SENDING', end_to_end_id = $2, sent_at = COALESCE(sent_at, now()) WHERE id = $1", [id, e2e]);
-    await audit(c, { actor: u.username, action: "payroll_transfer.send", entity: "payroll_transfer", entityId: id, data: { ref: t.ref, endToEndId: e2e, correlationId } });
+    await c.query(`UPDATE ${B.t} SET status = 'SENDING', end_to_end_id = $2, sent_at = COALESCE(sent_at, now()) WHERE id = $1`, [id, e2e]);
+    await audit(c, { actor: u.username, action: `${book}_transfer.send`, entity: `${book}_transfer`, entityId: id, data: { ref: t.ref, endToEndId: e2e, correlationId } });
     const msgId = await startOutbound(c, { partner: "CBS", msgType: "pacs.008", correlationId, businessRef: t.ref, request: "" });
     return { t, e2e, msgId, wasFailed: t.status === "SEND_FAILED" };
   });
@@ -293,51 +303,51 @@ export async function sendTransfer(u: AuthUser, id: number, correlationId: strin
   let outcome: Outcome | null = claim.wasFailed ? await queryStatus(e2e, correlationId) : null, request = "";
   if (!outcome) {
     const r = await sendOnce({ endToEndId: e2e, amount: Number(t.amount), currency: "SYP", debtorName: "Ministry of Finance – Treasury Single Account", debtorAccount: tsa,
-      creditorName: t.beneficiary_name, creditorIban: t.beneficiary_iban, remittance: `${t.ref} / Payroll ${t.period}` }, correlationId);
+      creditorName: t.beneficiary_name, creditorIban: t.beneficiary_iban, remittance: `${t.ref} / ${B.memo} ${t.period}` }, correlationId);
     outcome = r.outcome; request = r.request;
   }
   if (request) await db().query("UPDATE integration_messages SET request = $2 WHERE id = $1", [msgId, request]);
   if (outcome.kind === "unknown") {
     await updateOutbound(msgId, { status: "DEAD_LETTER", attempts: 1, error: outcome.error, durationMs: Date.now() - started });
     await tx(async c => {
-      await c.query("UPDATE payroll_transfers SET status = 'SEND_FAILED' WHERE id = $1", [id]);
-      await audit(c, { actor: "system", action: "payroll_transfer.dead_letter", entity: "payroll_transfer", entityId: id, data: { ref: t.ref, error: outcome!.kind === "unknown" ? outcome!.error : null } });
+      await c.query(`UPDATE ${B.t} SET status = 'SEND_FAILED' WHERE id = $1`, [id]);
+      await audit(c, { actor: "system", action: `${book}_transfer.dead_letter`, entity: `${book}_transfer`, entityId: id, data: { ref: t.ref, error: outcome!.kind === "unknown" ? outcome!.error : null } });
     });
-    return transferById(id);
+    return transferById(id, book);
   }
   const final = outcome;
   await updateOutbound(msgId, { status: final.status === "ACSC" ? "DELIVERED" : "REJECTED_BY_PARTNER", attempts: 1, httpStatus: final.httpStatus, response: final.response, durationMs: Date.now() - started });
   await tx(async c => {
     if (final.status === "ACSC") {
-      await c.query("UPDATE payroll_transfers SET status = 'SETTLED', cbs_reason = NULL, settled_at = COALESCE($2::timestamptz, now()) WHERE id = $1", [id, final.settledAt]);
-      await postSettled(c, t);
-      await audit(c, { actor: "system", action: "payroll_transfer.settled", entity: "payroll_transfer", entityId: id, data: { ref: t.ref } });
+      await c.query(`UPDATE ${B.t} SET status = 'SETTLED', cbs_reason = NULL, settled_at = COALESCE($2::timestamptz, now()) WHERE id = $1`, [id, final.settledAt]);
+      await postSettled(c, t, book);
+      await audit(c, { actor: "system", action: `${book}_transfer.settled`, entity: `${book}_transfer`, entityId: id, data: { ref: t.ref } });
     } else {
-      await c.query("UPDATE payroll_transfers SET status = 'REJECTED', cbs_reason = $2 WHERE id = $1", [id, final.reason]);
-      await audit(c, { actor: "system", action: "payroll_transfer.rejected_by_cbs", entity: "payroll_transfer", entityId: id, data: { ref: t.ref, reason: final.reason } });
+      await c.query(`UPDATE ${B.t} SET status = 'REJECTED', cbs_reason = $2 WHERE id = $1`, [id, final.reason]);
+      await audit(c, { actor: "system", action: `${book}_transfer.rejected_by_cbs`, entity: `${book}_transfer`, entityId: id, data: { ref: t.ref, reason: final.reason } });
       await notify(c, { role: "TREASURY_HQ", key: "po.rejected", params: { ref: t.ref, reason: final.reason } });
     }
   });
-  return transferById(id);
+  return transferById(id, book);
 }
 
 /** Cash salaries: the Treasury confirms the paymasters paid (signed pay sheets returned). */
-export async function confirmCashPaid(u: AuthUser, id: number, input: { note?: string }) {
+export async function confirmCashPaid(u: AuthUser, id: number, input: { note?: string }, book: Book = "payroll") {
   if (!["TREASURY_HQ", "REGIONAL_TREASURY"].includes(u.role)) throw forbidden();
   if (!input?.note || input.note.trim().length < 5) throw badRequest("payroll.cash_note_required");
   return tx(async c => {
-    const t = (await c.query(`SELECT ${T_COLS} FROM payroll_transfers t WHERE t.id = $1 FOR UPDATE`, [id])).rows[0];
+    const t = (await c.query(`SELECT ${T_COLS} FROM ${BOOK[book].t} t WHERE t.id = $1 FOR UPDATE`, [id])).rows[0];
     if (!t) throw notFound();
     if (t.kind !== "CASH" || t.status !== "READY") throw conflict("payroll.not_cash_ready");
-    await c.query("UPDATE payroll_transfers SET status = 'PAID_IN_CASH', settled_at = now() WHERE id = $1", [id]);
-    await postSettled(c, t);
-    await audit(c, { actor: u.username, action: "payroll_transfer.cash_paid", entity: "payroll_transfer", entityId: id, data: { ref: t.ref, note: input.note!.trim() } });
+    await c.query(`UPDATE ${BOOK[book].t} SET status = 'PAID_IN_CASH', settled_at = now() WHERE id = $1`, [id]);
+    await postSettled(c, t, book);
+    await audit(c, { actor: u.username, action: `${book}_transfer.cash_paid`, entity: `${book}_transfer`, entityId: id, data: { ref: t.ref, note: input.note!.trim() } });
     return { ok: true };
   });
 }
 
-async function transferById(id: number) {
-  return (await db().query(`SELECT ${T_COLS} FROM payroll_transfers t WHERE t.id = $1`, [id])).rows[0];
+async function transferById(id: number, book: Book = "payroll") {
+  return (await db().query(`SELECT ${T_COLS} FROM ${BOOK[book].t} t WHERE t.id = $1`, [id])).rows[0];
 }
 
 /**
@@ -345,10 +355,15 @@ async function transferById(id: number) {
  * file the bank credits from); for cash, the pay sheet by disbursement centre with a
  * signature column; for a deduction or contribution, who it was taken from.
  */
-export async function transferDetail(u: AuthUser, id: number) {
-  if (!VIEWERS.includes(u.role)) throw forbidden();
-  const t = await transferById(id);
+export async function transferDetail(u: AuthUser, id: number, book: Book = "payroll") {
+  if (!TVIEWERS.includes(u.role)) throw forbidden();
+  const t = await transferById(id, book);
   if (!t) throw notFound();
+  if (book === "pension") return (await db().query(
+    `SELECT p.disbursement_centre, p.pension_no, p.name, p.account_no, l.net::float8 AS amount, '' AS signature
+       FROM pension_run_lines l JOIN pensioners p ON p.id = l.pensioner_id
+      WHERE l.run_id = $1 AND l.included AND l.net > 0 AND ${t.kind === "CASH" ? "p.pay_method = 'CASH'" : "p.pay_method <> 'CASH' AND p.pay_channel = $2"}
+      ORDER BY p.disbursement_centre NULLS FIRST, p.pension_no`, t.kind === "CASH" ? [t.run_id] : [t.run_id, t.channel])).rows;
   if (t.kind === "NET_PAY" || t.kind === "CASH") return (await db().query(
     `SELECT p.disbursement_centre, l.employee_no, p.full_name_ar, p.account_no, l.net::float8 AS amount, '' AS signature
        FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no

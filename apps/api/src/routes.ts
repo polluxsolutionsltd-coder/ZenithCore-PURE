@@ -23,6 +23,7 @@ import { answerTicket, listTickets, publicBudget, publicRateLimit, questionStatu
 import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, listEmployees, employeeSummary, listRuns, listTransfers, payHistory, runEmployee, runReport, sendTransfer, transferDetail } from "./modules/payroll/payroll.service.js";
 import { addStation, decideCase, employeeBiometrics, ingestEnrolment, ingestVerification, listCases, listStations, overview as biometricOverview, recentActivity as biometricActivity, recordManual, setStationActive } from "./modules/biometrics/biometrics.service.js";
 import { simulateStation } from "./modules/biometrics/station.sim.js";
+import * as pensions from "./modules/pensions/pensions.service.js";
 import { assignElement, calendar as payrollCalendar, channels as payrollChannels, createElement, createVariation, decideVariation as decidePayVariation, employeeElements, endElement, listElements, listVariations, setCalendar, setElementActive, setPayDetails, setRate } from "./modules/payroll/payroll.setup.js";
 import { deepHealth, metrics } from "./modules/ops/ops.service.js";
 import { decideVirement, listVirements, requestVirement } from "./modules/virements/virements.service.js";
@@ -285,6 +286,30 @@ export function buildRoutes(): Router {
     });
     send(ctx.res, out.status, out.body);
   }, { auth: false });
+
+  // GRP 8 – pensions
+  r.get("/api/pensions/cases", ctx => pensions.listCases(ctx.user!));
+  r.post("/api/pensions/cases", ctx => pensions.prepareCase(ctx.user!, ctx.body));
+  r.post("/api/pensions/cases/:id/verify", ctx => pensions.verifyCase(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/pensions/cases/:id/approve", ctx => pensions.approveCase(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/pensions/pensioners", ctx => pensions.listPensioners(ctx.user!));
+  r.get("/api/pensions/pensioners/:no", ctx => pensions.pensionerDetail(ctx.user!, ctx.params.no));
+  r.post("/api/pensions/pensioners/:no/finalise", ctx => pensions.finalise(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/pensions/pensioners/:no/death", ctx => pensions.recordDeath(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/pensions/pensioners/:no/status", ctx => pensions.setStatus(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/pensions/pensioners/:no/life-certificate", ctx => pensions.lifeCertificate(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/pensions/pensioners/:no/overpayments", ctx => pensions.createOverpayment(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/pensions/overpayments/:ref/refund", ctx => pensions.recordRefund(ctx.user!, ctx.params.ref, ctx.body));
+  r.post("/api/pensions/overpayments/:ref/write-off", ctx => pensions.writeOff(ctx.user!, ctx.params.ref, ctx.body));
+  r.get("/api/pensions/runs", ctx => pensions.listRuns(ctx.user!));
+  r.post("/api/pensions/runs", ctx => pensions.calculateRun(ctx.user!, ctx.body));
+  r.get("/api/pensions/runs/:id", ctx => pensions.getRun(ctx.user!, id(ctx.params.id)));
+  r.post("/api/pensions/runs/:id/approve", ctx => pensions.approveRun(ctx.user!, id(ctx.params.id)));
+  r.get("/api/pensions/transfers/:id/detail", async ctx => { const rows = await transferDetail(ctx.user!, id(ctx.params.id), "pension"); return maybeCsv(ctx, rows, `pension-transfer-${ctx.params.id}`, rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  r.post("/api/pensions/transfers/:id/send", ctx => sendTransfer(ctx.user!, id(ctx.params.id), ctx.correlationId, "pension"));
+  r.post("/api/pensions/transfers/:id/cash-paid", ctx => confirmCashPaid(ctx.user!, id(ctx.params.id), ctx.body, "pension"));
+  r.get("/api/pensions/forecast", ctx => pensions.forecast(ctx.user!, Number(ctx.query.get("years") ?? 5)));
+  r.get("/api/pensions/report", ctx => pensions.report(ctx.user!, ctx.query.get("from") ?? "", ctx.query.get("to") ?? ""));
 
   // GRP 7 – results from the biometric identification system (no session; API key + Idempotency-Key)
   for (const [path, msgType, run] of [["/api/v1/biometrics/enrolments", "biometric.enrolment", ingestEnrolment], ["/api/v1/biometrics/verifications", "biometric.verification", ingestVerification]] as const) {

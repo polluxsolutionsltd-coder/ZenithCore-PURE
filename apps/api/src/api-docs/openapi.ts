@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROLE_NAMES: Record<string, string> = {
   SPENDING_UNIT: "Spending unit", MINISTRY_APPROVER: "Ministry approver", FIN_CONTROLLER: "Financial Controller", REGIONAL_TREASURY: "Regional Treasury",
   TREASURY_HQ: "Treasury HQ", PROCUREMENT_OFFICER: "Procurement officer", BUDGET_DIRECTOR: "Budget Directorate", ACCOUNTANT: "Accountant (general ledger)",
-  STORES_OFFICER: "Stores officer", HR_OFFICER: "HR officer", REVENUE_OFFICER: "Revenue officer (cashier)", HELPDESK: "Help desk", ADMIN: "Administrator", AUDITOR: "Auditor",
+  STORES_OFFICER: "Stores officer", HR_OFFICER: "HR officer", PENSION_OFFICER: "Pension officer", REVENUE_OFFICER: "Revenue officer (cashier)", HELPDESK: "Help desk", ADMIN: "Administrator", AUDITOR: "Auditor",
 };
 
 export function whoText(who: any) {

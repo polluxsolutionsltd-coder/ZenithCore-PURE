@@ -15,10 +15,11 @@ What each role does in ZenithCore, step by step. This guide is generated from th
 9. Accountant (Treasury accounting)
 10. Stores and assets officer (ministry)
 11. HR and payroll officer
-12. Revenue officer (cashier)
-13. Citizen's Budget Helpdesk
-14. System administrator
-15. Auditor
+12. Pension officer (Ministry of Finance)
+13. Revenue officer (cashier)
+14. Citizen's Budget Helpdesk
+15. System administrator
+16. Auditor
 
 ## For everyone
 
@@ -288,6 +289,22 @@ You keep positions and employee records, propose personnel actions and leave, an
 
 1. In “Payroll”, calculate the month's run and review it, including employees excluded from the run and those not yet biometrically enrolled.
 2. Treasury HQ approves the run; payslips can be printed.
+
+## Pension officer (Ministry of Finance)
+
+You verify pension cases and run the monthly payment of civil service pensions.
+
+### Verifying pension cases
+
+1. Open “Pensions”, tab “Cases”, and choose a case waiting for verification.
+2. Check the service, the reference salary and each step of the calculation, and whether the employee's exit is approved.
+3. Choose “Verify”, or “Reject” with a reason; you cannot verify a case you prepared.
+
+### The monthly pension run
+
+1. Under “Monthly runs”, choose the month and “Calculate run”: pensioners without a recent proof of life, suspended ones and those with no account are listed with the reason.
+2. Record life certificates, deaths and overpayments on the pensioner's page; a death turns later payments into an overpayment to recover.
+3. Treasury HQ approves the run and sends the transfers.
 
 ## Revenue officer (cashier)
 

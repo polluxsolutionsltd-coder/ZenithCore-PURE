@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-226 operations in 27 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+248 operations in 28 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -89,7 +89,7 @@ Suppliers and procurements: request, tender, bids, award.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
-| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
 | `POST` | `/api/suppliers` | Register a supplier (IBAN checked) | Procurement officer |
 | `POST` | `/api/suppliers/{id}/status` | Suspend or reinstate a supplier (reason required) | Procurement officer |
 | `GET` | `/api/procurements` | Procurements in your scope | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, Treasury HQ |
@@ -273,8 +273,8 @@ Payroll runs, pay elements, variations, calendar, transfers and reports.
 | `POST` | `/api/payroll/employees/{no}/biometric` | Record an enrolment by hand (only while the BIOMETRIC rule allows it) | HR officer |
 | `GET` | `/api/payroll/runs/{id}/employees/{no}` | One employee's pay in a run, element by element (payslip) | Administrator, Auditor, HR officer, Treasury HQ |
 | `GET` | `/api/payroll/runs/{id}/reports/{kind}` | Run report: register, cost, rejection, exceptions or elements (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Treasury HQ |
-| `GET` | `/api/payroll/transfers` | Payroll transfers (net pay per bank or wallet, cash, deductions, contributions) <br><small>query: `run`</small> | Administrator, Auditor, HR officer, Treasury HQ |
-| `GET` | `/api/payroll/transfers/{id}/detail` | The credits behind a transfer: bank file, pay sheet or contributors (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Treasury HQ |
+| `GET` | `/api/payroll/transfers` | Payroll transfers (net pay per bank or wallet, cash, deductions, contributions) <br><small>query: `run`</small> | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `GET` | `/api/payroll/transfers/{id}/detail` | The credits behind a transfer: bank file, pay sheet or contributors (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
 | `POST` | `/api/payroll/transfers/{id}/send` | Send a transfer to the Central Bank of Syria (ISO 20022 pacs.008) | Administrator, Treasury HQ |
 | `POST` | `/api/payroll/transfers/{id}/cash-paid` | Confirm cash salaries were paid by the paymasters | Regional Treasury, Treasury HQ |
 | `GET` | `/api/payroll/employees/{no}/history` | An employee's pay month by month (approved runs) <br><small>query: `from`, `to`</small> | Administrator, Auditor, HR officer, Treasury HQ |
@@ -293,6 +293,35 @@ Payroll runs, pay elements, variations, calendar, transfers and reports.
 | `GET` | `/api/payroll/calendar` | Payroll calendar of a year <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
 | `POST` | `/api/payroll/calendar/{period}` | Set a month's cut-off and pay date, or close it | Administrator, HR officer |
 | `GET` | `/api/payroll/channels` | Banks and wallets salaries are paid through | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+
+## Pensions
+
+Pension cases, pensioners, monthly pension runs, overpayments, forecast and reports.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/pensions/cases` | Pension cases, open ones first, with their calculation | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `POST` | `/api/pensions/cases` | Prepare a retirement, disability or survivor case (HR) | HR officer |
+| `POST` | `/api/pensions/cases/{id}/verify` | Verify or reject a case (pension officer) | Pension officer |
+| `POST` | `/api/pensions/cases/{id}/approve` | Authorise or reject a case (Treasury HQ, signed); the exit must be approved | Treasury HQ |
+| `GET` | `/api/pensions/pensioners` | Pensioners with current amount, last proof of life and amount owed | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `GET` | `/api/pensions/pensioners/{no}` | A pensioner: amounts over time, lump sums, overpayments, payments | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `POST` | `/api/pensions/pensioners/{no}/finalise` | Finalise a provisional pension (arrears and gratuity) | Pension officer |
+| `POST` | `/api/pensions/pensioners/{no}/death` | Record a pensioner's death | Pension officer |
+| `POST` | `/api/pensions/pensioners/{no}/status` | Suspend or reinstate a pension | Pension officer |
+| `POST` | `/api/pensions/pensioners/{no}/life-certificate` | Record a paper life certificate | Pension officer |
+| `POST` | `/api/pensions/pensioners/{no}/overpayments` | Record an overpayment to recover by monthly deduction | Pension officer |
+| `POST` | `/api/pensions/overpayments/{ref}/refund` | Record money paid back against an overpayment | Pension officer, Treasury HQ |
+| `POST` | `/api/pensions/overpayments/{ref}/write-off` | Write off what cannot be recovered (Treasury HQ) | Treasury HQ |
+| `GET` | `/api/pensions/runs` | Monthly pension runs | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `POST` | `/api/pensions/runs` | Calculate the pension run of a month (pension officer) | Pension officer |
+| `GET` | `/api/pensions/runs/{id}` | A pension run with its lines and transfers | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `POST` | `/api/pensions/runs/{id}/approve` | Approve a pension run: posts, books recoveries, prepares transfers (Treasury HQ) | Treasury HQ |
+| `GET` | `/api/pensions/transfers/{id}/detail` | The credits behind a pension transfer: bank file or pay sheet (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `POST` | `/api/pensions/transfers/{id}/send` | Send a pension transfer to the Central Bank of Syria | Administrator, Treasury HQ |
+| `POST` | `/api/pensions/transfers/{id}/cash-paid` | Confirm cash pensions were paid | Regional Treasury, Treasury HQ |
+| `GET` | `/api/pensions/forecast` | Pension liability forecast for budget planning (?years=5); an estimate with its method <br><small>query: `years`</small> | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
+| `GET` | `/api/pensions/report` | Pension report for a range of months (?from=2027-01&to=2027-03) <br><small>query: `from`, `to`</small> | Administrator, Auditor, HR officer, Pension officer, Treasury HQ |
 
 ## Biometrics
 

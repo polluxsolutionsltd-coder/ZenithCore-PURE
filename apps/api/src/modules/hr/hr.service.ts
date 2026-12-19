@@ -104,7 +104,8 @@ type ActionInput =
   | { kind: "HIRE"; effectiveDate: string; hire: HireInput }
   | { kind: "PROMOTION"; effectiveDate: string; employeeNo: string; grade: string; monthlyGross: number }
   | { kind: "TRANSFER"; effectiveDate: string; employeeNo: string; positionId: string }
-  | { kind: "EXIT"; effectiveDate: string; employeeNo: string; reason: string };
+  | { kind: "EXIT"; effectiveDate: string; employeeNo: string; reason: string; exitKind?: string };
+const EXIT_KINDS = ["RETIREMENT", "RESIGNATION", "DEATH", "DISABILITY", "END_OF_CONTRACT", "DISMISSAL", "OTHER"];
 
 async function vacantPosition(c: Db, id: string) {
   const p = (await c.query("SELECT * FROM hr_positions WHERE id = $1 AND active", [id])).rows[0];
@@ -157,8 +158,10 @@ export async function submitAction(u: AuthUser, input: ActionInput) {
     } else if (input.kind === "EXIT") {
       const e = await activeEmployee(c, input.employeeNo, scope);
       if ((input.reason ?? "").trim().length < 10) throw badRequest("hr.reason_required");
+      const exitKind = input.exitKind ?? "OTHER";
+      if (!EXIT_KINDS.includes(exitKind)) throw badRequest("hr.invalid_exit_kind");
       ministry = e.ministry_id; employeeNo = e.employee_no;
-      payload = { reason: input.reason.trim(), positionId: e.position_id };
+      payload = { reason: input.reason.trim(), positionId: e.position_id, exitKind };
     } else throw badRequest("hr.invalid_kind");
     const seq = (await c.query("SELECT nextval('hr_action_seq') AS n")).rows[0].n;
     const ref = `HR-${new Date().getFullYear()}-${String(seq).padStart(5, "0")}`;
@@ -204,7 +207,7 @@ export async function decideAction(u: AuthUser, id: number, input: { decision: "
       const pos = (await c.query("SELECT grade, unit_id FROM hr_positions WHERE id = $1", [p.positionId])).rows[0];
       await c.query("UPDATE payroll_employees SET position_id = $2, ministry_id = $3, grade = $4, spending_unit_id = $5 WHERE employee_no = $1", [employeeNo, p.positionId, p.ministryId, pos.grade, pos.unit_id]);
     } else if (a.kind === "EXIT") {
-      await c.query("UPDATE payroll_employees SET active = FALSE, exit_date = $2, exit_reason = $3 WHERE employee_no = $1", [employeeNo, a.ed, p.reason]);
+      await c.query("UPDATE payroll_employees SET active = FALSE, exit_date = $2, exit_reason = $3, exit_kind = $4 WHERE employee_no = $1", [employeeNo, a.ed, p.reason, p.exitKind ?? "OTHER"]);
     }
     const sig = await signDecision(c, u.id, { type: "hr_action", actionId: id, ref: a.ref, kind: a.kind, employeeNo, effectiveDate: a.ed, payload: JSON.stringify(p) });
     await c.query("UPDATE hr_actions SET status = 'APPROVED', decided_by = $2, decided_at = now(), decision_reason = $3, signature = $4, signed_payload = $5 WHERE id = $1", [id, u.id, reason || null, sig.signature, sig.payload]);

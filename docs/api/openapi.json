@@ -84,6 +84,10 @@
    "description": "Payroll runs, pay elements, variations, calendar, transfers and reports."
   },
   {
+   "name": "Pensions",
+   "description": "Pension cases, pensioners, monthly pension runs, overpayments, forecast and reports."
+  },
+  {
    "name": "Biometrics",
    "description": "Results from the biometric identification system, duplicate cases, proof of life and enrolment stations."
   },
@@ -2095,7 +2099,7 @@
      "Procurement"
     ],
     "summary": "Supplier register with status, open commitments and performance rating",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
@@ -2104,6 +2108,7 @@
      "FIN_CONTROLLER",
      "HR_OFFICER",
      "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
      "PROCUREMENT_OFFICER",
      "REGIONAL_TREASURY",
      "SPENDING_UNIT",
@@ -9585,6 +9590,1603 @@
     }
    }
   },
+  "/api/pensions/cases": {
+   "get": {
+    "operationId": "getPensionsCases",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Pension cases, open ones first, with their calculation",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPensionsCases",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Prepare a retirement, disability or survivor case (HR)",
+    "description": "**Who may call it:** HR officer.",
+    "x-who": [
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "kind": "RETIREMENT",
+        "employeeNo": "EMP-00037",
+        "effectiveDate": "2027-01-01",
+        "payMethod": "BANK",
+        "payChannel": "CBOS",
+        "accountNo": "SY…",
+        "priorServiceYears": 0
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/cases/{id}/verify": {
+   "post": {
+    "operationId": "postPensionsCasesByIdVerify",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Verify or reject a case (pension officer)",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "decision": "verify"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/cases/{id}/approve": {
+   "post": {
+    "operationId": "postPensionsCasesByIdApprove",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Authorise or reject a case (Treasury HQ, signed); the exit must be approved",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "decision": "approve"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners": {
+   "get": {
+    "operationId": "getPensionsPensioners",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Pensioners with current amount, last proof of life and amount owed",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners/{no}": {
+   "get": {
+    "operationId": "getPensionsPensionersByNo",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "A pensioner: amounts over time, lump sums, overpayments, payments",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners/{no}/finalise": {
+   "post": {
+    "operationId": "postPensionsPensionersByNoFinalise",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Finalise a provisional pension (arrears and gratuity)",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Service record received"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners/{no}/death": {
+   "post": {
+    "operationId": "postPensionsPensionersByNoDeath",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Record a pensioner's death",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "deathDate": "2027-02-10",
+        "certificate": "DC-2219-44"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners/{no}/status": {
+   "post": {
+    "operationId": "postPensionsPensionersByNoStatus",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Suspend or reinstate a pension",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "status": "SUSPENDED",
+        "reason": "Pensioner abroad, address unknown"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners/{no}/life-certificate": {
+   "post": {
+    "operationId": "postPensionsPensionersByNoLifeCertificate",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Record a paper life certificate",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "date": "2027-03-01",
+        "reference": "Mukhtar certificate 2219"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/pensioners/{no}/overpayments": {
+   "post": {
+    "operationId": "postPensionsPensionersByNoOverpayments",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Record an overpayment to recover by monthly deduction",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "no",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "CALCULATION_ERROR",
+        "amount": 120000,
+        "monthlyRecovery": 40000,
+        "note": "Service counted twice for one year"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/overpayments/{ref}/refund": {
+   "post": {
+    "operationId": "postPensionsOverpaymentsByRefRefund",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Record money paid back against an overpayment",
+    "description": "**Who may call it:** Pension officer, Treasury HQ.",
+    "x-who": [
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "amount": 100000,
+        "reference": "Estate refund receipt 77"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/overpayments/{ref}/write-off": {
+   "post": {
+    "operationId": "postPensionsOverpaymentsByRefWriteOff",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Write off what cannot be recovered (Treasury HQ)",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Estate has no further assets after probate"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/runs": {
+   "get": {
+    "operationId": "getPensionsRuns",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Monthly pension runs",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPensionsRuns",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Calculate the pension run of a month (pension officer)",
+    "description": "**Who may call it:** Pension officer.",
+    "x-who": [
+     "PENSION_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "period": "2027-01"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/runs/{id}": {
+   "get": {
+    "operationId": "getPensionsRunsById",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "A pension run with its lines and transfers",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/runs/{id}/approve": {
+   "post": {
+    "operationId": "postPensionsRunsByIdApprove",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Approve a pension run: posts, books recoveries, prepares transfers (Treasury HQ)",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/transfers/{id}/detail": {
+   "get": {
+    "operationId": "getPensionsTransfersByIdDetail",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "The credits behind a pension transfer: bank file or pay sheet (CSV with ?format=csv)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/transfers/{id}/send": {
+   "post": {
+    "operationId": "postPensionsTransfersByIdSend",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Send a pension transfer to the Central Bank of Syria",
+    "description": "**Who may call it:** Administrator, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/transfers/{id}/cash-paid": {
+   "post": {
+    "operationId": "postPensionsTransfersByIdCashPaid",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Confirm cash pensions were paid",
+    "description": "**Who may call it:** Regional Treasury, Treasury HQ.",
+    "x-who": [
+     "REGIONAL_TREASURY",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "note": "Signed pay sheets returned"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/forecast": {
+   "get": {
+    "operationId": "getPensionsForecast",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Pension liability forecast for budget planning (?years=5); an estimate with its method",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "years",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/pensions/report": {
+   "get": {
+    "operationId": "getPensionsReport",
+    "tags": [
+     "Pensions"
+    ],
+    "summary": "Pension report for a range of months (?from=2027-01&to=2027-03)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "PENSION_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/biometrics/enrolments": {
    "post": {
     "operationId": "postV1BiometricsEnrolments",
@@ -13583,11 +15185,12 @@
      "Payroll"
     ],
     "summary": "Payroll transfers (net pay per bank or wallet, cash, deductions, contributions)",
-    "description": "**Who may call it:** Administrator, Auditor, HR officer, Treasury HQ.",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.",
     "x-who": [
      "ADMIN",
      "AUDITOR",
      "HR_OFFICER",
+     "PENSION_OFFICER",
      "TREASURY_HQ"
     ],
     "parameters": [
@@ -13650,11 +15253,12 @@
      "Payroll"
     ],
     "summary": "The credits behind a transfer: bank file, pay sheet or contributors (CSV with ?format=csv)",
-    "description": "**Who may call it:** Administrator, Auditor, HR officer, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Pension officer, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
     "x-who": [
      "ADMIN",
      "AUDITOR",
      "HR_OFFICER",
+     "PENSION_OFFICER",
      "TREASURY_HQ"
     ],
     "parameters": [

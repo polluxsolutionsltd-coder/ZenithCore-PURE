@@ -80,6 +80,15 @@ export async function importStatement(u: AuthUser, input: { accountId: string; d
       if (po) {
         await c.query("UPDATE bank_statement_lines SET match_status = 'MATCHED', matched_po_id = $2 WHERE id = $1", [ins.rows[0].id, po.id]);
         matched++;
+      } else if (e.direction === "DBIT") {
+        // salary and pension transfers settled through the same account
+        const t = (await c.query(
+          `SELECT ref FROM payroll_transfers WHERE end_to_end_id = $1 AND amount = $2 AND status = 'SETTLED'
+           UNION ALL SELECT ref FROM pension_transfers WHERE end_to_end_id = $1 AND amount = $2 AND status = 'SETTLED' LIMIT 1`, [e.endToEndId, e.amount])).rows[0];
+        if (t) {
+          await c.query("UPDATE bank_statement_lines SET match_status = 'MATCHED', matched_transfer_ref = $2 WHERE id = $1", [ins.rows[0].id, t.ref]);
+          matched++;
+        }
       }
     }
     await audit(c, { actor: u.username, action: "reconciliation.import", entity: "bank_account", entityId: acct.id, data: { statementId: stmt.statementId, lines: added, autoMatched: matched } });
@@ -94,7 +103,7 @@ export async function getReconciliation(u: AuthUser, accountId: string, period: 
   const from = `${year}-${String(q * 3 - 2).padStart(2, "0")}-01`, to = quarterOf(`${year}-${String(q * 3).padStart(2, "0")}-01`).periodEnd;
   const rec = (await db().query("SELECT * FROM reconciliations WHERE account_id = $1 AND period = $2", [accountId, period])).rows[0] ?? null;
   const lines = (await db().query(
-    `SELECT l.id, l.statement_id, l.booking_date, l.amount::float8 AS amount, l.direction, l.end_to_end_id, l.remittance, l.match_status, l.note, p.ref AS po_ref
+    `SELECT l.id, l.statement_id, l.booking_date, l.amount::float8 AS amount, l.direction, l.end_to_end_id, l.remittance, l.match_status, l.note, COALESCE(p.ref, l.matched_transfer_ref) AS po_ref
        FROM bank_statement_lines l LEFT JOIN payment_orders p ON p.id = l.matched_po_id
       WHERE l.account_id = $1 AND l.booking_date BETWEEN $2 AND $3 ORDER BY l.booking_date, l.id`, [accountId, from, to])).rows;
   // settled in the books but not yet on any statement (in transit)

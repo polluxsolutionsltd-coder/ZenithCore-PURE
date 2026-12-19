@@ -15,10 +15,11 @@ Ce que fait chaque rôle dans ZenithCore, pas à pas. Ce guide est produit à pa
 9. Comptable (comptabilité du Trésor)
 10. Responsable des magasins et immobilisations (ministère)
 11. Agent RH et paie
-12. Agent de recettes (caissier)
-13. Assistance budget citoyen
-14. Administrateur
-15. Auditeur
+12. Agent des pensions (ministère des Finances)
+13. Agent de recettes (caissier)
+14. Assistance budget citoyen
+15. Administrateur
+16. Auditeur
 
 ## Pour tous
 
@@ -288,6 +289,22 @@ Vous tenez les postes et dossiers du personnel, proposez actes et congés, et ca
 
 1. Dans « Paie », calculez la paie du mois et vérifiez-la, y compris les agents exclus et ceux pas encore enrôlés biométriquement.
 2. Le Trésor central approuve la paie ; les bulletins peuvent être imprimés.
+
+## Agent des pensions (ministère des Finances)
+
+Vous vérifiez les dossiers de pension et assurez le paiement mensuel des pensions de la fonction publique.
+
+### Vérifier les dossiers de pension
+
+1. Ouvrez « Pensions », onglet « Dossiers », et choisissez un dossier à vérifier.
+2. Vérifiez le service, le salaire de référence et chaque étape du calcul, et que la sortie de l’agent est approuvée.
+3. Choisissez « Vérifier », ou « Rejeter » avec un motif ; vous ne pouvez pas vérifier un dossier que vous avez préparé.
+
+### La paie mensuelle des pensions
+
+1. Sous « Paies mensuelles », choisissez le mois puis « Calculer la paie » : les pensionnés sans preuve de vie récente, suspendus ou sans compte sont listés avec le motif.
+2. Enregistrez certificats de vie, décès et trop-perçus sur la page du pensionné ; un décès transforme les paiements ultérieurs en trop-perçu à récupérer.
+3. Le Trésor central approuve la paie et envoie les virements.
 
 ## Agent de recettes (caissier)
 

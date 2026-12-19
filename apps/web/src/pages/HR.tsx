@@ -92,7 +92,7 @@ function NewAction({ onDone }: { onDone: (r: any) => void }) {
     e.preventDefault(); setError(null);
     const body: any = { kind, effectiveDate: f.effectiveDate };
     if (kind === "HIRE") body.hire = { nationalId: f.nationalId, fullNameAr: f.fullNameAr, fullNameEn: f.fullNameEn, positionId: f.positionId, monthlyGross: Number(f.monthlyGross) };
-    else { body.employeeNo = f.employeeNo; Object.assign(body, kind === "PROMOTION" ? { grade: f.grade, monthlyGross: Number(f.monthlyGross) } : kind === "TRANSFER" ? { positionId: f.positionId } : { reason: f.reason }); }
+    else { body.employeeNo = f.employeeNo; Object.assign(body, kind === "PROMOTION" ? { grade: f.grade, monthlyGross: Number(f.monthlyGross) } : kind === "TRANSFER" ? { positionId: f.positionId } : { reason: f.reason, exitKind: f.exitKind ?? "RETIREMENT" }); }
     try { const r = await post("/api/hr/actions", body); setF({ effectiveDate: f.effectiveDate }); onDone(r); pos.reload(); emps.reload(); } catch (err) { setError(err); }
   };
   return (
@@ -115,7 +115,9 @@ function NewAction({ onDone }: { onDone: (r: any) => void }) {
           <Field label={t("hr.gross")}><input required dir="ltr" inputMode="decimal" value={f.monthlyGross ?? ""} onChange={e => set("monthlyGross", e.target.value)} /></Field>
         </>}
         {kind === "TRANSFER" && <Field label={t("hr.to_position")} hint={t("hr.transfer_hint")}><select required value={f.positionId ?? ""} onChange={e => set("positionId", e.target.value)}><option value="" />{vacant.map(p => <option key={p.id} value={p.id}>{p.id} · {name(p, "title_")} · {name({ name_en: p.ministry_en, name_ar: p.ministry_ar, name_fr: p.ministry_fr })}</option>)}</select></Field>}
-        {kind === "EXIT" && <Field label={t("hr.exit_reason")}><input required value={f.reason ?? ""} onChange={e => set("reason", e.target.value)} /></Field>}
+        {kind === "EXIT" && <>
+          <Field label={t("hr.exit_kind")}><select value={f.exitKind ?? "RETIREMENT"} onChange={e => set("exitKind", e.target.value)}>{["RETIREMENT", "RESIGNATION", "DEATH", "DISABILITY", "END_OF_CONTRACT", "DISMISSAL", "OTHER"].map(k => <option key={k} value={k}>{t(`hr.exit_${k}`)}</option>)}</select></Field>
+          <Field label={t("hr.exit_reason")}><input required value={f.reason ?? ""} onChange={e => set("reason", e.target.value)} /></Field></>}
       </div>}
       <ErrorNote error={error} />
       <div className="ctrl"><button className="btn primary">{t("hr.submit")}</button></div>

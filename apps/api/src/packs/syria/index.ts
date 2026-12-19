@@ -9,6 +9,7 @@
  * Organisation, people and amount values are sample data, not real figures.
  */
 import { sha256 } from "../../lib/security.js";
+import { computePension } from "../../modules/pensions/pensions.service.js";
 import { lastQuarters } from "../../modules/reconciliation/reconciliation.service.js";
 import type { CountryPack, SeedContext } from "../types.js";
 
@@ -60,6 +61,7 @@ const USERS: [string, string, string, string, string][] = [
   ["proc.health", "PROCUREMENT_OFFICER", "MIN-0203", "Tarek Sayegh", "طارق صايغ"],
   ["proc.education", "PROCUREMENT_OFFICER", "MIN-0410", "Reem Jabri", "ريم جابري"],
   ["stores.health", "STORES_OFFICER", "MIN-0203", "Hani Mardini", "هاني مارديني"],
+  ["pension.mof", "PENSION_OFFICER", "MOF", "Nadia Halabi", "نادية حلبي"],
 ];
 
 const LINES: [string, string, string, string, string, string, string, string, string, number][] = [
@@ -133,7 +135,7 @@ export const syria: CountryPack = {
     // SAMPLE bridge from the national chart to GFSM 2014, to confirm with the Ministry and the IMF.
     // Functional codes already follow COFOG classes (0731 = 07.3.1), so they need no entries.
     const gfs: [string, string, string, string][] = [
-      ["EXPENSE", "2111", "2111", "Salaries and wages"], ["EXPENSE", "2121", "212", "Employer social contributions"], ["EXPENSE", "2211", "22", "Supplies"], ["EXPENSE", "2221", "22", "Medicines and medical supplies"],
+      ["EXPENSE", "2111", "2111", "Salaries and wages"], ["EXPENSE", "2121", "212", "Employer social contributions"], ["EXPENSE", "2731", "273", "Civil service pensions"], ["EXPENSE", "2211", "22", "Supplies"], ["EXPENSE", "2221", "22", "Medicines and medical supplies"],
       ["EXPENSE", "2224", "22", "Vaccines"], ["EXPENSE", "2231", "22", "Maintenance"],
       ["EXPENSE", "3112", "3111", "Buildings and works"], ["EXPENSE", "3121", "3112", "Medical equipment"], ["EXPENSE", "3131", "3112", "Vehicles"], ["EXPENSE", "3141", "3112", "IT equipment"],
       ["REVENUE", "1101", "1151", "Customs duties"], ["REVENUE", "1201", "111", "Income tax (individuals and companies)"], ["REVENUE", "1401", "1422", "Administrative fees"],
@@ -307,6 +309,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
            ('0410-05-2121','MIN-0410','SU-0410-05','2121','0912','P12','Employer social contributions','اشتراكات التأمينات الاجتماعية (حصة الجهة)','Cotisations sociales employeur',45000000,45000000,$1,'01','SYP')`, [year]);
   await seedPayroll(c, year, demo);
   await seedBiometrics(c, year, demo);
+  await seedPensions(c, year, demo);
 }
 
 /**
@@ -485,4 +488,73 @@ async function seedBiometrics(c: any, year: number, demo: boolean) {
   const en = (await c.query(`INSERT INTO biometric_enrolments (enrolment_ref, employee_no, station_id, source, modalities, quality, captured_at, status, recorded_by, correlation_id)
                 VALUES ($1,'EMP-00012','ST-ALP-EDU-01','ABIS',$2,81,now() - interval '3 days','DUPLICATE_SUSPECTED','ABIS','seed') RETURNING id`, [`ABIS-${year}-2001`, ["FINGER", "FACE"]])).rows[0];
   await c.query("INSERT INTO biometric_cases (ref, enrolment_id, employee_no, matched_employee_no, score) VALUES ('BC-' || lpad(nextval('biometric_case_seq')::text, 6, '0'), $1, 'EMP-00012', 'EMP-00004', 0.982)", [en.id]);
+}
+
+/**
+ * Pensions: the PENSION rule (SAMPLE rates, to confirm with the pension law), the pensions
+ * budget line, and in the demo six retired civil servants already on pension (bank, wallet,
+ * cash; one disability; one provisional), their biometric records (one with an overdue proof
+ * of life), an overpayment being recovered, and a retirement case prepared for EMP-00037 –
+ * whom the MoAD registry already shows as retired – waiting for verification.
+ */
+async function seedPensions(c: any, year: number, demo: boolean) {
+  const rule = { accrualRate: 0.025, maxReplacement: 0.75, minServiceYears: 15, referenceMonths: 12, gratuityMonthsPerYear: 0.5, gratuityMaxMonths: 15,
+    disabilityMinRate: 0.4, survivorShare: 0.5, provisionalShare: 0.8, proofOfLifeMonths: 12, economic: "2731", minPension: 300_000 };
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('PENSION', $1, $2, 'SAMPLE rates – to replace with the pension law in force', 'seed')", [rule, `${year - 1}-01-01`]);
+  await c.query(`INSERT INTO budget_lines (id, ministry_id, spending_unit_id, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, year, fund, currency)
+                 VALUES ('0001-01-2731','MOF','TRE-HQ','2731','1020','P20','Civil service pensions','معاشات التقاعد المدنية','Pensions de la fonction publique',120000000,120000000,$1,'01','SYP')`, [year]);
+  if (!demo) return;
+  // birth dates for the active staff (forecast); EMP-00037 is 60 and has served since 1989
+  await c.query(`UPDATE payroll_employees SET birth_date = make_date(1968 + (substring(employee_no, 5)::int * 7) % 27, 1 + substring(employee_no, 5)::int % 12, 10)`);
+  await c.query("UPDATE payroll_employees SET birth_date = $1, hire_date = '1989-09-01' WHERE employee_no = 'EMP-00037'", [`${year - 60}-05-10`]);
+  const retirees: [number, string, string, string, number, string, string | null, string | null, boolean][] = [
+    // n, name, ministry, kind, basic, method, channel, centre, provisional
+    [1, "محمود السباعي", "MIN-0203", "RETIREMENT", 1_350_000, "BANK", "CBOS", null, false],
+    [2, "سعاد الأيوبي", "MIN-0410", "RETIREMENT", 1_180_000, "BANK", "REB", null, false],
+    [3, "عادل كيالي", "MIN-0410", "RETIREMENT", 990_000, "WALLET", "SHAMCASH", null, false],
+    [4, "منى الخطيب", "MIN-0203", "RETIREMENT", 1_050_000, "CASH", null, "Damascus Health Directorate – pay office", false],
+    [5, "يوسف عرنوس", "MIN-0203", "DISABILITY", 920_000, "BANK", "CBOS", null, false],
+    [6, "رياض المصري", "MIN-0410", "RETIREMENT", 1_420_000, "BANK", "REB", null, true],
+  ];
+  for (const [n, name, ministry, kind, basic, method, channel, centre, provisional] of retirees) {
+    const no = `EMP-9000${n}`, nid = sampleNid(900 + n), service = kind === "DISABILITY" ? 12 : 30 + n;
+    const exit = `${year - 1}-${String(n + 3).padStart(2, "0")}-01`;
+    const start = `${exit.slice(0, 4)}-${String(n + 4).padStart(2, "0")}`;
+    await c.query(`INSERT INTO payroll_employees (employee_no, national_id, full_name_ar, ministry_id, monthly_net, monthly_gross, active, exit_date, exit_reason, exit_kind, hire_date, birth_date, biometric_enrolled)
+                   VALUES ($1,$2,$3,$4,$5,$5,FALSE,$6,'Retirement at the statutory age (sample)',$7,$8,$9,TRUE)`,
+      [no, nid, name, ministry, basic, exit, kind === "DISABILITY" ? "DISABILITY" : "RETIREMENT", `${Number(exit.slice(0, 4)) - service}-${exit.slice(5)}`, `${Number(exit.slice(0, 4)) - (kind === "DISABILITY" ? 48 : 60)}-03-15`]);
+    await c.query("INSERT INTO moad_registry (national_id, full_name_ar, position_id, ministry_id, grade, status, correlation_id) VALUES ($1,$2,$3,$4,'1A','RETIRED','seed')", [nid, name, `POS-${ministry.slice(4)}-R0${n}`, ministry]);
+    const calc = computePension(kind, service, basic, rule);
+    const account = method === "BANK" ? makeIban("SY", `${channel === "CBOS" ? "001" : "002"}0000000${String(790000000000 + n).slice(-12)}`) : method === "WALLET" ? `09445500${n}0` : null;
+    const k = (await c.query(
+      `INSERT INTO pension_cases (ref, kind, employee_no, beneficiary_name, beneficiary_national_id, effective_date, provisional, service_years, reference_salary, monthly_amount, lump_sum, calculation,
+                                  pay_method, pay_channel, account_no, disbursement_centre, status, prepared_by, verified_by, approved_by, prepared_at, verified_at, approved_at)
+       VALUES ('PC-' || lpad(nextval('pension_case_seq')::text, 6, '0'),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'APPROVED','hr.mof','pension.mof','treasury.hq',$16,$16,$16) RETURNING id`,
+      [kind, no, name, nid, `${start}-01`, provisional, service, basic, calc.monthly, calc.lumpSum, JSON.stringify({ rule, serviceYears: service, reference: { amount: basic, basis: "sample" }, ...calc }),
+       method, channel, account, centre, `${exit}T09:00:00Z`])).rows[0];
+    const p = (await c.query(
+      `INSERT INTO pensioners (pension_no, case_id, kind, employee_no, name, national_id, start_period, provisional, pay_method, pay_channel, account_no, disbursement_centre)
+       VALUES ('PEN-' || lpad(nextval('pensioner_seq')::text, 6, '0'),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [k.id, kind, no, name, nid, start, provisional, method, channel, account, centre])).rows[0];
+    await c.query("INSERT INTO pension_amounts (pensioner_id, from_period, amount, reason, created_by) VALUES ($1,$2,$3,$4,'treasury.hq')",
+      [p.id, start, provisional ? Math.round(calc.monthly * rule.provisionalShare * 100) / 100 : calc.monthly, provisional ? "Provisional pension (80% of the calculated amount)" : "Pension awarded"]);
+    // biometric record kept from service; EMP-90004 has not shown proof of life for over a year
+    const st = ministry === "MIN-0203" ? "ST-DAM-HLT-01" : "ST-ALP-EDU-01";
+    await c.query(`INSERT INTO biometric_enrolments (enrolment_ref, employee_no, station_id, source, modalities, quality, captured_at, status, recorded_by, correlation_id)
+                   VALUES ($1,$2,$3,'ABIS',$4,74,$5,'ENROLLED','ABIS','seed')`, [`ABIS-${year - 2}-90${n}`, no, st, ["FINGER", "FACE"], `${year - 2}-06-01T10:00:00Z`]);
+    if (n !== 4) await c.query(`INSERT INTO biometric_verifications (verification_ref, employee_no, station_id, purpose, result, score, verified_at, recorded_by, correlation_id)
+                   VALUES ($1,$2,$3,'PROOF_OF_LIFE','MATCH',0.95,now() - make_interval(days => $4),'ABIS','seed')`, [`VER-PEN-${year}-${n}`, no, st, 30 + n * 11]);
+    if (n === 2) await c.query(`INSERT INTO pension_overpayments (ref, pensioner_id, reason, amount, monthly_recovery, note, created_by)
+                   VALUES ('PO-' || lpad(nextval('pension_overpayment_seq')::text, 6, '0'), $1, 'CALCULATION_ERROR', 120000, 40000, 'Sample: service counted twice for one year; recovered at 40,000 a month', 'pension.mof')`, [p.id]);
+  }
+  // a retirement case waiting for verification: EMP-00037, still on the payroll, already retired in the MoAD registry
+  const e = (await c.query("SELECT * FROM payroll_employees WHERE employee_no = 'EMP-00037'")).rows[0];
+  const service = Math.round((year - 1989 - 0.67) * 100) / 100;
+  const calc = computePension("RETIREMENT", service, Number(e.monthly_gross), rule);
+  await c.query(
+    `INSERT INTO pension_cases (ref, kind, employee_no, beneficiary_name, beneficiary_national_id, effective_date, service_years, reference_salary, monthly_amount, lump_sum, calculation,
+                                pay_method, pay_channel, account_no, prepared_by)
+     VALUES ('PC-' || lpad(nextval('pension_case_seq')::text, 6, '0'),'RETIREMENT','EMP-00037',$1,$2,$3,$4,$5,$6,$7,$8,'BANK','CBOS',$9,'hr.mof')`,
+    [e.full_name_ar, e.national_id, `${year + 1}-01-01`, service, Number(e.monthly_gross), calc.monthly, calc.lumpSum,
+     JSON.stringify({ rule, serviceYears: service, priorServiceYears: 0, reference: { amount: Number(e.monthly_gross), basis: "current basic salary (sample)" }, ...calc }),
+     makeIban("SY", "0010000000790000000037")]);
 }

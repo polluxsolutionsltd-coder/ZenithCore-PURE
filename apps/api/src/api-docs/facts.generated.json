@@ -251,6 +251,7 @@
     "FIN_CONTROLLER",
     "HR_OFFICER",
     "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
     "PROCUREMENT_OFFICER",
     "REGIONAL_TREASURY",
     "SPENDING_UNIT",
@@ -1174,6 +1175,202 @@
    "query": [],
    "csv": false
   },
+  "GET /api/pensions/cases": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/cases": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/cases/:id/verify": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/cases/:id/approve": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/pensions/pensioners": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/pensions/pensioners/:no": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/pensioners/:no/finalise": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/pensioners/:no/death": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/pensioners/:no/status": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/pensioners/:no/life-certificate": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/pensioners/:no/overpayments": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/overpayments/:ref/refund": {
+   "who": [
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/overpayments/:ref/write-off": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/pensions/runs": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/runs": {
+   "who": [
+    "PENSION_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/pensions/runs/:id": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/runs/:id/approve": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/pensions/transfers/:id/detail": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/pensions/transfers/:id/send": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/pensions/transfers/:id/cash-paid": {
+   "who": [
+    "REGIONAL_TREASURY",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/pensions/forecast": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "years"
+   ],
+   "csv": false
+  },
+  "GET /api/pensions/report": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "PENSION_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "from",
+    "to"
+   ],
+   "csv": false
+  },
   "POST /api/v1/biometrics/enrolments": {
    "who": "public",
    "query": [],
@@ -1690,6 +1887,7 @@
     "ADMIN",
     "AUDITOR",
     "HR_OFFICER",
+    "PENSION_OFFICER",
     "TREASURY_HQ"
    ],
    "query": [
@@ -1702,6 +1900,7 @@
     "ADMIN",
     "AUDITOR",
     "HR_OFFICER",
+    "PENSION_OFFICER",
     "TREASURY_HQ"
    ],
    "query": [
