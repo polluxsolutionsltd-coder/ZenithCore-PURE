@@ -320,6 +320,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedPensions(c, year, demo);
   await seedRevenueManagement(c, year, demo);
   await seedDebt(c, year, demo);
+  await seedHrOrganisation(c, year, demo);
 }
 
 /**
@@ -854,4 +855,109 @@ async function seedDebt(c: any, year: number, demo: boolean) {
       [y, r2(20_000_000_000 * g), r2(3_000_000_000 * g), r2(3_200_000_000 * g), r2(1_500_000_000 * g),
        y <= year ? "SAMPLE figures scaled to the demonstration portfolio – not Syria's national accounts; replace with the Central Bureau of Statistics and the Central Bank" : "SAMPLE projection (3% a year) scaled to the demonstration portfolio"]);
   }
+}
+
+/**
+ * HR organisation (SAMPLE structure, jobs and skills to be replaced with the State's): the
+ * statutory retirement age, employee status codes, units from the Government down to sections
+ * for the two demonstration ministries and the Ministry of Finance, job families and jobs with
+ * their job sheets and required skills, the skills repository. Demo: every position given its
+ * job, unit and category; occupancy history from the hire dates; personal data, education,
+ * employment type (some non-tenured staff and contracts ending soon), line managers, skills held,
+ * an experience and one scanned document.
+ */
+async function seedHrOrganisation(c: any, year: number, demo: boolean) {
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('RETIREMENT', $1, $2, 'SAMPLE – statutory retirement age to confirm (Law 50/2004)', 'seed')", [{ age: 60 }, `${year - 1}-01-01`]);
+  const statuses: [string, string, string, string, boolean][] = [
+    ["ACTIVE", "Active", "على رأس العمل", "En activité", true], ["ON_LEAVE", "On paid leave", "في إجازة مأجورة", "En congé payé", true],
+    ["UNPAID_LEAVE", "On unpaid leave", "في إجازة بلا أجر", "En congé sans solde", false], ["SECONDED", "Seconded", "منتدب", "Détaché", false],
+    ["AVAILABILITY", "On availability", "في الاستيداع", "En disponibilité", false], ["SUSPENDED", "Suspended", "موقوف عن العمل", "Suspendu", false],
+    ["INTERNSHIP", "Intern", "متدرب", "Stagiaire", true],
+  ];
+  for (const st of statuses) await c.query("INSERT INTO hr_status_codes (code, name_en, name_ar, name_fr, paid) VALUES ($1,$2,$3,$4,$5)", st);
+  const units: [string, string | null, string, string | null, string, string, string, string | null, boolean][] = [
+    ["GOV", null, "INSTITUTION", null, "Government of the Syrian Arab Republic", "حكومة الجمهورية العربية السورية", "Gouvernement de la République arabe syrienne", "DAM", false],
+    ["U-MOF", "GOV", "MINISTRY", "MOF", "Ministry of Finance", "وزارة المالية", "Ministère des Finances", "DAM", true],
+    ["U-MOF-HR", "U-MOF", "DIRECTORATE", null, "Directorate of Human Resources", "مديرية الموارد البشرية", "Direction des ressources humaines", "DAM", true],
+    ["U-MOF-DMD", "U-MOF", "DIRECTORATE", null, "Debt Management Directorate", "مديرية إدارة الدين العام", "Direction de la gestion de la dette", "DAM", false],
+    ["U-0203", "GOV", "MINISTRY", "MIN-0203", "Ministry of Health", "وزارة الصحة", "Ministère de la Santé", "DAM", true],
+    ["U-0203-DH", "U-0203", "DIRECTORATE", "SU-0203-01", "Damascus Health Directorate", "مديرية صحة دمشق", "Direction de la santé de Damas", "DAM", true],
+    ["U-0203-DH-HOSP", "U-0203-DH", "DEPARTMENT", null, "Department of Hospitals", "دائرة المشافي", "Département des hôpitaux", "DAM", false],
+    ["U-0203-DH-ICU", "U-0203-DH-HOSP", "SECTION", null, "Intensive Care Section", "شعبة العناية المشددة", "Section des soins intensifs", "DAM", false],
+    ["U-0203-DH-PH", "U-0203-DH", "DEPARTMENT", null, "Department of Pharmacy", "دائرة الصيدلة", "Département de pharmacie", "DAM", false],
+    ["U-0410", "GOV", "MINISTRY", "MIN-0410", "Ministry of Education", "وزارة التربية", "Ministère de l’Éducation", "DAM", true],
+    ["U-0410-AE", "U-0410", "DIRECTORATE", "SU-0410-05", "Aleppo Education Directorate", "مديرية تربية حلب", "Direction de l’éducation d’Alep", "ALE", true],
+    ["U-0410-AE-SEC", "U-0410-AE", "DEPARTMENT", null, "Department of Secondary Schools", "دائرة التعليم الثانوي", "Département de l’enseignement secondaire", "ALE", false],
+  ];
+  for (const u of units) await c.query(
+    "INSERT INTO hr_units (id, parent_id, level, org_id, name_en, name_ar, name_fr, governorate, hr_entity, created_by, location) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'seed',$10)",
+    [...u, u[7] === "ALE" ? "Aleppo" : "Damascus"]);
+  const fams: [string, string, string, string][] = [
+    ["HEALTH", "Health professions", "المهن الصحية", "Professions de santé"], ["EDUCATION", "Teaching", "التعليم", "Enseignement"],
+    ["FINANCE", "Public finance", "المالية العامة", "Finances publiques"], ["ENGINEERING", "Engineering", "الهندسة", "Ingénierie"],
+  ];
+  for (const f of fams) await c.query("INSERT INTO hr_job_families (code, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4)", f);
+  const skills: [string, string, string, string, string][] = [
+    ["CLIN-CARE", "TECHNICAL", "Clinical care", "الرعاية السريرية", "Soins cliniques"], ["ICU", "TECHNICAL", "Intensive care", "العناية المشددة", "Soins intensifs"],
+    ["PHARMA", "TECHNICAL", "Pharmacology", "علم الأدوية", "Pharmacologie"], ["MED-DEVICES", "TECHNICAL", "Medical devices maintenance", "صيانة الأجهزة الطبية", "Maintenance des dispositifs médicaux"],
+    ["PEDAGOGY", "TECHNICAL", "Pedagogy", "طرائق التدريس", "Pédagogie"], ["MATHS", "TECHNICAL", "Mathematics", "الرياضيات", "Mathématiques"],
+    ["PUB-ACC", "TECHNICAL", "Public sector accounting", "المحاسبة الحكومية", "Comptabilité publique"], ["DEBT-AN", "TECHNICAL", "Debt analysis", "تحليل الدين", "Analyse de la dette"],
+    ["LEADERSHIP", "MANAGERIAL", "Team leadership", "قيادة الفرق", "Direction d’équipe"], ["TEAMWORK", "BEHAVIOURAL", "Teamwork", "العمل الجماعي", "Travail en équipe"],
+    ["ENGLISH", "LANGUAGE", "English", "اللغة الإنكليزية", "Anglais"], ["SPREADSHEETS", "DIGITAL", "Spreadsheets", "جداول البيانات", "Tableurs"],
+  ];
+  for (const sk of skills) await c.query("INSERT INTO hr_skills (code, category, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4,$5)", sk);
+  const jobs: [string, string, string, string, string, string, string, string, string, string, boolean, [string, number][]][] = [
+    ["HLT-OFF", "HEALTH", "Health officer", "موظف صحي", "Agent de santé", "C", "3A", "4A", "Provide primary health services in a health facility.", "Patient reception and triage; health education; vaccination sessions; records.", false, [["CLIN-CARE", 2], ["TEAMWORK", 2]]],
+    ["NURSE-ICU", "HEALTH", "Nurse, intensive care", "ممرض/ة عناية مشددة", "Infirmier·ère, soins intensifs", "B", "3A", "4A", "Care for critically ill patients in intensive care.", "Monitoring; ventilation support; medication; handover; infection control.", true, [["CLIN-CARE", 3], ["ICU", 3], ["TEAMWORK", 2]]],
+    ["PHARMACIST", "HEALTH", "Pharmacist", "صيدلاني/ة", "Pharmacien·ne", "A", "2A", "3A", "Manage medicines in a hospital pharmacy.", "Dispensing; stock and expiry control; advice to prescribers; pharmacovigilance.", false, [["PHARMA", 3], ["SPREADSHEETS", 2]]],
+    ["BIOMED-ENG", "ENGINEERING", "Biomedical engineer", "مهندس/ة طبي حيوي", "Ingénieur·e biomédical·e", "A", "2A", "3A", "Keep medical equipment safe and working.", "Preventive maintenance; repairs; acceptance tests; supplier liaison.", true, [["MED-DEVICES", 3], ["ENGLISH", 2]]],
+    ["TEACHER", "EDUCATION", "Teacher", "مدرّس", "Enseignant", "B", "3A", "4A", "Teach pupils the national curriculum.", "Lesson preparation; teaching; assessment; parent meetings.", false, [["PEDAGOGY", 2], ["TEAMWORK", 2]]],
+    ["MATH-TEACH", "EDUCATION", "Mathematics teacher", "مدرّس/ة رياضيات", "Enseignant·e de mathématiques", "B", "3A", "4A", "Teach mathematics in secondary schools.", "Lesson preparation; teaching; examinations; remedial classes.", false, [["PEDAGOGY", 2], ["MATHS", 3]]],
+    ["DEBT-ANALYST", "FINANCE", "Debt analyst", "محلل/ة دين", "Analyste de la dette", "A", "2A", "3A", "Record and analyse the public debt.", "Register agreements; check bills; prepare forecasts and debt indicators.", true, [["DEBT-AN", 3], ["PUB-ACC", 2], ["ENGLISH", 2]]],
+  ];
+  for (const j of jobs) {
+    await c.query(`INSERT INTO hr_jobs (code, family, title_en, title_ar, title_fr, category, grade_min, grade_max, mission, activities, key_job, qualifications, created_by)
+                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'SAMPLE – to complete from the job classification','seed')`, j.slice(0, 11));
+    for (const [sk, lv] of j[11]) await c.query("INSERT INTO hr_job_skills (job, skill, level) VALUES ($1,$2,$3)", [j[0], sk, lv]);
+  }
+  await c.query("INSERT INTO hr_job_bridges (from_job, to_job, condition) VALUES ('HLT-OFF','NURSE-ICU','Nursing diploma and 6-month ICU training'), ('TEACHER','MATH-TEACH','Degree in mathematics')");
+  // positions: job, unit, category from their title
+  await c.query(`UPDATE hr_positions SET job_code = CASE WHEN title_en = 'Health officer' THEN 'HLT-OFF' WHEN title_en LIKE 'Nurse%' THEN 'NURSE-ICU' WHEN title_en = 'Pharmacist' THEN 'PHARMACIST'
+                   WHEN title_en LIKE 'Biomedical%' THEN 'BIOMED-ENG' WHEN title_en = 'Teacher' THEN 'TEACHER' WHEN title_en LIKE 'Mathematics%' THEN 'MATH-TEACH' END,
+                 hr_unit = CASE WHEN ministry_id = 'MIN-0203' AND title_en LIKE 'Nurse%' THEN 'U-0203-DH-ICU' WHEN ministry_id = 'MIN-0203' AND title_en = 'Pharmacist' THEN 'U-0203-DH-PH'
+                   WHEN ministry_id = 'MIN-0203' THEN 'U-0203-DH-HOSP' WHEN ministry_id = 'MIN-0410' THEN 'U-0410-AE-SEC' END`);
+  await c.query("UPDATE hr_positions p SET category = j.category FROM hr_jobs j WHERE j.code = p.job_code");
+  if (!demo) return;
+  // one more vacancy, unfunded (cannot be filled until funded)
+  await c.query(`INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by, job_code, hr_unit, category, funded)
+                 VALUES ('POS-0203-V04','MIN-0203','SU-0203-01','Nurse, intensive care','ممرض/ة عناية مشددة','Infirmier·ère, soins intensifs','3A','seed','NURSE-ICU','U-0203-DH-ICU','B',FALSE)`);
+  await c.query("INSERT INTO hr_position_occupancy (position_id, employee_no, start_date, action_ref) SELECT position_id, employee_no, hire_date, 'migrated' FROM payroll_employees WHERE active AND position_id IS NOT NULL AND hire_date IS NOT NULL");
+  await c.query("UPDATE payroll_employees SET position_since = hire_date WHERE active");
+  const emps = (await c.query("SELECT employee_no, ministry_id, full_name_ar FROM payroll_employees WHERE active AND employee_no LIKE 'EMP-000%' ORDER BY employee_no")).rows;
+  const female = (name: string) => FIRST.slice(6).includes(String(name ?? "").split(" ")[0]);
+  const edu = ["SECONDARY", "VOCATIONAL", "BACHELOR", "BACHELOR", "MASTER", "BACHELOR", "DOCTORATE"];
+  for (const [i, e] of emps.entries()) {
+    const n = Number(e.employee_no.slice(4));
+    const gov = e.ministry_id === "MIN-0410" ? "ALE" : "DAM";
+    await c.query(`UPDATE payroll_employees SET gender = $2, marital_status = $3, children = $4, education = $5, address = $6, governorate = $7, phone = $8, nationality = 'SY',
+                     taxpayer_no = $9, civil_service_no = $10, employment_type = $11, contract_end = $12 WHERE employee_no = $1`,
+      [e.employee_no, female(e.full_name_ar) ? "F" : "M", n % 5 === 0 ? "SINGLE" : "MARRIED", n % 4, edu[n % edu.length], `${gov === "ALE" ? "Aleppo" : "Damascus"}, sample address ${n}`, gov,
+       `+963 9${String(30000000 + n * 7919).slice(-8)}`, `TIN-${String(100000 + n)}`, `CS-${String(500000 + n)}`,
+       n % 13 === 0 ? "CONTRACT" : n % 9 === 0 ? "NON_TENURED" : "TENURED", n % 13 === 0 ? new Date(Date.UTC(year, new Date().getUTCMonth() + 1, 20)).toISOString().slice(0, 10) : null]);
+    if (i > 1) await c.query("UPDATE payroll_employees SET line_manager = $2 WHERE employee_no = $1", [e.employee_no, e.ministry_id === "MIN-0203" ? "EMP-00001" : "EMP-00002"]);
+  }
+  for (const e of emps) {
+    const n = Number(e.employee_no.slice(4));
+    const held: [string, number][] = e.ministry_id === "MIN-0203" ? [["CLIN-CARE", 2 + (n % 2)], ["TEAMWORK", 2], ...(n % 3 === 0 ? [["ICU", 3] as [string, number]] : [])] : [["PEDAGOGY", 2 + (n % 2)], ["TEAMWORK", 2], ...(n % 4 === 0 ? [["MATHS", 3] as [string, number]] : [])];
+    for (const [sk, lv] of held) await c.query("INSERT INTO hr_employee_skills (employee_no, skill, level, source, assessed_on, recorded_by) VALUES ($1,$2,$3,'ASSESSMENT',$4,'seed')", [e.employee_no, sk, lv, `${year - 1}-11-15`]);
+  }
+  await c.query(`INSERT INTO hr_experiences (employee_no, kind, title, organisation, date_from, date_to, description, skills, recorded_by)
+                 VALUES ('EMP-00003','INTERNAL_PROJECT','Vaccination campaign coordination (sample)','Damascus Health Directorate',$1,$2,'Coordinated 12 vaccination teams',ARRAY['CLIN-CARE','LEADERSHIP'],'seed')`, [`${year - 2}-03-01`, `${year - 2}-06-30`]);
+  // a scanned document (sample page)
+  const fs = await import("node:fs"), path = await import("node:path"), url = await import("node:url");
+  const jpg = fs.readFileSync(path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "../../../assets/logo-mark.jpg"));
+  const d = (await c.query("INSERT INTO hr_documents (ref, employee_no, kind, title, storage, pages, sha256, uploaded_by) VALUES ('DOC-000001','EMP-00003','EMPLOYMENT_LETTER','Employment letter (SAMPLE scan)','DATABASE',1,$1,'hr.health') RETURNING id",
+    [crypto.createHash("sha256").update(jpg).digest("hex")])).rows[0];
+  await c.query("SELECT setval('hr_document_seq', 1)");
+  await c.query("INSERT INTO hr_document_pages (document_id, page_no, jpeg_b64) VALUES ($1,1,$2)", [d.id, jpg.toString("base64")]);
 }

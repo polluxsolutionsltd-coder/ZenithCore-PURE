@@ -6,13 +6,14 @@ import React, { useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
+import { Jobs, Listings, Organisation, StaffRecord, Workforce } from "./HROrg";
 
-const TABS = ["actions", "establishment", "employees", "leave"] as const;
+const TABS = ["actions", "establishment", "employees", "leave", "organisation", "jobs", "workforce", "reports"] as const;
 const KINDS = ["HIRE", "PROMOTION", "TRANSFER", "EXIT"] as const;
 const tone = (s: string) => s === "APPROVED" ? "ok" : s === "REJECTED" ? "bad" : "warn";
 const person = (lang: string, e: any) => (lang === "ar" ? e.full_name_ar : e.full_name_en) || e.full_name_ar || e.full_name_en || "";
 
-export function HRPage({ role }: { role: string }) {
+export function HRPage({ role, orgId }: { role: string; orgId?: string }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<typeof TABS[number]>("actions");
   return (
@@ -24,8 +25,12 @@ export function HRPage({ role }: { role: string }) {
       </div>
       {tab === "actions" && <Actions role={role} />}
       {tab === "establishment" && <Establishment role={role} />}
-      {tab === "employees" && <Employees />}
+      {tab === "employees" && <Employees role={role} />}
       {tab === "leave" && <Leave role={role} />}
+      {tab === "organisation" && <Organisation role={role} orgId={orgId} />}
+      {tab === "jobs" && <Jobs role={role} orgId={orgId} />}
+      {tab === "workforce" && <Workforce />}
+      {tab === "reports" && <Listings />}
     </section>
   );
 }
@@ -156,38 +161,22 @@ function Establishment({ role }: { role: string }) {
         <thead><tr><th>{t("hr.position")}</th><th>{t("hr.position_title")}</th><th>{t("bp.ministry")}</th><th>{t("hr.grade")}</th><th>{t("hr.holder")}</th></tr></thead>
         <tbody>{rows.map(p => (
           <tr key={p.id}><td className="mono">{p.id}</td><td>{name(p, "title_")}</td><td>{name({ name_en: p.ministry_en, name_ar: p.ministry_ar, name_fr: p.ministry_fr })}</td><td>{p.grade}</td>
-            <td>{p.vacant ? <span className="chip warn">{t("hr.vacant")}</span> : <><span className="mono">{p.employee_no}</span> {person(lang, p)}</>}</td></tr>
+            <td>{p.unfunded ? <span className="chip bad">{t("hro.ps_UNFUNDED")}</span> : p.vacant ? <span className="chip warn">{t("hr.vacant")}</span> : <><span className="mono">{p.employee_no}</span> {person(lang, p)}</>}</td></tr>
         ))}</tbody>
       </table></div>
     </div>
   );
 }
 
-function Employees() {
+function Employees({ role }: { role: string }) {
   const { t, money, lang, name } = useI18n();
   const list = useAsync(() => get<any[]>("/api/hr/employees"), []);
   const [open, setOpen] = useState<string | null>(null);
-  const det = useAsync(() => open ? get<any>(`/api/hr/employees/${open}`) : Promise.resolve(null), [open]);
   if (!list.data) return <Loading />;
   return (
     <div className="stack">
-      {det.data && (
-        <div className="panel stack" data-testid="employee">
-          <div className="row-between"><b><span className="mono">{det.data.employee_no}</span> · {person(lang, det.data)}</b><button className="btn" onClick={() => setOpen(null)}>{t("common.close")}</button></div>
-          <dl className="facts">
-            <dt>{t("hr.position")}</dt><dd>{det.data.position_id} · {name(det.data, "title_")}</dd>
-            <dt>{t("hr.grade")}</dt><dd>{det.data.grade}</dd>
-            <dt>{t("hr.gross")}</dt><dd>{money(det.data.monthly_gross)}</dd>
-            <dt>{t("hr.hired")}</dt><dd>{det.data.hire_date ?? "—"}</dd>
-            <dt>{t("hr.moad")}</dt><dd>{t(`hr.moad_${det.data.moad_status ?? "pending"}`)}</dd>
-          </dl>
-          <div className="tbl"><table>
-            <thead><tr><th>{t("hr.leave_kind")}</th><th className="n">{t("hr.entitled")}</th><th className="n">{t("hr.used")}</th><th className="n">{t("hr.remaining")}</th></tr></thead>
-            <tbody>{det.data.leave.map((b: any) => <tr key={b.kind}><td>{t(`hr.leave_${b.kind}`)}</td><td className="n">{b.entitled}</td><td className="n">{b.used}{b.pending ? ` (${t("hr.pending_n", { n: String(b.pending) })})` : ""}</td><td className="n"><b>{b.remaining}</b></td></tr>)}</tbody>
-          </table></div>
-        </div>
-      )}
-      <div className="tbl"><table>
+      {open && <StaffRecord no={open} role={role} onClose={() => setOpen(null)} />}
+      <div className="tbl" tabIndex={0} role="region" aria-label={t("hr.tab_employees")}><table data-testid="employees">
         <thead><tr><th>{t("hr.employee")}</th><th>{t("hr.position")}</th><th>{t("hr.grade")}</th><th className="n">{t("hr.gross")}</th><th>{t("hr.moad")}</th></tr></thead>
         <tbody>{list.data.map(e => (
           <tr key={e.employee_no}><td><button className="link" onClick={() => setOpen(e.employee_no)}><span className="mono">{e.employee_no}</span> {person(lang, e)}</button></td>

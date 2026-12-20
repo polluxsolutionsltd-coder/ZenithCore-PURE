@@ -46,15 +46,15 @@ export async function positions(u: AuthUser) {
   if (!READERS.includes(u.role)) throw forbidden();
   const m = ministryScope(u);
   return (await db().query(
-    `SELECT p.id, p.ministry_id, p.unit_id, p.title_en, p.title_ar, p.title_fr, p.grade, p.active,
+    `SELECT p.id, p.ministry_id, p.unit_id, p.title_en, p.title_ar, p.title_fr, p.grade, p.active, p.funded, p.job_code, p.hr_unit, p.category,
             e.employee_no, e.full_name_ar, e.full_name_en, o.name_en AS ministry_en, o.name_ar AS ministry_ar, o.name_fr AS ministry_fr
        FROM hr_positions p JOIN orgs o ON o.id = p.ministry_id
        LEFT JOIN payroll_employees e ON e.position_id = p.id AND e.active
       WHERE p.active ${m ? "AND p.ministry_id = $1" : ""} ORDER BY p.ministry_id, (e.employee_no IS NULL) DESC, p.id`, m ? [m] : [])).rows
-    .map((r: any) => ({ ...r, vacant: !r.employee_no }));
+    .map((r: any) => { const funded = r.funded !== false && r.funded !== "f"; return { ...r, funded, vacant: !r.employee_no && funded, unfunded: !r.employee_no && !funded }; });
 }
 
-export async function createPosition(u: AuthUser, input: { ministryId: string; unitId?: string; titleEn: string; titleAr: string; titleFr: string; grade: string }) {
+export async function createPosition(u: AuthUser, input: { ministryId: string; unitId?: string; titleEn: string; titleAr: string; titleFr: string; grade: string; jobCode?: string; hrUnit?: string; category?: string; funded?: boolean; governorate?: string }) {
   if (!(u.role === "HR_OFFICER" && u.orgId === "MOF")) throw forbidden("hr.establishment_is_mof");
   if (!input.titleEn?.trim() || !input.titleAr?.trim() || !input.titleFr?.trim()) throw badRequest("hr.titles_required");
   return tx(async c => {
@@ -64,8 +64,12 @@ export async function createPosition(u: AuthUser, input: { ministryId: string; u
     const n = (await c.query("SELECT count(*)::int AS n FROM hr_positions WHERE ministry_id = $1", [input.ministryId])).rows[0].n;
     let id = "";
     for (let k = n + 1; ; k++) { id = `POS-${input.ministryId.replace(/^MIN-/, "")}-N${String(k).padStart(3, "0")}`; if (!(await c.query("SELECT 1 FROM hr_positions WHERE id = $1", [id])).rows[0]) break; }
-    await c.query("INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-      [id, input.ministryId, input.unitId || null, input.titleEn.trim(), input.titleAr.trim(), input.titleFr.trim(), input.grade, u.username]);
+    if (input.jobCode && !(await c.query("SELECT 1 FROM hr_jobs WHERE code = $1", [input.jobCode])).rows[0]) throw badRequest("hr.unknown_job", { job: input.jobCode });
+    if (input.hrUnit && !(await c.query("SELECT 1 FROM hr_units WHERE id = $1", [input.hrUnit])).rows[0]) throw badRequest("hr.unknown_unit");
+    if (input.category && !["A", "B", "C", "D", "E"].includes(input.category)) throw badRequest("hr.invalid_category");
+    await c.query("INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by, job_code, hr_unit, category, funded, governorate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+      [id, input.ministryId, input.unitId || null, input.titleEn.trim(), input.titleAr.trim(), input.titleFr.trim(), input.grade, u.username, input.jobCode ?? null, input.hrUnit ?? null,
+       input.category ?? null, input.funded === false ? false : true, input.governorate ?? null]);
     await audit(c, { actor: u.username, action: "hr.position_create", entity: "hr_position", entityId: id, data: { ministry: input.ministryId, grade: input.grade } });
     return { id };
   });
@@ -110,6 +114,7 @@ const EXIT_KINDS = ["RETIREMENT", "RESIGNATION", "DEATH", "DISABILITY", "END_OF_
 async function vacantPosition(c: Db, id: string) {
   const p = (await c.query("SELECT * FROM hr_positions WHERE id = $1 AND active", [id])).rows[0];
   if (!p) throw badRequest("hr.unknown_position");
+  if (p.funded === false) throw conflict("hr.position_unfunded", { position: id });
   if ((await c.query("SELECT 1 FROM payroll_employees WHERE position_id = $1 AND active", [id])).rows[0]) throw conflict("hr.position_filled", { position: id });
   const pending = (await c.query("SELECT ref FROM hr_actions WHERE status = 'SUBMITTED' AND (payload->>'positionId' = $1 OR payload->'hire'->>'positionId' = $1)", [id])).rows[0];
   if (pending) throw conflict("hr.position_pending", { ref: pending.ref });
@@ -200,14 +205,19 @@ export async function decideAction(u: AuthUser, id: number, input: { decision: "
       await c.query(`INSERT INTO payroll_employees (employee_no, national_id, full_name_ar, full_name_en, ministry_id, position_id, grade, hire_date, monthly_gross, monthly_net, spending_unit_id)
                      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10)`, [employeeNo, h.nationalId, h.fullNameAr, h.fullNameEn, pos.ministry_id, pos.id, pos.grade, a.ed, h.monthlyGross, pos.unit_id]);
       await c.query("UPDATE hr_actions SET employee_no = $2 WHERE id = $1", [id, employeeNo]);
+      await c.query("UPDATE payroll_employees SET position_since = $2 WHERE employee_no = $1", [employeeNo, a.ed]);
+      await c.query("INSERT INTO hr_position_occupancy (position_id, employee_no, start_date, action_ref) VALUES ($1,$2,$3,$4)", [pos.id, employeeNo, a.ed, a.ref]);
     } else if (a.kind === "PROMOTION") {
       await c.query("UPDATE payroll_employees SET grade = $2, monthly_gross = $3 WHERE employee_no = $1", [employeeNo, p.grade, p.monthlyGross]);
     } else if (a.kind === "TRANSFER") {
       if ((await c.query("SELECT 1 FROM payroll_employees WHERE position_id = $1 AND active", [p.positionId])).rows[0]) throw conflict("hr.position_filled", { position: p.positionId });
       const pos = (await c.query("SELECT grade, unit_id FROM hr_positions WHERE id = $1", [p.positionId])).rows[0];
-      await c.query("UPDATE payroll_employees SET position_id = $2, ministry_id = $3, grade = $4, spending_unit_id = $5 WHERE employee_no = $1", [employeeNo, p.positionId, p.ministryId, pos.grade, pos.unit_id]);
+      await c.query("UPDATE payroll_employees SET position_id = $2, ministry_id = $3, grade = $4, spending_unit_id = $5, position_since = $6 WHERE employee_no = $1", [employeeNo, p.positionId, p.ministryId, pos.grade, pos.unit_id, a.ed]);
+      await c.query("UPDATE hr_position_occupancy SET end_date = $3 WHERE employee_no = $1 AND position_id = $2 AND end_date IS NULL", [employeeNo, p.from.positionId, a.ed]);
+      await c.query("INSERT INTO hr_position_occupancy (position_id, employee_no, start_date, action_ref) VALUES ($1,$2,$3,$4)", [p.positionId, employeeNo, a.ed, a.ref]);
     } else if (a.kind === "EXIT") {
       await c.query("UPDATE payroll_employees SET active = FALSE, exit_date = $2, exit_reason = $3, exit_kind = $4 WHERE employee_no = $1", [employeeNo, a.ed, p.reason, p.exitKind ?? "OTHER"]);
+      await c.query("UPDATE hr_position_occupancy SET end_date = $2 WHERE employee_no = $1 AND end_date IS NULL", [employeeNo, a.ed]);
     }
     const sig = await signDecision(c, u.id, { type: "hr_action", actionId: id, ref: a.ref, kind: a.kind, employeeNo, effectiveDate: a.ed, payload: JSON.stringify(p) });
     await c.query("UPDATE hr_actions SET status = 'APPROVED', decided_by = $2, decided_at = now(), decision_reason = $3, signature = $4, signed_payload = $5 WHERE id = $1", [id, u.id, reason || null, sig.signature, sig.payload]);

@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-347 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+372 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -294,6 +294,31 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/actions` | Personnel actions (appointments, promotions, transfers, exits) | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/actions` | Propose a personnel action | HR officer |
 | `POST` | `/api/hr/actions/{id}/decision` | Approve or reject a personnel action | Ministry approver |
+| `GET` | `/api/hr/units` | Organisation structure: institutions, ministries, directorates, departments, sections, units | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/units` | Create or change an organisational unit (Ministry of Finance HR) | HR officer |
+| `GET` | `/api/hr/job-families` | Job families | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/job-families` | Create or change a job family | HR officer |
+| `GET` | `/api/hr/jobs` | Job catalogue (job classification) | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/jobs` | Create or change a job with its job sheet and required skills | HR officer |
+| `GET` | `/api/hr/jobs/{code}` | A job sheet: skills with holders, bridges, positions | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/job-bridges` | Record a bridge between two jobs | HR officer |
+| `GET` | `/api/hr/skills` | Skills repository | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/skills` | Create or change a skill | HR officer |
+| `GET` | `/api/hr/skills/search` | Staff holding given skills at a level or above (?skills=A,B&level=2) | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/positions/{id}` | Change a position: job, unit, category, funding, location | HR officer |
+| `GET` | `/api/hr/positions/{id}/history` | Who held a position and when | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/status-codes` | Employee status codes | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/employees/{no}/record` | The full staff record: personal data, managers, skills, experience, documents, positions, history | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/employees/{no}/record` | Update a staff record with a reason; each change is kept | HR officer |
+| `POST` | `/api/hr/employees/{no}/skills` | Record or remove (level 0) a skill for an employee | HR officer |
+| `POST` | `/api/hr/employees/{no}/experiences` | Record experience or a project | HR officer |
+| `POST` | `/api/hr/employees/{no}/documents` | Add a staff document: scanned JPEG pages or an address in the document system | HR officer |
+| `GET` | `/api/hr/documents/{id}` | View a staff document (logged; pages with the viewer's name) | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/documents/{id}/print` | Printed copy of a staff document (PDF stamped with who printed it and when; logged) | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/workforce` | Workforce dashboard: staff by category, employment type, age, gender, education, ministry; retirements; positions | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/workforce/forecast` | Forecast of jobs and skills over a horizon (?years=5) <br><small>query: `years`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/reports/employees` | Employee listing with chosen columns and criteria (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/reports/positions` | Position listing with all position data (CSV with ?format=csv) <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `GET` | `/api/hr/leave` | Leave requests | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/leave` | Request leave | HR officer |
 | `POST` | `/api/hr/leave/{id}/decision` | Approve or reject leave | Ministry approver |

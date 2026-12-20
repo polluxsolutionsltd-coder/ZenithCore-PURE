@@ -89,7 +89,7 @@ function App() {
   else if (drawMatch) page = <NewDocument key={route} commitmentId={Number(drawMatch[1])} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;
   else if (route === "/releases") page = <ReleasesPage role={me.role} />;
-  else if (route === "/hr") page = <HRPage role={me.role} />;
+  else if (route === "/hr") page = <HRPage role={me.role} orgId={me.org_id} />;
   else if (route === "/inbox") page = <DocumentList scope="inbox" />;
   else if (route === "/documents") page = <DocumentList scope="all" />;
   else if (route === "/documents/new") page = <NewDocument />;

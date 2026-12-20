@@ -291,6 +291,11 @@ You keep positions and employee records, propose personnel actions and leave, an
 1. In “Payroll”, calculate the month's run and review it, including employees excluded from the run and those not yet biometrically enrolled.
 2. Treasury HQ approves the run; payslips can be printed.
 
+### The staff record, jobs and skills
+
+1. In “HR management” › “Staff”, open an employee to see the full record; update personal data with a reason (every change is kept), record skills and experience, and add documents (scanned pages or an address in the document system). Every view and print is logged.
+2. Ministry of Finance HR keeps the organisation structure, the job catalogue and the skills repository; “Workforce” and “Listings” give the dashboard, the forecast and the employee and position listings (CSV).
+
 ## Pension officer (Ministry of Finance)
 
 You verify pension cases and run the monthly payment of civil service pensions.

@@ -13,7 +13,7 @@ function Outbox() {
   return <button className="btn outbox" onClick={() => syncOutbox()} title={t("offline.sync_now")}>⇅ {t("offline.waiting", { n })}</button>;
 }
 
-export interface Me { id: number; username: string; role: string; full_name_en: string; full_name_ar: string; org_en: string; org_ar: string; org_fr: string }
+export interface Me { id: number; username: string; role: string; org_id?: string; full_name_en: string; full_name_ar: string; org_en: string; org_ar: string; org_fr: string }
 
 function Notifications() {
   const { t } = useI18n();

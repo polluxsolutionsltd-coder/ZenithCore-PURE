@@ -24,6 +24,7 @@ import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, l
 import { addStation, decideCase, employeeBiometrics, ingestEnrolment, ingestVerification, listCases, listStations, overview as biometricOverview, recentActivity as biometricActivity, recordManual, setStationActive } from "./modules/biometrics/biometrics.service.js";
 import { simulateStation } from "./modules/biometrics/station.sim.js";
 import * as pensions from "./modules/pensions/pensions.service.js";
+import * as hrOrg from "./modules/hr/hr.org.js";
 import * as debtReg from "./modules/debt/debt.register.js";
 import * as debt from "./modules/debt/debt.service.js";
 import * as debtRep from "./modules/debt/debt.reports.js";
@@ -186,6 +187,36 @@ export function buildRoutes(): Router {
   r.get("/api/hr/actions", ctx => listActions(ctx.user!));
   r.post("/api/hr/actions", ctx => submitAction(ctx.user!, ctx.body));
   r.post("/api/hr/actions/:id/decision", ctx => decideAction(ctx.user!, id(ctx.params.id), ctx.body));
+  // HR stage 1: organisation, jobs and skills, staff record, documents, workforce
+  r.get("/api/hr/units", ctx => hrOrg.listUnits(ctx.user!));
+  r.post("/api/hr/units", ctx => hrOrg.saveUnit(ctx.user!, ctx.body));
+  r.get("/api/hr/job-families", ctx => hrOrg.listFamilies(ctx.user!));
+  r.post("/api/hr/job-families", ctx => hrOrg.saveFamily(ctx.user!, ctx.body));
+  r.get("/api/hr/jobs", ctx => hrOrg.listJobs(ctx.user!));
+  r.post("/api/hr/jobs", ctx => hrOrg.saveJob(ctx.user!, ctx.body));
+  r.get("/api/hr/jobs/:code", ctx => hrOrg.getJob(ctx.user!, ctx.params.code));
+  r.post("/api/hr/job-bridges", ctx => hrOrg.saveBridge(ctx.user!, ctx.body));
+  r.get("/api/hr/skills", ctx => hrOrg.listSkills(ctx.user!));
+  r.post("/api/hr/skills", ctx => hrOrg.saveSkill(ctx.user!, ctx.body));
+  r.get("/api/hr/skills/search", ctx => hrOrg.searchBySkill(ctx.user!, ctx.query));
+  r.post("/api/hr/positions/:id", ctx => hrOrg.updatePosition(ctx.user!, ctx.params.id, ctx.body));
+  r.get("/api/hr/positions/:id/history", ctx => hrOrg.positionHistory(ctx.user!, ctx.params.id));
+  r.get("/api/hr/status-codes", ctx => hrOrg.statusCodes(ctx.user!));
+  r.get("/api/hr/employees/:no/record", ctx => hrOrg.record(ctx.user!, ctx.params.no));
+  r.post("/api/hr/employees/:no/record", ctx => hrOrg.updateRecord(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/hr/employees/:no/skills", ctx => hrOrg.setSkill(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/hr/employees/:no/experiences", ctx => hrOrg.addExperience(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/hr/employees/:no/documents", ctx => hrOrg.addDocument(ctx.user!, ctx.params.no, ctx.body));
+  r.get("/api/hr/documents/:id", ctx => hrOrg.viewDocument(ctx.user!, id(ctx.params.id)));
+  r.get("/api/hr/documents/:id/print", async ctx => {
+    const { pdf, filename } = await hrOrg.printDocument(ctx.user!, id(ctx.params.id));
+    ctx.res.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length, "content-disposition": `inline; filename="${filename}"`, "cache-control": "no-store" });
+    ctx.res.end(pdf);
+  });
+  r.get("/api/hr/workforce", ctx => hrOrg.workforce(ctx.user!));
+  r.get("/api/hr/workforce/forecast", ctx => hrOrg.jobsForecast(ctx.user!, Number(ctx.query.get("years") ?? 5)));
+  r.get("/api/hr/reports/employees", async ctx => { const rows = await hrOrg.employeeListing(ctx.user!, ctx.query); return maybeCsv(ctx, rows, "employee-listing", rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  r.get("/api/hr/reports/positions", async ctx => { const rows = await hrOrg.positionsListing(ctx.user!, ctx.query); return maybeCsv(ctx, rows, "position-listing", rows.length ? Object.keys(rows[0]) : ["empty"]); });
   r.get("/api/hr/leave", ctx => listLeave(ctx.user!));
   r.post("/api/hr/leave", ctx => requestLeave(ctx.user!, ctx.body));
   r.post("/api/hr/leave/:id/decision", ctx => decideLeave(ctx.user!, id(ctx.params.id), ctx.body));

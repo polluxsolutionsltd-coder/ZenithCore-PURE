@@ -291,6 +291,11 @@ Vous tenez les postes et dossiers du personnel, proposez actes et congés, et ca
 1. Dans « Paie », calculez la paie du mois et vérifiez-la, y compris les agents exclus et ceux pas encore enrôlés biométriquement.
 2. Le Trésor central approuve la paie ; les bulletins peuvent être imprimés.
 
+### Le dossier de l’agent, les emplois et les compétences
+
+1. Dans « Ressources humaines » › « Personnel », ouvrez le dossier complet d’un agent ; mettez à jour les données personnelles avec un motif (chaque modification est conservée), enregistrez compétences et expériences, et ajoutez des documents (pages numérisées ou adresse dans la GED). Chaque consultation et impression est journalisée.
+2. La DRH du ministère des Finances tient l’organisation, le répertoire des emplois et le référentiel des compétences ; « Effectifs » et « Listes » donnent le tableau de bord, la prévision et les listes d’agents et de postes (CSV).
+
 ## Agent des pensions (ministère des Finances)
 
 Vous vérifiez les dossiers de pension et assurez le paiement mensuel des pensions de la fonction publique.
