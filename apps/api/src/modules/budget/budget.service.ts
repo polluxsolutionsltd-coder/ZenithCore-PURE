@@ -53,10 +53,18 @@ export async function listLines(u: AuthUser, year?: number) {
                  WHERE d.budget_line_id IN (SELECT id FROM bl) AND d.status IN ('SUBMITTED','AWAITING_VISA','AWAITING_RTO','AWAITING_HQ','AUTHORISED')
                    AND (k.id IS NULL OR k.status NOT IN ('PENDING_VISA','ACTIVE')) GROUP BY d.budget_line_id),
           k AS (SELECT k.budget_line_id AS id, SUM(k.amount) AS amt FROM commitments k
-                 WHERE k.budget_line_id IN (SELECT id FROM bl) AND k.status IN ('PENDING_VISA','ACTIVE') GROUP BY k.budget_line_id)
+                 WHERE k.budget_line_id IN (SELECT id FROM bl) AND k.status IN ('PENDING_VISA','ACTIVE') GROUP BY k.budget_line_id),
+          -- approved payroll and pension runs, and debt payments (as in line_reserved)
+          o AS (SELECT i.budget_line_id AS id, SUM(i.amount) AS amt FROM payroll_run_items i JOIN payroll_runs r ON r.id = i.run_id JOIN payroll_run_lines l ON l.run_id = i.run_id AND l.employee_no = i.employee_no
+                 WHERE i.budget_line_id IN (SELECT id FROM bl) AND r.status = 'APPROVED' AND l.included AND i.kind IN ('EARNING','EMPLOYER') GROUP BY 1
+                UNION ALL SELECT r.budget_line_id, SUM(l.pension + l.lump_sums) FROM pension_run_lines l JOIN pension_runs r ON r.id = l.run_id
+                 WHERE r.budget_line_id IN (SELECT id FROM bl) AND r.status = 'APPROVED' AND l.included GROUP BY 1
+                UNION ALL SELECT x.budget_line_id, SUM(x.amount_syp) FROM debt_payment_request_lines x JOIN debt_payment_requests p ON p.id = x.request_id
+                 WHERE x.budget_line_id IN (SELECT id FROM bl) AND p.status IN ('PREPARED','AUTHORISED','SENDING','SEND_FAILED','SETTLED') GROUP BY 1),
+          os AS (SELECT id, SUM(amt) AS amt FROM o GROUP BY id)
      SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released,
-            (COALESCE(d.amt, 0) + COALESCE(k.amt, 0))::float8 AS reserved
-       FROM bl b LEFT JOIN d ON d.id = b.id LEFT JOIN k ON k.id = b.id ORDER BY b.id`,
+            (COALESCE(d.amt, 0) + COALESCE(k.amt, 0) + COALESCE(os.amt, 0))::float8 AS reserved
+       FROM bl b LEFT JOIN d ON d.id = b.id LEFT JOIN k ON k.id = b.id LEFT JOIN os ON os.id = b.id ORDER BY b.id`,
     [year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
   );
   return r.rows.map(x => ({ ...x, available: (x.released === null ? x.allotment : Math.min(x.released, x.allotment)) - x.reserved }));

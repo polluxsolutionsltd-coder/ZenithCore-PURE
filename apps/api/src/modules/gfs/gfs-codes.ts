@@ -92,7 +92,11 @@ const ECON: Row[] = [
   ["314", "Nonproduced assets", "الأصول غير المنتَجة", "Actifs non produits"],
   ["3141", "Land", "الأراضي", "Terrains"],
   ["32", "Net acquisition of financial assets", "صافي حيازة الأصول المالية", "Acquisitions nettes d’actifs financiers"],
+  ["321", "Domestic", "محلية", "Intérieures"],
+  ["322", "Foreign", "خارجية", "Extérieures"],
   ["33", "Net incurrence of liabilities", "صافي تحمّل الخصوم", "Accroissement net des passifs"],
+  ["331", "Domestic", "محلية", "Intérieurs"],
+  ["332", "Foreign", "خارجية", "Extérieurs"],
 ];
 
 const COFOG: Row[] = [

@@ -248,6 +248,7 @@
     "ADMIN",
     "AUDITOR",
     "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
     "FIN_CONTROLLER",
     "HR_OFFICER",
     "MINISTRY_APPROVER",
@@ -1567,6 +1568,523 @@
   "POST /api/v1/revenue/payment-orders": {
    "who": "public",
    "query": [],
+   "csv": false
+  },
+  "GET /api/debt/overview": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/reference": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/lenders": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/lenders": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/instruments": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/import": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/instruments/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/tranches": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/validate": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/close": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/drawdowns": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/schedule": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/aid-lines": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/instruments/:id/calls": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/tranches/:id/amend": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/tranches/:id/obligations": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/tranches/:id/disbursements": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/tranches/:id/loan-disbursement": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/obligations": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/debt/obligations/:id/billing": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/obligations/:id/payment-request": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/obligations/:id/payments": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/obligations/:id/repayment": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/billing/import": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/disbursements/:id/reverse": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/disbursements/:id/match": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/bank-credits": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/payment-requests": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/debt/payment-requests/:id/decision": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/payment-requests/:id/cancel": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/payment-requests/:id/send": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/arrears": {
+   "who": [
+    "ACCOUNTANT",
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/calls": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/calls/:id/verify": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/invoices": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/receivables": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/debt/receivables/transfer": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/aid-memo": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/aid-memo": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/aid-assets": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/special-accounts": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/special-accounts": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/ceilings": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/ceilings": {
+   "who": [
+    "BUDGET_DIRECTOR"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/macro": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/macro": {
+   "who": [
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/proposals": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/debt/proposals": {
+   "who": [
+    "DEBT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/proposals/:id/decision": {
+   "who": [
+    "BUDGET_DIRECTOR"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/reports": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/reports/:key": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/debt/analysis/new-borrowing": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/analysis/sensitivity": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/debt/query": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/debt/query": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/v1/debt/instruments": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/v1/debt/transactions": {
+   "who": "public",
+   "query": [
+    "since"
+   ],
    "csv": false
   },
   "GET /api/pensions/cases": {

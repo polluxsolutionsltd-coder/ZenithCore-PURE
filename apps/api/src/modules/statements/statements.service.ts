@@ -89,7 +89,7 @@ export async function budgetStatement(u: AuthUser, y?: any) {
     `SELECT b.id AS line, b.ministry_id, b.economic, b.name_en, b.name_ar, b.name_fr, b.currency,
             COALESCE(b.original_allotment, b.allotment)::float8 AS original, b.allotment::float8 AS final,
             COALESCE((SELECT SUM(CASE WHEN l.fc_currency IS NOT NULL THEN (CASE WHEN l.debit > 0 THEN l.fc_amount ELSE -l.fc_amount END) ELSE l.debit - l.credit END)
-                        FROM ledger_entries l WHERE l.budget_line_id = b.id AND l.account LIKE 'EXP:%' AND l.value_date BETWEEN $2 AND $3 AND l.source <> 'year_end'), 0)::float8 AS actual,
+                        FROM ledger_entries l WHERE l.budget_line_id = b.id AND (l.account LIKE 'EXP:%' OR l.account LIKE 'DEBT:%' OR l.account LIKE 'LOAN:%') AND l.value_date BETWEEN $2 AND $3 AND l.source <> 'year_end'), 0)::float8 AS actual,
             COALESCE((SELECT SUM(k.amount - commitment_consumed(k.id)) FROM commitments k WHERE k.budget_line_id = b.id AND k.status IN ('PENDING_VISA','ACTIVE')), 0)::float8 AS committed,
             o.name_en AS ministry_en, o.name_ar AS ministry_ar, o.name_fr AS ministry_fr
        FROM budget_lines b JOIN orgs o ON o.id = b.ministry_id WHERE b.year = $1 ORDER BY b.ministry_id, b.id`, [year, from, to])).rows

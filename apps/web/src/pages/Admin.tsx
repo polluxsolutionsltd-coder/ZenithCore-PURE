@@ -95,7 +95,7 @@ export function RulesPage({ canEdit }: { canEdit: boolean }) {
       <h1>{t("rules.title")}</h1>
       <p className="muted">{t("rules.subtitle")}</p>
       {data.loading ? <Loading /> : (
-        <div className="tbl"><table>
+        <div className="tbl" tabIndex={0} role="region" aria-label={t("rules.title")}><table>
           <thead><tr><th>{t("rules.key")}</th><th>{t("rules.scope")}</th><th>{t("rules.value")}</th><th>{t("rules.from")}</th><th>{t("rules.to")}</th><th>{t("audit.who")}</th></tr></thead>
           <tbody>{data.data.rules.map((r: any) => <tr key={r.id}><td className="mono">{r.key}{SYRIA.includes(r.key) && <> <span className="chip syria">{t("sy.badge")}</span></>}</td><td>{r.scope ?? t("rules.all")}</td><td className="mono small">{show(r.value)}</td><td>{r.effective_from}</td><td>{r.effective_to ?? "—"}</td><td className="mono">{r.created_by}</td></tr>)}</tbody>
         </table></div>

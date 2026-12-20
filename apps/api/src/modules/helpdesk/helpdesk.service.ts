@@ -106,7 +106,7 @@ export async function publicBudget() {
        FROM budget_lines b JOIN orgs m ON m.id = b.ministry_id WHERE b.year = $1 GROUP BY m.id, m.name_en, m.name_ar, m.name_fr ORDER BY m.id`, [year])).rows;
   const revenue = (await db().query(
     `SELECT c.code, c.name_en, c.name_ar, c.name_fr, COALESCE(SUM(e.amount), 0)::float8 AS collected
-       FROM revenue_codes c LEFT JOIN revenue_entries e ON e.revenue_code = c.code AND date_part('year', e.value_date) = $1 AND e.share_status NOT IN ('INCORRECT','NONE') AND e.source <> 'OFFICE_TRANSFER'
+       FROM revenue_codes c LEFT JOIN revenue_entries e ON e.revenue_code = c.code AND date_part('year', e.value_date) = $1 AND e.share_status <> 'INCORRECT' AND (e.share_status <> 'NONE' OR e.source = 'DEBT_RECEIPT') AND e.source <> 'OFFICE_TRANSFER'
       WHERE c.active AND NOT c.unclassified GROUP BY c.code ORDER BY c.code`, [year])).rows;
   return { year, updatedAt: new Date().toISOString(), ministries: rows, revenue, note: "Sample data for demonstration" };
 }

@@ -16,10 +16,11 @@ Ce que fait chaque rôle dans ZenithCore, pas à pas. Ce guide est produit à pa
 10. Responsable des magasins et immobilisations (ministère)
 11. Agent RH et paie
 12. Agent des pensions (ministère des Finances)
-13. Agent de recettes (caissier)
-14. Assistance budget citoyen
-15. Administrateur
-16. Auditeur
+13. Agent de la dette (Direction de la gestion de la dette)
+14. Agent de recettes (caissier)
+15. Assistance budget citoyen
+16. Administrateur
+17. Auditeur
 
 ## Pour tous
 
@@ -305,6 +306,22 @@ Vous vérifiez les dossiers de pension et assurez le paiement mensuel des pensio
 1. Sous « Paies mensuelles », choisissez le mois puis « Calculer la paie » : les pensionnés sans preuve de vie récente, suspendus ou sans compte sont listés avec le motif.
 2. Enregistrez certificats de vie, décès et trop-perçus sur la page du pensionné ; un décès transforme les paiements ultérieurs en trop-perçu à récupérer.
 3. Le Trésor central approuve la paie et envoie les virements.
+
+## Agent de la dette (Direction de la gestion de la dette)
+
+Vous tenez le registre des emprunts, garanties, dons et prêts de l’État, et préparez leurs paiements et prévisions.
+
+### Enregistrer et valider un accord
+
+1. Ouvrez « Dette et aide », onglet « Registre », puis « Enregistrer un accord » : nature, prêteur, montants et devise, lignes budgétaires et conditions de la première tranche.
+2. Un second agent ouvre l’accord et choisit « Valider » ; vous ne pouvez pas valider un accord que vous avez saisi. L’échéancier est alors calculé.
+3. Enregistrez chaque décaissement sur sa tranche ; modifiez une tranche (augmentation, annulation, plan) avec un motif – chaque révision est conservée.
+
+### Payer le service de la dette
+
+1. Sous « Service de la dette », saisissez la facture du prêteur sur l’échéance (ou importez le fichier) ; l’écart avec le calcul s’affiche.
+2. Choisissez « Préparer la demande de paiement » : les crédits sont contrôlés et réservés sur les lignes principal, intérêts et frais.
+3. Le Trésor central l’autorise et la signe, puis l’envoie à la Banque centrale ; le règlement est comptabilisé et le paiement imputé à l’échéance.
 
 ## Agent de recettes (caissier)
 

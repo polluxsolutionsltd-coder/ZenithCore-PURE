@@ -28,7 +28,7 @@ const isDate = (d: any) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d
 /** Class of a posting key by its prefix (the chart may also list keys explicitly). */
 export function classOf(key: string): Class | null {
   const p = key.split(":")[0];
-  return ({ EXP: "EXPENSE", BANK: "ASSET", ADV: "ASSET", REC: "ASSET", FA: "ASSET", ACD: "ASSET", REV: "REVENUE", GOV: "LIABILITY", PAY: "LIABILITY", DEP: "LIABILITY", NET: "NET_ASSETS" } as Record<string, Class>)[p] ?? null;
+  return ({ EXP: "EXPENSE", BANK: "ASSET", ADV: "ASSET", REC: "ASSET", FA: "ASSET", ACD: "ASSET", REV: "REVENUE", GOV: "LIABILITY", PAY: "LIABILITY", DEP: "LIABILITY", DEBT: "LIABILITY", LOAN: "ASSET", NET: "NET_ASSETS" } as Record<string, Class>)[p] ?? null;
 }
 
 /**
@@ -46,6 +46,10 @@ export async function syncChart(c: Db) {
       UNION ALL SELECT DISTINCT l.account, 'LIABILITY', 'Due to governorate ' || split_part(l.account, ':', 2) || ' – ' || r.name_en,
              'مستحق للمحافظة ' || split_part(l.account, ':', 2) || ' – ' || r.name_ar, 'Dû au gouvernorat ' || split_part(l.account, ':', 2) || ' – ' || r.name_fr, 1
         FROM ledger_entries l JOIN revenue_codes r ON r.code = split_part(l.account, ':', 3) WHERE l.account LIKE 'GOV:%'
+      UNION ALL SELECT 'DEBT:' || borrower_no, 'LIABILITY', 'Loan ' || borrower_no || ' – ' || purpose, 'قرض ' || borrower_no || ' – ' || purpose, 'Emprunt ' || borrower_no || ' – ' || purpose, 1
+        FROM debt_instruments WHERE kind IN ('BUDGET_LOAN','ON_LENDING','SECURITY')
+      UNION ALL SELECT 'LOAN:' || borrower_no, 'ASSET', 'Loan to ' || COALESCE(beneficiary, borrower_name) || ' (' || borrower_no || ')', 'قرض إلى ' || COALESCE(beneficiary, borrower_name) || ' (' || borrower_no || ')',
+             'Prêt à ' || COALESCE(beneficiary, borrower_name) || ' (' || borrower_no || ')', 1 FROM debt_instruments WHERE kind IN ('ON_LENDING','GOVERNMENT_LOAN','GUARANTEE')
     ) k WHERE NOT EXISTS (SELECT 1 FROM gl_accounts g WHERE g.code = k.code) ORDER BY k.code, k.pri
     ON CONFLICT (code) DO NOTHING`);
   // any other key already posted (classified by prefix; named by its key until someone names it)

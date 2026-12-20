@@ -99,7 +99,7 @@ test("camt.053 reconciliation: auto-match, explain the rest, close the quarter, 
   const ind = async () => (await h.get("/api/indicators")).body.find((i: any) => i.id === 3);
   const before = await ind();
   assert.equal(before.status, "live");
-  assert.deepEqual([before.numerator, before.denominator], [6, 9]);
+  assert.deepEqual([before.numerator, before.denominator], [9, 12]);
 
   await cbs.credit(4_750_000, "Customs revenue transfer");
   const imp = await h.post("/api/reconciliation/import", { accountId: "SY-CBS-TSA-0001" });
@@ -121,7 +121,7 @@ test("camt.053 reconciliation: auto-match, explain the rest, close the quarter, 
   assert.equal((await h.post("/api/reconciliation/import", { accountId: "SY-CBS-TSA-0001" })).status, 409, "closed period");
 
   const after = await ind();
-  assert.deepEqual([after.numerator, after.denominator], [7, 10]);
+  assert.deepEqual([after.numerator, after.denominator], [10, 13]);
   const trail = (await (await app.as("auditor.cofc")).get("/api/audit/verify")).body;
   assert.equal(trail.valid, true);
 });

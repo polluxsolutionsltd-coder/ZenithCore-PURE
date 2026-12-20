@@ -12,6 +12,8 @@ import crypto from "node:crypto";
 import { sha256 } from "../../lib/security.js";
 import { computePension } from "../../modules/pensions/pensions.service.js";
 import { lastQuarters } from "../../modules/reconciliation/reconciliation.service.js";
+import { regenerateIn } from "../../modules/debt/debt.register.js";
+import { addMonths } from "../../modules/debt/debt.engine.js";
 import type { CountryPack, SeedContext } from "../types.js";
 
 /** Builds a mod-97-valid IBAN for sample suppliers. */
@@ -63,6 +65,8 @@ const USERS: [string, string, string, string, string][] = [
   ["proc.education", "PROCUREMENT_OFFICER", "MIN-0410", "Reem Jabri", "ريم جابري"],
   ["stores.health", "STORES_OFFICER", "MIN-0203", "Hani Mardini", "هاني مارديني"],
   ["pension.mof", "PENSION_OFFICER", "MOF", "Nadia Halabi", "نادية حلبي"],
+  ["debt.mof", "DEBT_OFFICER", "MOF", "Hala Khatib", "هالة الخطيب"],
+  ["debt.head", "DEBT_OFFICER", "MOF", "Ziad Moualem", "زياد المعلم"],
 ];
 
 const LINES: [string, string, string, string, string, string, string, string, string, number][] = [
@@ -78,6 +82,7 @@ const LINES: [string, string, string, string, string, string, string, string, st
 export const DEMO_MOAD_KEY = process.env.MOAD_API_KEY ?? "zc-demo-moad-7f3a9c2e51b84d06";
 export const DEMO_ABIS_KEY = process.env.BIOMETRIC_API_KEY ?? "zc-demo-abis-4c81e0b7a29f5d13";
 export const DEMO_PAYSYS_KEY = process.env.PAYMENT_SYSTEM_API_KEY ?? "zc-demo-paysys-91d2e6a07c3b48f5";
+export const DEMO_DMS_KEY = process.env.DEBT_SYSTEM_API_KEY ?? "zc-demo-dmfas-5be27c19d04a83f6";
 
 export const SAMPLE_SUPPLIER = { name: "Al-Sham Medical Supplies", iban: makeIban("SY", "0010000000123456789012") };
 
@@ -175,6 +180,7 @@ async function seedBanking(c: any, demo: boolean) {
   const accounts: [string, string, string, string, string][] = [
     ["SY-CBS-TSA-0001", "TSA_MAIN", "Treasury Single Account – main", "حساب الخزينة الموحد – الرئيسي", "Compte unique du Trésor – principal"],
     ["SY-CBS-TSA-0002", "TSA_SUB", "TSA sub-account – Aleppo", "حساب فرعي للخزينة – حلب", "Sous-compte du CUT – Alep"],
+    ["SY-CBS-FX-0001", "TSA_SUB", "Treasury foreign-currency account – debt service", "حساب الخزينة بالعملات الأجنبية – خدمة الدين", "Compte en devises du Trésor – service de la dette"],
     ["SY-CBS-COL-0001", "COLLECTION", "Revenue collection account", "حساب تحصيل الإيرادات", "Compte de recouvrement des recettes"],
   ];
   for (const [id, kind, en, ar, fr] of accounts) await c.query("INSERT INTO bank_accounts (id, kind, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4,$5)", [id, kind, en, ar, fr]);
@@ -197,10 +203,10 @@ async function seedBanking(c: any, demo: boolean) {
       [sampleNid(i), name, `POS-${ministry.slice(4)}-${String(i).padStart(3, "0")}`, regMinistry, `${1 + (i % 5)}A`, status]);
   }
 
-  // Reconciliation history for the three previous quarters (sample): 6 on time, 1 late, 2 missing
+  // Reconciliation history for the three previous quarters (sample): 9 on time, 1 late, 2 missing
   const today = new Date().toISOString().slice(0, 10);
   const past = lastQuarters(today, 4).slice(0, 3);
-  const plan: Record<string, (number | null)[]> = { "SY-CBS-TSA-0001": [12, 9, 15], "SY-CBS-TSA-0002": [21, 48, 18], "SY-CBS-COL-0001": [null, 25, 28] };
+  const plan: Record<string, (number | null)[]> = { "SY-CBS-TSA-0001": [12, 9, 15], "SY-CBS-TSA-0002": [21, 48, 18], "SY-CBS-COL-0001": [null, 25, 28], "SY-CBS-FX-0001": [10, 14, 12] };
   for (const [acct, lags] of Object.entries(plan)) {
     for (const [k, q] of past.entries()) {
       const lag = lags[k];
@@ -313,6 +319,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedBiometrics(c, year, demo);
   await seedPensions(c, year, demo);
   await seedRevenueManagement(c, year, demo);
+  await seedDebt(c, year, demo);
 }
 
 /**
@@ -648,5 +655,203 @@ async function seedRevenueManagement(c: any, year: number, demo: boolean) {
     await c.query(`INSERT INTO revenue_payment_orders (file_id, po_number, bank_ref, value_date, payer_name, payer_tin, payer_bank, payer_account, recipient_bank, recipient_account, revenue_code, given_code, governorate, tax_office, amount, bank_code, status)
                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'CBOS',$16)`,
       [f.id, r[0], r[1], r[2], r[3], r[4] || null, r[5], r[6], r[7], r[8], known ? r[9] : "9999", r[9], r[10], r[11] || null, Number(r[12]), wrong ? "INCORRECT_RECIPIENT" : known ? "VALID" : "UNCLASSIFIED"]);
+  }
+}
+
+/**
+ * Debt and aid management: the DEBT rule (sample thresholds and strategy targets), rates of the
+ * currencies the debt is in, the Treasury's foreign-currency account, the Ministry of Finance
+ * debt budget lines (interest, fees, principal, loans to enterprises, calls on guarantees), the
+ * grants and interest-received revenue codes, and the external debt management system as an
+ * interface client. Demo: SAMPLE lenders (not real institutions) and agreements of every kind –
+ * a loan with a fixed and a variable tranche being disbursed, a fully disbursed euro loan with an
+ * instalment billed and due in three weeks, domestic treasury bonds, a health grant with aid in
+ * kind, a guarantee, a loan to a public company with an instalment in arrears, and a loan
+ * recorded but not yet validated. Ceilings and macro figures are samples. The history before
+ * today (disbursements, payments) is taken on in the register as from the legacy debt records,
+ * without ledger postings: the ledger starts from its opening balances.
+ */
+async function seedDebt(c: any, year: number, demo: boolean) {
+  const from = `${year - 1}-01-01`;
+  const rule = async (key: string, scope: string | null, value: any, note: string) =>
+    c.query("INSERT INTO rules (key, scope, value, effective_from, note, created_by) VALUES ($1,$2,$3,$4,$5,'seed')", [key, scope, value, from, note]);
+  await rule("DEBT", null, { tsaAccount: "SY-CBS-TSA-0001", fxAccount: "SY-CBS-FX-0001", interestRevenueCode: "1411", discountRate: 5, termYears: { short: 1, medium: 5 },
+    thresholds: { debtToGdp: 55, pvDebtToGdp: 40, debtServiceToRevenue: 18, externalDebtToExports: 150, interestToRevenue: 10 },
+    strategy: { maxFxShare: 0.6, maxVariableShare: 0.3, maxShortTermShare: 0.15, minAtmYears: 6, maxMaturingIn1Year: 0.15 } },
+    "SAMPLE thresholds and strategy targets – to be set by the Ministry of Finance (medium-term debt strategy)");
+  for (const [cur, v] of [["EUR", 120], ["SAR", 29.3], ["KWD", 358], ["AED", 30], ["CNY", 15.2], ["XDR", 146]] as [string, number][])
+    await rule("FX_RATE", cur, { sypPerUnit: v }, "SAMPLE rate in new pounds – use the Central Bank of Syria rate");
+  await rule("DEBT_BASE_RATE", "SOFR_6M", { rate: 4.2 }, "SAMPLE reference rate – use the published rate");
+  await c.query("UPDATE bank_accounts SET currency = 'USD' WHERE id = 'SY-CBS-FX-0001'");
+  const lines: [string, string, string, string, string, number][] = [
+    ["2411", "Interest on external debt", "فوائد الدين الخارجي", "Intérêts de la dette extérieure", "0170", 400_000_000],
+    ["2412", "Interest on domestic debt", "فوائد الدين الداخلي", "Intérêts de la dette intérieure", "0170", 250_000_000],
+    ["2821", "Commitment and other debt fees", "عمولات الالتزام والرسوم الأخرى على الدين", "Commissions d’engagement et autres frais de la dette", "0170", 40_000_000],
+    ["2822", "Calls on government guarantees", "طلبات تنفيذ الكفالات الحكومية", "Appels de garanties de l’État", "0170", 150_000_000],
+    ["3324", "Repayment of external loans (principal)", "سداد أصل القروض الخارجية", "Remboursement du principal des emprunts extérieurs", "0170", 900_000_000],
+    ["3314", "Repayment of domestic debt (principal)", "سداد أصل الدين الداخلي", "Remboursement du principal de la dette intérieure", "0170", 600_000_000],
+    ["3214", "Loans to public enterprises", "قروض للمؤسسات العامة", "Prêts aux entreprises publiques", "0411", 300_000_000],
+  ];
+  for (const [eco, en, ar, fr, fn, amt] of lines) await c.query(
+    `INSERT INTO budget_lines (id, ministry_id, spending_unit_id, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, year, fund, currency)
+     VALUES ($1,'MOF','TRE-HQ',$2,$3,'P20',$4,$5,$6,$7,$7,$8,'01','SYP')`, [`0001-01-${eco}`, eco, fn, en, ar, fr, amt, year]);
+  for (const [scheme, nat, code, note] of [["EXPENSE", "2411", "241", "Interest to nonresidents"], ["EXPENSE", "2412", "242", "Interest to residents"], ["EXPENSE", "2821", "282", "Debt fees"],
+    ["EXPENSE", "2822", "282", "Calls on guarantees"], ["REVENUE", "1321", "132", "Grants from international organisations"], ["REVENUE", "1411", "1411", "Interest received"]])
+    await c.query("INSERT INTO gfs_map (scheme, national_code, gfs_code, effective_from, note, created_by) VALUES ($1,$2,$3,$4,$5,'seed')", [scheme, nat, code, `${year - 1}-01-01`, `Sample: ${note}`]);
+  await c.query(`INSERT INTO revenue_codes (code, name_en, name_ar, name_fr, account_id, kind, budget, sharing) VALUES
+    ('1321','Grants from international organisations','منح من المنظمات الدولية','Dons d’organisations internationales','SY-CBS-TSA-0001','GRANT','CENTRAL','AUTO'),
+    ('1411','Interest on loans given by the government','فوائد القروض الممنوحة من الحكومة','Intérêts des prêts accordés par l’État','SY-CBS-TSA-0001','NON_TAX','CENTRAL','AUTO')`);
+  if (demo || process.env.DEBT_SYSTEM_API_KEY) await c.query("INSERT INTO api_clients (id, name, key_hash, scopes, rate_per_minute) VALUES ('DMFAS', 'External debt management system (DMFAS)', $1, $2, 60)",
+    [sha256(DEMO_DMS_KEY), ["debt.write", "debt.read"]]);
+  if (!demo) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const rate: Record<string, number> = { SYP: 1, USD: 110, EUR: 120 };
+  // a project's designated account, like the donor account: outside the central-government accounts of indicator 3
+  await c.query("INSERT INTO bank_accounts (id, kind, name_en, name_ar, name_fr, currency, central_government) VALUES ('SY-CBS-SA-0001','TSA_SUB',$1,$2,$3,'USD',FALSE)",
+    ["Special account – water network loan (sample)", "الحساب الخاص – قرض شبكة المياه (مثال)", "Compte spécial – prêt réseau d’eau (exemple)"]);
+  const lenders: [string, string, string, string, string, string | null][] = [
+    ["RDF", "SAMPLE – Regional Development Fund", "MULTILATERAL", "EXTERNAL", "KW", makeIban("KW", "RDFK0000000000001234567890")],
+    ["ECA", "SAMPLE – Bilateral Export Credit Agency", "BILATERAL", "EXTERNAL", "DE", makeIban("DE", "500105175407324931")],
+    ["DBC", "SAMPLE – Domestic Bank Consortium", "DOMESTIC_BANK", "DOMESTIC", "SY", makeIban("SY", "0010000000770000000001")],
+    ["HGD", "SAMPLE – Health Grant Donor", "MULTILATERAL", "EXTERNAL", "CH", makeIban("CH", "0483500000000123456")],
+  ];
+  for (const [code, name, kind, res, country, iban] of lenders) await c.query(
+    "INSERT INTO debt_lenders (code, name, kind, residency, country, particulars, pay_name, pay_iban, created_by) VALUES ($1,$2,$3,$4,$5,'Sample lender for demonstration – not a real institution',$2,$6,'seed')",
+    [code, name, kind, res, country, iban]);
+  const ins = async (x: any) => (await c.query(
+    `INSERT INTO debt_instruments (borrower_no, lender_no, kind, lender_code, borrower_name, beneficiary, beneficiary_iban, signed_on, effective_on, currency, amount, syp_rate, amount_syp, purpose,
+                                   economic_purpose, term, residency, receipt_class, principal_line, interest_line, fees_line, guaranteed_share, call_probability, status, recorded_by, validated_by, validated_at, description)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,'debt.mof',$25,$26,'SAMPLE agreement for demonstration') RETURNING id`,
+    [x.no, x.lenderNo ?? null, x.kind, x.lender ?? null, x.borrower ?? "Ministry of Finance", x.beneficiary ?? null, x.beneficiaryIban ?? null, x.signed, x.effective ?? x.signed, x.cur, x.amount,
+     rate[x.cur], r2(x.amount * rate[x.cur]), x.purpose, x.eco ?? null, x.term, x.res, x.receipt ?? null, x.pl ?? null, x.il ?? null, x.fl ?? null, x.share ?? null, x.prob ?? null,
+     x.status ?? "VALIDATED", x.status === "DRAFT" ? null : "debt.head", x.status === "DRAFT" ? null : `${x.signed}T10:00:00Z`])).rows[0].id;
+  const tr = async (iid: number, t: any) => (await c.query(
+    `INSERT INTO debt_tranches (instrument_id, tranche_no, currency, disb_from, disb_to, commitment, purpose, amount_allocated, special_account, interest_model, interest_rate, base_rate, day_count,
+                                repayment_method, first_repayment, instalments, frequency_months, payment_type, status_changed_on)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$6,$8,$9,$10,$11,$12,$13,$14,$15,6,$16,$4) RETURNING id`,
+    [iid, t.no, t.cur, t.from, t.to ?? null, t.amount, t.purpose ?? null, t.account ?? null, t.model ?? "FIXED", t.rate ?? 0, t.base ?? null, t.dc ?? "30_360", t.method ?? "EQUAL_PRINCIPAL",
+     t.first ?? null, t.n ?? null, t.ptype ?? "PRINCIPAL_AND_INTEREST"])).rows[0].id;
+  let dsb = 0;
+  const disb = async (tid: number, no: string, date: string, cur: string, amount: number, o: { side?: string; account?: string | null; post?: [string, string] | null; line?: string | null } = {}) => {
+    const ref = `DSB-${date.slice(0, 4)}-${String(++dsb).padStart(6, "0")}`, syp = r2(amount * rate[cur]);
+    await c.query("SELECT setval('debt_disb_seq', $1)", [dsb]);
+    await c.query(`INSERT INTO debt_disbursements (ref, tranche_id, side, value_date, currency, amount, amount_outstanding, amount_received, rate_domestic, amount_syp, special_account, journal, created_by, request_no)
+                   VALUES ($1,$2,$3,$4,$5,$6,$6,$6,$7,$8,$9,$10,'debt.mof',$11)`, [ref, tid, o.side ?? "BORROWING", date, cur, amount, rate[cur], syp, o.account ?? null, null, `WA-${no}-${dsb}`]);
+    return ref;
+  };
+  const drawdowns = async (iid: number, plan: [number, string, number][]) => {
+    const rev = (await c.query("INSERT INTO debt_revisions (instrument_id, kind, rev_no, reason, source, created_by) VALUES ($1,'DRAWDOWN',1,'Drawdown plan from the agreement (sample)','MANUAL','debt.mof') RETURNING id", [iid])).rows[0].id;
+    for (const [tid, d, a] of plan) await c.query("INSERT INTO debt_drawdowns (revision_id, tranche_id, due_date, amount) VALUES ($1,$2,$3,$4)", [rev, tid, d, a]);
+  };
+  let pay = 0;
+  /** Past obligations of the government settled (sample history). */
+  const settlePast = async (iid: number, no: string, account: string, upTo = today) => {
+    const obs = (await c.query(
+      `SELECT o.*, t.currency FROM debt_obligations o JOIN debt_tranches t ON t.id = o.tranche_id WHERE t.instrument_id = $1 AND o.side = 'BORROWING' AND o.current AND o.due_date < $2 ORDER BY o.due_date`, [iid, upTo])).rows;
+    for (const o of obs) {
+      const total = r2(Number(o.principal) + Number(o.interest) + Number(o.fees)), syp = r2(total * rate[o.currency]);
+      const ref = `DPY-${String(o.due_date instanceof Date ? o.due_date.toISOString() : o.due_date).slice(0, 4)}-${String(++pay).padStart(6, "0")}`, vd = String(o.due_date instanceof Date ? o.due_date.toISOString() : o.due_date).slice(0, 10);
+      await c.query("SELECT setval('debt_pay_seq', $1)", [pay]);
+      await c.query(`INSERT INTO debt_payments (ref, obligation_id, value_date, type, principal, interest, fees, currency, amount, amount_syp, po_no, po_date, bank_account, created_by, note)
+                     VALUES ($1,$2,$3,'PAID',$4,$5,$6,$7,$8,$9,$10,$3,$11,'seed','Settled before the system went live – taken on from the legacy debt records (sample)')`,
+        [ref, o.id, vd, o.principal, o.interest, o.fees, o.currency, total, syp, `LEGACY-${pay}`, account]);
+    }
+  };
+  const ad = (n: number) => addMonths(today, n);
+  const day = (d: string, dd: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + dd); return x.toISOString().slice(0, 10); };
+
+  // 1. a loan being disbursed: tranche A fixed, tranche B variable, special account; commitment and front-end fees
+  const rdf = await ins({ no: "LN-RDF-0101", lenderNo: "RDF/SY/2024/07", kind: "BUDGET_LOAN", lender: "RDF", signed: ad(-26), effective: ad(-24), cur: "USD", amount: 50_000_000,
+    purpose: "Water network rehabilitation (sample)", eco: "3112", term: "LONG", res: "EXTERNAL", pl: "0001-01-3324", il: "0001-01-2411", fl: "0001-01-2821" });
+  const rdfA = await tr(rdf, { no: "A", cur: "USD", from: ad(-24), to: ad(24), amount: 40_000_000, purpose: "Works", account: "SY-CBS-SA-0001", rate: 1.5, first: ad(48), n: 30 });
+  const rdfB = await tr(rdf, { no: "B", cur: "USD", from: ad(-24), to: ad(24), amount: 10_000_000, purpose: "Equipment", account: "SY-CBS-SA-0001", model: "VARIABLE", rate: 0.8, base: "SOFR_6M", dc: "ACT_360", first: ad(48), n: 24 });
+  for (const t of [rdfA, rdfB]) {
+    await c.query("INSERT INTO debt_fees (tranche_id, name, charge, calculation, rate) VALUES ($1,'Commitment fee','COMMITMENT','PCT_UNDISBURSED_PA',0.5),($1,'Front-end fee','FRONT_END','PCT_OF_COMMITMENT',0.25)", [t]);
+  }
+  await disb(rdfA, "LN-RDF-0101", ad(-21), "USD", 6_000_000, { account: "SY-CBS-SA-0001", post: ["BANK:SY-CBS-SA-0001", "DEBT:LN-RDF-0101"] });
+  await disb(rdfA, "LN-RDF-0101", ad(-15), "USD", 8_000_000, { account: "SY-CBS-SA-0001", post: ["BANK:SY-CBS-SA-0001", "DEBT:LN-RDF-0101"] });
+  await disb(rdfB, "LN-RDF-0101", ad(-9), "USD", 3_000_000, { account: "SY-CBS-SA-0001", post: ["BANK:SY-CBS-SA-0001", "DEBT:LN-RDF-0101"] });
+  await drawdowns(rdf, [[rdfA, ad(2), 8_000_000], [rdfA, ad(8), 10_000_000], [rdfA, ad(14), 8_000_000], [rdfB, ad(4), 4_000_000], [rdfB, ad(10), 3_000_000]]);
+
+  // 2. a fully disbursed euro loan: an annuity, the next instalment billed and due in three weeks
+  const nextDue = day(today, 21);
+  const eca = await ins({ no: "LN-ECA-0102", lenderNo: "ECA-2021-0447", kind: "BUDGET_LOAN", lender: "ECA", signed: addMonths(nextDue, -58), cur: "EUR", amount: 12_000_000,
+    purpose: "Power station spare parts (sample)", eco: "3121", term: "LONG", res: "EXTERNAL", pl: "0001-01-3324", il: "0001-01-2411", fl: "0001-01-2821" });
+  const ecaA = await tr(eca, { no: "1", cur: "EUR", from: addMonths(nextDue, -56), to: addMonths(nextDue, -50), amount: 12_000_000, rate: 3.2, dc: "ACT_360", method: "ANNUITY", first: addMonths(nextDue, -24), n: 16 });
+  await disb(ecaA, "LN-ECA-0102", addMonths(nextDue, -54), "EUR", 12_000_000, { post: ["BANK:SY-CBS-FX-0001", "DEBT:LN-ECA-0102"] });
+  await c.query("UPDATE debt_tranches SET status = 'FULLY_DISBURSED' WHERE id = $1", [ecaA]);
+
+  // 3. domestic treasury bonds: three years, interest every six months, repaid at maturity
+  const tb = await ins({ no: "TB-DOM-0103", lenderNo: "TB-36M-0003", kind: "SECURITY", lender: "DBC", signed: ad(-10), cur: "SYP", amount: 2_000_000_000,
+    purpose: "Three-year treasury bonds, third issue (sample)", term: "MEDIUM", res: "DOMESTIC", pl: "0001-01-3314", il: "0001-01-2412" });
+  const tbA = await tr(tb, { no: "S3", cur: "SYP", from: ad(-10), to: ad(-10), amount: 2_000_000_000, rate: 9, dc: "ACT_365", method: "BULLET", first: ad(-4), n: 6 });
+  await disb(tbA, "TB-DOM-0103", ad(-10), "SYP", 2_000_000_000, { post: ["BANK:SY-CBS-TSA-0001", "DEBT:TB-DOM-0103"] });
+  await c.query("UPDATE debt_tranches SET status = 'FULLY_DISBURSED' WHERE id = $1", [tbA]);
+
+  // 4. a health grant: one tranche received in the donor account, two to come; equipment given in kind
+  const gr = await ins({ no: "GR-HGD-0104", lenderNo: "HGD-G-118", kind: "GRANT", lender: "HGD", signed: ad(-14), cur: "USD", amount: 3_000_000, purpose: "Vaccination programme support (sample)",
+    eco: "2224", term: "MEDIUM", res: "EXTERNAL", receipt: "1321" });
+  const grA = await tr(gr, { no: "G1", cur: "USD", from: ad(-13), to: ad(18), amount: 3_000_000, model: "NONE", account: "SY-CBS-USD-0001" });
+  const gref = await disb(grA, "GR-HGD-0104", ad(-6), "USD", 1_200_000, { account: "SY-CBS-USD-0001", post: ["BANK:SY-CBS-USD-0001", "REV:1321"] });
+  await drawdowns(gr, [[grA, ad(3), 900_000], [grA, ad(9), 900_000]]);
+  await c.query("INSERT INTO debt_instrument_lines (instrument_id, budget_line_id) VALUES ($1,'0203-01-2224')", [gr]);
+  await c.query(`INSERT INTO debt_aid_memo (instrument_id, donor, kind, value_date, description, ministry_id, currency, amount, amount_syp, created_by)
+                 VALUES ($1,'SAMPLE – Health Grant Donor','IN_KIND',$2,'Cold-chain refrigerators delivered to the Ministry of Health (sample)','MIN-0203','USD',250000,27500000,'debt.mof')`, [gr, ad(-5)]);
+
+  // 5. a guarantee: the government guarantees a public establishment's loan; a guarantee fee is charged
+  const gt = await ins({ no: "GT-PEE-0105", lenderNo: "RDF/PEE/2023/02", kind: "GUARANTEE", lender: "RDF", borrower: "SAMPLE – Public Electricity Establishment", beneficiary: "SAMPLE – Public Electricity Establishment",
+    signed: ad(-30), cur: "USD", amount: 20_000_000, purpose: "Transmission line repair (sample)", term: "LONG", res: "EXTERNAL", pl: "0001-01-2822", share: 1, prob: 0.15 });
+  const gtA = await tr(gt, { no: "1", cur: "USD", from: ad(-28), to: ad(6), amount: 20_000_000, rate: 2.5, first: ad(-6), n: 20 });
+  await c.query("INSERT INTO debt_fees (tranche_id, name, charge, calculation, rate, side) VALUES ($1,'Guarantee fee','GUARANTEE','PCT_OUTSTANDING_PA',0.5,'LENDING')", [gtA]);
+  await disb(gtA, "GT-PEE-0105", ad(-27), "USD", 12_000_000);
+
+  // 6. a loan given to a public company: an instalment paid, one invoiced and in arrears
+  const gl = await ins({ no: "GL-PCC-0106", kind: "GOVERNMENT_LOAN", borrower: "Ministry of Finance", beneficiary: "SAMPLE – Public Cement Company", beneficiaryIban: makeIban("SY", "0010000000880000000106"),
+    signed: ad(-20), cur: "SYP", amount: 600_000_000, purpose: "Kiln modernisation (sample)", term: "MEDIUM", res: "DOMESTIC", pl: "0001-01-3214" });
+  const glA = await tr(gl, { no: "1", cur: "SYP", from: ad(-20), to: ad(-18), amount: 600_000_000, rate: 5, dc: "ACT_365", first: ad(-8), n: 8 });
+  await disb(glA, "GL-PCC-0106", ad(-19), "SYP", 600_000_000, { side: "LENDING", post: ["LOAN:GL-PCC-0106", "BANK:SY-CBS-TSA-0001"] });
+
+  for (const id of [rdf, eca, tb, gt, gl]) await regenerateIn(c, "seed", id, "Schedule calculated from the agreement terms (sample)", "CALCULATED");
+  await settlePast(eca, "LN-ECA-0102", "SY-CBS-FX-0001");
+  await settlePast(rdf, "LN-RDF-0101", "SY-CBS-SA-0001");
+  await settlePast(tb, "TB-DOM-0103", "SY-CBS-TSA-0001");
+  // the beneficiary of the guarantee has paid its lender so far
+  for (const o of (await c.query("SELECT o.* FROM debt_obligations o WHERE o.tranche_id = $1 AND o.side = 'BORROWING' AND o.current AND o.due_date < $2", [gtA, today])).rows)
+    await c.query(`INSERT INTO debt_payments (ref, obligation_id, value_date, type, principal, interest, fees, currency, amount, created_by, note) VALUES ($1,$2,$3,'PAID',$4,$5,$6,'USD',$7,'seed','Paid by the beneficiary to its lender (sample)')`,
+      [`DPY-G-${o.id}`, o.id, o.due_date, o.principal, o.interest, o.fees, r2(Number(o.principal) + Number(o.interest) + Number(o.fees))]);
+  // the euro loan's next instalment: the lender's bill (a small difference on the interest)
+  const nb = (await c.query("SELECT * FROM debt_obligations WHERE tranche_id = $1 AND side = 'BORROWING' AND current AND due_date = $2", [ecaA, nextDue])).rows[0];
+  if (nb) await c.query("UPDATE debt_obligations SET invoice_no = 'ECA-INV-2027-0119', invoice_date = $2, billed_principal = principal, billed_interest = interest + 12.40, billed_fees = fees, billing_source = 'FILE' WHERE id = $1", [nb.id, day(today, -10)]);
+  // the public company: first instalment invoiced and paid, the second invoiced and unpaid
+  const lob = (await c.query("SELECT * FROM debt_obligations WHERE tranche_id = $1 AND side = 'LENDING' AND current AND due_date < $2 ORDER BY due_date", [glA, today])).rows;
+  for (const [n, o] of lob.entries()) {
+    await c.query("UPDATE debt_obligations SET invoice_no = $2, invoice_date = $3, billed_principal = principal, billed_interest = interest, billed_fees = fees, billing_source = 'ISSUED' WHERE id = $1",
+      [o.id, `INV-${year}-${String(n + 1).padStart(6, "0")}`, day(String(o.due_date instanceof Date ? o.due_date.toISOString() : o.due_date).slice(0, 10), -30)]);
+    await c.query("SELECT setval('debt_invoice_seq', $1)", [n + 1]);
+    const total = r2(Number(o.principal) + Number(o.interest) + Number(o.fees));
+    await c.query(`INSERT INTO debt_receivables (kind, instrument_id, obligation_id, due_date, currency, amount, received, status, transferred_by) VALUES ('LOAN_INSTALMENT',$1,$2,$3,'SYP',$4,$5,$6,'debt.mof')`,
+      [gl, o.id, o.due_date, total, n === 0 ? total : 0, n === 0 ? "RECEIVED" : "OPEN"]);
+    if (n === 0) {
+      const vd = String(o.due_date instanceof Date ? o.due_date.toISOString() : o.due_date).slice(0, 10);
+      await c.query(`INSERT INTO debt_payments (ref, obligation_id, value_date, type, principal, interest, fees, currency, amount, amount_syp, po_no, bank_account, created_by, note)
+                     VALUES ($1,$2,$3,'PAID',$4,$5,0,'SYP',$6,$6,'ADV-0001','SY-CBS-TSA-0001','seed','Repayment received before the system went live – taken on from the legacy records (sample)')`, [`DPY-L-${o.id}`, o.id, vd, o.principal, o.interest, total]);
+    }
+  }
+  // 7. a loan recorded by one officer, waiting for another to validate it
+  const dr = await ins({ no: "LN-RDF-0107", lenderNo: "RDF/SY/2026/11", kind: "BUDGET_LOAN", lender: "RDF", signed: day(today, -12), cur: "USD", amount: 25_000_000, purpose: "School reconstruction (sample)",
+    eco: "3112", term: "LONG", res: "EXTERNAL", pl: "0001-01-3324", il: "0001-01-2411", fl: "0001-01-2821", status: "DRAFT" });
+  const drA = await tr(dr, { no: "A", cur: "USD", from: day(today, 30), to: ad(36), amount: 25_000_000, rate: 1.25, first: ad(60), n: 30 });
+  await c.query("INSERT INTO debt_fees (tranche_id, name, charge, calculation, rate) VALUES ($1,'Commitment fee','COMMITMENT','PCT_UNDISBURSED_PA',0.5)", [drA]);
+  await drawdowns(dr, [[drA, ad(2), 5_000_000], [drA, ad(8), 10_000_000], [drA, ad(14), 10_000_000]]);
+
+  for (const [cat, amt] of [["EXTERNAL", 9_000_000_000], ["DOMESTIC", 5_000_000_000], ["GUARANTEES", 3_000_000_000]] as [string, number][])
+    await c.query("INSERT INTO debt_ceilings (year, category, amount_syp, law_ref, set_by) VALUES ($1,$2,$3,'Budget law – article on borrowing (SAMPLE reference)','budget.mof')", [year, cat, amt]);
+  for (let y = year - 1; y <= year + 10; y++) {
+    const g = Math.pow(1.03, y - year);
+    await c.query("INSERT INTO debt_macro (year, gdp, exports, revenue, reserves, source, set_by) VALUES ($1,$2,$3,$4,$5,$6,'debt.mof')",
+      [y, r2(20_000_000_000 * g), r2(3_000_000_000 * g), r2(3_200_000_000 * g), r2(1_500_000_000 * g),
+       y <= year ? "SAMPLE figures scaled to the demonstration portfolio – not Syria's national accounts; replace with the Central Bureau of Statistics and the Central Bank" : "SAMPLE projection (3% a year) scaled to the demonstration portfolio"]);
   }
 }

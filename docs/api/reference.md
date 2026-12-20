@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-288 operations in 28 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+347 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -89,7 +89,7 @@ Suppliers and procurements: request, tender, bids, award.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
-| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
 | `POST` | `/api/suppliers` | Register a supplier (IBAN checked) | Procurement officer |
 | `POST` | `/api/suppliers/{id}/status` | Suspend or reinstate a supplier (reason required) | Procurement officer |
 | `GET` | `/api/procurements` | Procurements in your scope | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, Treasury HQ |
@@ -333,6 +333,72 @@ Payroll runs, pay elements, variations, calendar, transfers and reports.
 | `GET` | `/api/payroll/calendar` | Payroll calendar of a year <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
 | `POST` | `/api/payroll/calendar/{period}` | Set a month's cut-off and pay date, or close it | Administrator, HR officer |
 | `GET` | `/api/payroll/channels` | Banks and wallets salaries are paid through | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+
+## Debt and aid
+
+Debt and aid management: lenders, agreements and tranches, disbursements, amounts due and bills, debt service paid through the Treasury, guarantees and calls, loans given, aid, receivables, analysis, reports, budget proposals and the external debt management system.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/debt/overview` | Debt stock, undisbursed, contingent liabilities, amounts due and the work waiting | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `GET` | `/api/debt/reference` | Ministries and the Ministry of Finance budget lines, for the debt screens | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `GET` | `/api/debt/lenders` | Lenders and their particulars | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/lenders` | Create or change a lender | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/instruments` | Agreements with disbursed and outstanding amounts (filter by kind, status) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/instruments` | Record an agreement with its tranches (to be validated by another officer) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/import` | Import agreements from a spreadsheet (one line per tranche) | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/instruments/{id}` | An agreement: tranches, changes, fees, waivers, disbursements, drawdown plan, amounts due, revisions, payment requests | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/instruments/{id}` | Change an agreement still to validate | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/tranches` | Add a tranche to an agreement still to validate | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/validate` | Validate (and sign) or cancel an agreement – never by the officer who recorded it | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/close` | Close an agreement (e.g. a guarantee released) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/drawdowns` | Revise the drawdown plan (a new revision; earlier ones are kept) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/schedule` | Recalculate the service schedule from the terms (new revision) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/aid-lines` | Budget lines financed by an aid agreement | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/instruments/{id}/calls` | Record a call on a guarantee | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/tranches/{id}/amend` | Amend a tranche: addition, cancellation, status, fee, waiver or moratorium, terms | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/tranches/{id}/obligations` | Enter an amount due by hand | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/tranches/{id}/disbursements` | Record a disbursement received (posts to the TSA or special account) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/tranches/{id}/loan-disbursement` | Request the Treasury to disburse a loan given by the government | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/obligations` | Amounts due with what is paid (from, to, side, open, government) <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/obligations/{id}/billing` | Record the lender's bill for an amount due | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/obligations/{id}/payment-request` | Prepare the payment request (funds checked and reserved) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/obligations/{id}/payments` | Record an amount rescheduled or written off (or paid by a guaranteed beneficiary) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/obligations/{id}/repayment` | Record a repayment advice from a borrower (loans given) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/billing/import` | Import a lender's billing file | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/disbursements/{id}/reverse` | Reverse a disbursement recorded in error (another officer) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/disbursements/{id}/match` | Match a disbursement to the credit on the Central Bank statement | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/bank-credits` | Credits on the bank statements not yet matched | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `GET` | `/api/debt/payment-requests` | Payment requests for debt service, calls and loans given <br><small>query: `status`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/payment-requests/{id}/decision` | Authorise and sign, or decline (Treasury HQ) | Treasury HQ |
+| `POST` | `/api/debt/payment-requests/{id}/cancel` | Withdraw a request not yet authorised | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/payment-requests/{id}/send` | Send an authorised request to the Central Bank (never paid twice) | Administrator, Treasury HQ |
+| `POST` | `/api/debt/arrears` | Register the arrears at a date | Accountant (general ledger), Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/calls` | Calls on guarantees | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/calls/{id}/verify` | Verify a call and ask the Treasury to pay, or reject it (another officer) | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/invoices` | Issue the invoices of loans given due up to a date (registered as receivables) | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/receivables` | Receivables: expected disbursements, instalments invoiced, recoveries <br><small>query: `status`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/receivables/transfer` | Transfer the drawdown plans in force to the receivables | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/aid-memo` | Aid received outside the Treasury (memorandum items) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/aid-memo` | Record aid in kind or paid directly by a donor | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/aid-assets` | Record the assets a beneficiary reports as acquired with aid | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/special-accounts` | Special accounts of loans and grants with their movements | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/special-accounts` | Open a special account (sub-account of the TSA) | Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/ceilings` | Annual borrowing ceilings | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/ceilings` | Set a borrowing ceiling from the budget law (Budget Directorate) | Budget Directorate |
+| `GET` | `/api/debt/macro` | GDP, exports, revenue and reserves used for the indicators | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/macro` | Record a year's macro figures with their source | Budget Directorate, Debt officer (Debt Management Department) |
+| `GET` | `/api/debt/proposals` | Forecasts sent to the Budget Directorate <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/proposals` | Send next year's forecasts to the Budget Directorate | Debt officer (Debt Management Department) |
+| `POST` | `/api/debt/proposals/{id}/decision` | Record a proposal in the budget or return it (Budget Directorate) | Budget Directorate |
+| `GET` | `/api/debt/reports` | The debt and aid reports and their parameters | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/debt/reports/{key}` | Run a report (on screen or ?format=csv) <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/debt/analysis/new-borrowing` | Impact of a new loan on service, stock and indicators | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `GET` | `/api/debt/analysis/sensitivity` | Sensitivity to an interest-rate rise and a depreciation (rateBp, fxPct) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `GET` | `/api/debt/query` | Datasets, fields and totals available to ad-hoc queries | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/debt/query` | Run an ad-hoc query (listed fields only; ?format=csv) <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Treasury HQ |
+| `POST` | `/api/v1/debt/instruments` | External debt management system: send agreements, plans and schedules, online or in a batch (API key, Idempotency-Key) | Anyone (no sign-in) |
+| `GET` | `/api/v1/debt/transactions` | External debt management system: disbursements and payments recorded since a date (API key) <br><small>query: `since`</small> | Anyone (no sign-in) |
 
 ## Pensions
 

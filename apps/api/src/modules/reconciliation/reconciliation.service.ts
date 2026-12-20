@@ -84,7 +84,8 @@ export async function importStatement(u: AuthUser, input: { accountId: string; d
         // salary and pension transfers settled through the same account
         const t = (await c.query(
           `SELECT ref FROM payroll_transfers WHERE end_to_end_id = $1 AND amount = $2 AND status = 'SETTLED'
-           UNION ALL SELECT ref FROM pension_transfers WHERE end_to_end_id = $1 AND amount = $2 AND status = 'SETTLED' LIMIT 1`, [e.endToEndId, e.amount])).rows[0];
+           UNION ALL SELECT ref FROM pension_transfers WHERE end_to_end_id = $1 AND amount = $2 AND status = 'SETTLED'
+           UNION ALL SELECT ref FROM debt_payment_requests WHERE end_to_end_id = $1 AND amount = $2 AND status = 'SETTLED' LIMIT 1`, [e.endToEndId, e.amount])).rows[0];
         if (t) {
           await c.query("UPDATE bank_statement_lines SET match_status = 'MATCHED', matched_transfer_ref = $2 WHERE id = $1", [ins.rows[0].id, t.ref]);
           matched++;

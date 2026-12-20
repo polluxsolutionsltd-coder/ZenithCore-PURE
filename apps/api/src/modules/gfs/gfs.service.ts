@@ -41,10 +41,13 @@ export async function loadMaps(c: Db, asOf: string): Promise<Maps> {
 export const functionOf = (maps: Maps, functional: string) => maps.FUNCTION.get(functional) ?? cofogFromNational(functional);
 
 /** Codes a budget submission uses that the bridge cannot classify (checked before it is saved). */
+/** National economic codes of financing transactions (32 loans given, 33 debt repayment): reported in the financing section, not as expense. */
+export const isFinancing = (economic: string) => /^3[23]/.test(economic ?? "");
+
 export async function unmappedCodes(c: Db, lines: { economic: string; functional: string }[], asOf: string) {
   const maps = await loadMaps(c, asOf);
   return {
-    economic: [...new Set(lines.map(l => l.economic).filter(e => !maps.EXPENSE.has(e)))],
+    economic: [...new Set(lines.map(l => l.economic).filter(e => !isFinancing(e) && !maps.EXPENSE.has(e)))],
     functional: [...new Set(lines.map(l => l.functional).filter(f => !functionOf(maps, f)))],
   };
 }
@@ -75,7 +78,7 @@ export async function bridge(u: AuthUser) {
       history: history.filter((h: any) => h.scheme === scheme && h.national_code === r.code),
     };
   };
-  const rows = [...econ.map((r: any) => row("EXPENSE", r)), ...rev.map((r: any) => row("REVENUE", r)), ...fun.map((r: any) => row("FUNCTION", r))];
+  const rows = [...econ.filter((r: any) => !isFinancing(r.code)).map((r: any) => row("EXPENSE", r)), ...rev.map((r: any) => row("REVENUE", r)), ...fun.map((r: any) => row("FUNCTION", r))];
   return { rows, unmapped: rows.filter(r => !r.gfs).length, canEdit: EDITORS.includes(u.role) };
 }
 
@@ -118,7 +121,7 @@ async function figures(year: number) {
   const from = `${year}-01-01`, to = `${year}-12-31`;
   // budget: the year's revised allotments in the national currency
   const budget = (await c.query(
-    `SELECT economic, functional, SUM(allotment)::float8 AS amount FROM budget_lines WHERE year = $1 AND currency = 'SYP' GROUP BY 1, 2`, [year])).rows;
+    `SELECT economic, functional, SUM(allotment)::float8 AS amount FROM budget_lines WHERE year = $1 AND currency = 'SYP' AND economic !~ '^3[23]' GROUP BY 1, 2`, [year])).rows;
   // spending: cash paid, from the ledger (by line where the entry has one)
   const spent = (await c.query(
     `SELECT COALESCE(b.economic, substr(l.account, 5)) AS economic, b.functional, SUM(l.debit - l.credit)::float8 AS amount
@@ -181,11 +184,33 @@ export async function cashStatement(u: AuthUser, y: any) {
   line("31", 0, LABELS.investment, nfa);
   for (const k of ["311", "312", "313", "314"]) line(k, 1);
   rows.push({ code: "CSD", level: 0, total: true, ...LABELS.surplus, budget: opBudget === null ? null : money(opBudget - nfa.budget), actual: money(rev.actual - exp.actual - nfa.actual), rate: null });
+  // financing (FP 7.1.13), from the debt register's ledger accounts: loans given (LOAN:) and the government's debt (DEBT:)
+  const fin = await financing(year);
+  rows.push({ code: "32", level: 0, ...names("32"), budget: money(fin.lendingBudget), actual: fin.assets.total, rate: null });
+  rows.push({ code: "321", level: 1, ...names("321"), budget: null, actual: fin.assets.domestic, rate: null });
+  rows.push({ code: "322", level: 1, ...names("322"), budget: null, actual: fin.assets.foreign, rate: null });
+  rows.push({ code: "33", level: 0, ...names("33"), budget: null, actual: fin.liabilities.total, rate: null });
+  rows.push({ code: "331", level: 1, ...names("331"), budget: null, actual: fin.liabilities.domestic, rate: null });
+  rows.push({ code: "332", level: 1, ...names("332"), budget: null, actual: fin.liabilities.foreign, rate: null });
   return {
     year, basis: "cash", rows,
     unmapped: { expense: money(unmappedExp.actual), expenseBudget: money(unmappedExp.budget), revenue: money([...f.unmapped.revenue.values()].reduce((s, c) => s + c.actual, 0)) },
     revenueBudgetFrom: f.framework ? "framework" : null,
   };
+}
+
+/** Net acquisition of financial assets and net incurrence of liabilities in a year (cash), by residency of the counterpart. */
+async function financing(year: number) {
+  const c = db(), from = `${year}-01-01`, to = `${year}-12-31`;
+  const rows = (await c.query(
+    `SELECT split_part(l.account, ':', 1) AS kind, COALESCE(i.residency, 'DOMESTIC') AS residency, SUM(l.debit - l.credit)::float8 AS net
+       FROM ledger_entries l LEFT JOIN debt_instruments i ON i.borrower_no = split_part(l.account, ':', 2)
+      WHERE (l.account LIKE 'DEBT:%' OR l.account LIKE 'LOAN:%') AND l.value_date BETWEEN $1 AND $2 AND l.source NOT IN ('year_end','opening_balance') GROUP BY 1, 2`, [from, to])).rows;
+  const get = (kind: string, res: string) => rows.filter((r: any) => r.kind === kind && r.residency === res).reduce((s: number, r: any) => s + r.net, 0);
+  const lendingBudget = Number((await c.query("SELECT COALESCE(SUM(allotment),0)::float8 AS n FROM budget_lines WHERE year = $1 AND economic LIKE '32%' AND currency = 'SYP'", [year])).rows[0].n);
+  // assets: debit = acquired; liabilities: credit = incurred
+  const a = { domestic: money(get("LOAN", "DOMESTIC")), foreign: money(get("LOAN", "EXTERNAL")) }, l = { domestic: money(-get("DEBT", "DOMESTIC")), foreign: money(-get("DEBT", "EXTERNAL")) };
+  return { assets: { ...a, total: money(a.domestic + a.foreign) }, liabilities: { ...l, total: money(l.domestic + l.foreign) }, lendingBudget };
 }
 
 /** Expense and investment by GFS economic classification, every level. */

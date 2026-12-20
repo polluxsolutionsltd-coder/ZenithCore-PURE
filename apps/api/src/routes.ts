@@ -24,6 +24,9 @@ import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, l
 import { addStation, decideCase, employeeBiometrics, ingestEnrolment, ingestVerification, listCases, listStations, overview as biometricOverview, recentActivity as biometricActivity, recordManual, setStationActive } from "./modules/biometrics/biometrics.service.js";
 import { simulateStation } from "./modules/biometrics/station.sim.js";
 import * as pensions from "./modules/pensions/pensions.service.js";
+import * as debtReg from "./modules/debt/debt.register.js";
+import * as debt from "./modules/debt/debt.service.js";
+import * as debtRep from "./modules/debt/debt.reports.js";
 import * as revenue from "./modules/revenue/revenue.service.js";
 import * as revenueSetup from "./modules/revenue/revenue.setup.js";
 import { reportList as revenueReportList, runReport as revenueReport } from "./modules/revenue/revenue.reports.js";
@@ -338,6 +341,78 @@ export function buildRoutes(): Router {
       run: async (): Promise<any> => ({ status: 200, body: await revenue.importPaymentOrders(client.id, { ...ctx.body, raw: JSON.stringify(ctx.body) }, "PAYMENT_SYSTEM", ctx.correlationId), businessRef: ctx.body?.bankCode }),
     });
     send(ctx.res, out.status, out.body);
+  }, { auth: false });
+
+  // FMIS 6 – debt and aid management
+  r.get("/api/debt/overview", ctx => debtRep.overview(ctx.user!));
+  r.get("/api/debt/reference", ctx => debtReg.reference(ctx.user!));
+  r.get("/api/debt/lenders", ctx => debtReg.listLenders(ctx.user!));
+  r.post("/api/debt/lenders", ctx => debtReg.saveLender(ctx.user!, ctx.body));
+  r.get("/api/debt/instruments", ctx => debtReg.listInstruments(ctx.user!, ctx.query));
+  r.post("/api/debt/instruments", ctx => debtReg.createInstrument(ctx.user!, ctx.body));
+  r.post("/api/debt/instruments/import", ctx => debtReg.importInstruments(ctx.user!, ctx.body));
+  r.get("/api/debt/instruments/:id", ctx => debtReg.getInstrument(ctx.user!, id(ctx.params.id)));
+  r.post("/api/debt/instruments/:id", ctx => debtReg.updateInstrument(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/tranches", ctx => debtReg.addTranche(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/validate", ctx => debtReg.validateInstrument(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/close", ctx => debtReg.closeInstrument(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/drawdowns", ctx => debtReg.saveDrawdowns(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/schedule", ctx => debtReg.regenerate(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/aid-lines", ctx => debtReg.setAidLines(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/instruments/:id/calls", ctx => debt.recordCall(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/tranches/:id/amend", ctx => debtReg.amendTranche(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/tranches/:id/obligations", ctx => debtReg.addObligation(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/tranches/:id/disbursements", ctx => debt.recordDisbursement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/tranches/:id/loan-disbursement", ctx => debt.requestLoanDisbursement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/debt/obligations", async ctx => { const rows = await debtReg.listObligations(ctx.user!, ctx.query); return maybeCsv(ctx, rows, "debt-obligations", rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  r.post("/api/debt/obligations/:id/billing", ctx => debtReg.recordBilling(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/obligations/:id/payment-request", ctx => debt.requestPayment(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/obligations/:id/payments", ctx => debt.recordPayment(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/obligations/:id/repayment", ctx => debt.recordRepayment(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/billing/import", ctx => debtReg.importBilling(ctx.user!, ctx.body));
+  r.post("/api/debt/disbursements/:id/reverse", ctx => debt.reverseDisbursement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/disbursements/:id/match", ctx => debt.matchDisbursement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/debt/bank-credits", ctx => debt.unmatchedCredits(ctx.user!));
+  r.get("/api/debt/payment-requests", ctx => debt.listRequests(ctx.user!, ctx.query.get("status") ?? undefined));
+  r.post("/api/debt/payment-requests/:id/decision", ctx => debt.decideRequest(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/payment-requests/:id/cancel", ctx => debt.cancelRequest(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/payment-requests/:id/send", ctx => debt.sendRequest(ctx.user!, id(ctx.params.id), ctx.correlationId));
+  r.post("/api/debt/arrears", ctx => debt.registerArrears(ctx.user!, ctx.body));
+  r.get("/api/debt/calls", ctx => debt.listCalls(ctx.user!));
+  r.post("/api/debt/calls/:id/verify", ctx => debt.verifyCall(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/debt/invoices", ctx => debt.issueInvoices(ctx.user!, ctx.body));
+  r.get("/api/debt/receivables", ctx => debt.listReceivables(ctx.user!, ctx.query.get("status") ?? undefined));
+  r.post("/api/debt/receivables/transfer", ctx => debt.transferSchedules(ctx.user!, ctx.body));
+  r.get("/api/debt/aid-memo", ctx => debtReg.listMemoItems(ctx.user!));
+  r.post("/api/debt/aid-memo", ctx => debtReg.addMemoItem(ctx.user!, ctx.body));
+  r.post("/api/debt/aid-assets", ctx => debtReg.reportAidAssets(ctx.user!, ctx.body));
+  r.get("/api/debt/special-accounts", ctx => debtReg.specialAccounts(ctx.user!));
+  r.post("/api/debt/special-accounts", ctx => debtReg.openSpecialAccount(ctx.user!, ctx.body));
+  r.get("/api/debt/ceilings", ctx => debtReg.listCeilings(ctx.user!));
+  r.post("/api/debt/ceilings", ctx => debtReg.setCeiling(ctx.user!, ctx.body));
+  r.get("/api/debt/macro", ctx => debtReg.listMacro(ctx.user!));
+  r.post("/api/debt/macro", ctx => debtReg.setMacro(ctx.user!, ctx.body));
+  r.get("/api/debt/proposals", ctx => debt.listProposals(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+  r.post("/api/debt/proposals", ctx => debt.sendProposals(ctx.user!, ctx.body, debtRep.budgetForecast));
+  r.post("/api/debt/proposals/:id/decision", ctx => debt.decideProposal(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/debt/reports", () => debtRep.reportList());
+  r.get("/api/debt/reports/:key", async ctx => { const rows = await debtRep.runReport(ctx.user!, ctx.params.key, ctx.query); return maybeCsv(ctx, rows, `debt-${ctx.params.key}`, rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  r.post("/api/debt/analysis/new-borrowing", ctx => debtRep.newBorrowing(ctx.user!, ctx.body));
+  r.get("/api/debt/analysis/sensitivity", ctx => debtRep.sensitivity(ctx.user!, ctx.query));
+  r.get("/api/debt/query", () => debtRep.queryCatalogue());
+  r.post("/api/debt/query", async ctx => { const rows = await debtRep.adHocQuery(ctx.user!, ctx.body); return maybeCsv(ctx, rows, "debt-query", rows.length ? Object.keys(rows[0]) : ["empty"]); });
+  // the external debt management system (DMFAS at the Ministry or the Central Bank): online and batch, API key
+  r.post("/api/v1/debt/instruments", async ctx => {
+    const client = await clientFromKey(ctx.req, "debt.write");
+    const out = await idempotentInbound({
+      client, msgType: "debt.instruments", key: ctx.req.headers["idempotency-key"] as string | undefined, body: ctx.body, correlationId: ctx.correlationId, res: ctx.res,
+      run: async (): Promise<any> => ({ status: 200, body: await debtReg.inboundFromDms(client.id, ctx.body), businessRef: ctx.body?.instrument?.externalRef ?? `batch:${ctx.body?.instruments?.length ?? 0}` }),
+    });
+    send(ctx.res, out.status, out.body);
+  }, { auth: false });
+  r.get("/api/v1/debt/transactions", async ctx => {
+    await clientFromKey(ctx.req, "debt.read");
+    return debt.transactionsSince(ctx.query.get("since") ?? "");
   }, { auth: false });
 
   // GRP 8 – pensions

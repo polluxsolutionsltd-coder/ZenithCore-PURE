@@ -16,10 +16,11 @@ What each role does in ZenithCore, step by step. This guide is generated from th
 10. Stores and assets officer (ministry)
 11. HR and payroll officer
 12. Pension officer (Ministry of Finance)
-13. Revenue officer (cashier)
-14. Citizen's Budget Helpdesk
-15. System administrator
-16. Auditor
+13. Debt officer (Debt Management Department)
+14. Revenue officer (cashier)
+15. Citizen's Budget Helpdesk
+16. System administrator
+17. Auditor
 
 ## For everyone
 
@@ -305,6 +306,22 @@ You verify pension cases and run the monthly payment of civil service pensions.
 1. Under “Monthly runs”, choose the month and “Calculate run”: pensioners without a recent proof of life, suspended ones and those with no account are listed with the reason.
 2. Record life certificates, deaths and overpayments on the pensioner's page; a death turns later payments into an overpayment to recover.
 3. Treasury HQ approves the run and sends the transfers.
+
+## Debt officer (Debt Management Department)
+
+You keep the register of the government's loans, guarantees, grants and loans given, and prepare their payments and forecasts.
+
+### Recording and validating an agreement
+
+1. Open “Debt and aid”, tab “Register”, and choose “Record an agreement”: the kind, the lender, the amounts and currency, the budget lines, and the terms of the first tranche.
+2. A second officer opens the agreement and chooses “Validate”; you cannot validate an agreement you recorded. The service schedule is then calculated from the terms.
+3. Record each disbursement on its tranche; amend a tranche (addition, cancellation, plan) with a reason – every revision is kept.
+
+### Paying debt service
+
+1. Under “Debt service”, record the lender's bill on the amount due (or import the billing file); the difference with the calculation is shown.
+2. Choose “Prepare the payment request”: funds are checked and reserved on the principal, interest and fees lines.
+3. Treasury HQ authorises and signs it, then sends it to the Central Bank; settlement posts to the ledger and records the payment on the amount due.
 
 ## Revenue officer (cashier)
 

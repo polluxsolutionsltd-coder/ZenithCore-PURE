@@ -61,7 +61,7 @@ export function createSandbox(opts: SandboxOptions = {}) {
     }
     const fault = takeFault();
     const p: Payment = { msgId: t.msgId, endToEndId: t.endToEndId, amount: t.amount, currency: t.currency, account: t.debtorAccount, creditorIban: t.creditorIban, creditorName: t.creditorName, status: "ACSC" };
-    if (!["SYP", "USD"].includes(t.currency)) { p.status = "RJCT"; p.reason = "AM03"; } // SYP and the donor currency only
+    if (!["SYP", "USD", "EUR", "GBP", "SAR", "AED", "KWD", "CNY"].includes(t.currency)) { p.status = "RJCT"; p.reason = "AM03"; } // SYP and the currencies the Treasury pays in
     else if (!ibanValid(t.creditorIban)) { p.status = "RJCT"; p.reason = "AC01"; }
     else if (fault === "reject") { p.status = "RJCT"; p.reason = "AC04"; }
     if (p.status === "ACSC") { p.settledAt = new Date().toISOString(); p.bookingDate = today(); }

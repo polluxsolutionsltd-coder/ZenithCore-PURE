@@ -13,6 +13,7 @@ import { AuditWorkspace, ChangePassword, DelegationsPage, ReportsPage, UsersPage
 import { HelpdeskPage, ReceiptsPage } from "./pages/Services";
 import { PayrollPage } from "./pages/Payroll";
 import { PensionsPage } from "./pages/Pensions";
+import { DebtPage } from "./pages/Debt";
 import { RevenuePage } from "./pages/Revenue";
 import { PublicPortal } from "./pages/Public";
 import { DataLoadPage, VirementsPage } from "./pages/Syria";
@@ -79,6 +80,7 @@ function App() {
   else if (route === "/inbox" && me.role === "PROCUREMENT_OFFICER") page = <ProcurementPage role={me.role} />;
   else if (route === "/inbox" && me.role === "STORES_OFFICER") page = <AssetsPage role={me.role} />;
   else if (route === "/inbox" && me.role === "PENSION_OFFICER") page = <PensionsPage role={me.role} />;
+  else if (route === "/inbox" && me.role === "DEBT_OFFICER") page = <DebtPage role={me.role} />;
   else if (assetMatch) page = <AssetsPage key={route} role={me.role} tab={assetMatch[1] as any} />;
   else if (fsMatch) page = <StatementsPage key={route} role={me.role} tab={fsMatch[1] as any} />;
   else if (route === "/contracts") page = <ContractsPage role={me.role} />;
@@ -101,6 +103,7 @@ function App() {
   else if (route === "/helpdesk") page = <HelpdeskPage canAnswer={me.role === "HELPDESK"} />;
   else if (route === "/payroll") page = <PayrollPage role={me.role} />;
   else if (route === "/pensions") page = <PensionsPage role={me.role} />;
+  else if (route === "/debt") page = <DebtPage role={me.role} />;
   else if (route === "/revenue") page = <RevenuePage role={me.role} />;
   else if (route === "/password") page = <ChangePassword onDone={() => { window.location.hash = "/inbox"; }} />;
   else if (route === "/virements") page = <VirementsPage role={me.role} />;
