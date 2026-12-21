@@ -20,7 +20,7 @@ services:
       retries: 20
 
   api:
-    build: .
+    build: { context: ., args: { GIT_SHA: "${GIT_SHA:-dev}" } }
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://zc:zc@db:5432/zenithcore
@@ -37,7 +37,7 @@ services:
 
   cbs:
     # Central Bank of Syria payment sandbox (simulation for testing and demonstration only)
-    build: .
+    build: { context: ., args: { GIT_SHA: "${GIT_SHA:-dev}" } }
     restart: unless-stopped
     command: ["npm", "run", "start:cbs"]
     ports: ["8090:8090"]

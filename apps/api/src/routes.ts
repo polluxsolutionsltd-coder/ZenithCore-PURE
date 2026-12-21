@@ -71,7 +71,7 @@ const id = (s: string) => { const n = Number(s); if (!Number.isInteger(n) || n <
 export function buildRoutes(): Router {
   const r = new Router();
 
-  r.get("/api/health", () => ({ ok: true, product: "ZenithCore FMIS", version: process.env.npm_package_version ?? "4.0.0-dev" }), { auth: false });
+  r.get("/api/health", () => ({ ok: true, product: "ZenithCore FMIS", version: process.env.npm_package_version ?? "4.0.0-dev", build: process.env.GIT_SHA ?? "dev" }), { auth: false });
 
   // Auth
   r.post("/api/auth/login", ctx => login(ctx.body.username, ctx.body.password), { auth: false });

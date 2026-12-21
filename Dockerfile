@@ -10,6 +10,9 @@ COPY package*.json ./
 RUN npm install --no-audit --no-fund && npm cache clean --force
 
 COPY . .
+# the commit this image was built from (shown in the footer and /api/health)
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
 RUN npm run build:web \
  && mkdir -p /app/backups \
  && chown -R node:node /app/backups

@@ -33,7 +33,10 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathna
   if (!file.startsWith(WEB_DIST)) { res.writeHead(400); return res.end(); }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB_DIST, "index.html");
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end("Web app not built. Run: npm run build:web"); }
-  res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream", "x-content-type-options": "nosniff" });
+  // the page and the app script are always revalidated, so a browser never keeps an old version after an update
+  const ext = path.extname(file);
+  res.writeHead(200, { "content-type": MIME[ext] ?? "application/octet-stream", "x-content-type-options": "nosniff",
+    "cache-control": [".html", ".js", ".css", ".json"].includes(ext) ? "no-cache" : "public, max-age=86400" });
   fs.createReadStream(file).pipe(res);
 }
 

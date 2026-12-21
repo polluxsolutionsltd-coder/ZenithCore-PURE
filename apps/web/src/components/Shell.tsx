@@ -59,6 +59,8 @@ function Notifications() {
 
 export function Shell({ me, route, onLogout, children }: { me: Me; route: string; onLogout: () => void; children: React.ReactNode }) {
   const { t, lang, setLang, name } = useI18n();
+  const [build, setBuild] = useState<string | null>(null);
+  useEffect(() => { get<any>("/api/health").then(h => setBuild(h.build ?? null)).catch(() => undefined); }, []);
   const links: [string, string, boolean][] = [
     ["/inbox", "nav.inbox", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/documents", "nav.requests", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
@@ -130,7 +132,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
       </header>
       {!online && <div className="offline-banner" role="status">{t("offline.banner")}</div>}
       <main id="main" className="wrap main" tabIndex={-1}>{children}</main>
-      <footer className="wrap foot"><img src="logo-mark.png" alt="" width={18} height={17} /> <span dir="ltr">ZenithCore FMIS 4.0</span> · Millenium Instrumentation Ltd · <span className="chip quiet">{t("app.sample")}</span></footer>
+      <footer className="wrap foot"><img src="logo-mark.png" alt="" width={18} height={17} /> <span dir="ltr">ZenithCore FMIS 4.0{build && build !== "dev" ? ` · build ${build}` : ""}</span> · Millenium Instrumentation Ltd · <span className="chip quiet">{t("app.sample")}</span></footer>
     </div>
   );
 }
