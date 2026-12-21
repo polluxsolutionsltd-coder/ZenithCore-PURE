@@ -1,10 +1,10 @@
 /* ZenithCore FMIS service worker: keeps the application shell available when
    the connection drops. API calls are never cached (always fresh, or they fail
    and the page queues the work). */
-const SHELL = "zc-shell-v5";
+const SHELL = "zc-shell-v6";
 const FILES = ["./", "index.html", "app.js", "styles.css", "logo.png", "logo-mark.png", "favicon-32.png",
   "IBMPlexSansArabic-Regular.woff2", "IBMPlexSansArabic-Medium.woff2", "IBMPlexSansArabic-SemiBold.woff2", "IBMPlexSansArabic-Bold.woff2",
-  "ReadexPro-SemiBold.woff", "ReadexPro-Bold.woff"];
+  "ReadexPro-SemiBold.woff", "ReadexPro-Bold.woff", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

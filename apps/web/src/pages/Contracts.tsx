@@ -11,7 +11,7 @@ import React, { useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, go, useAsync } from "../components/common";
-import { downloadCsv } from "./Governance";
+import { ExportMenu } from "./Governance";
 
 const tone = (s: string) => ["ACTIVE", "ACCEPTED", "VALID", "APPROVED", "CLOSED"].includes(s) ? "ok" : ["TERMINATED", "CANCELLED", "REJECTED", "CALLED"].includes(s) ? "bad" : s === "RELEASED" ? "quiet" : "warn";
 const KINDS = ["WORKS", "GOODS", "SERVICES", "CONSULTING"];
@@ -55,7 +55,7 @@ export function ContractsPage({ role }: { role: string }) {
           {[["open", "ct.f_open"], ["CLOSED", "ct.f_closed"], ["TERMINATED", "ct.f_terminated"], ["", "ct.f_all"]].map(([k, l]) =>
             <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{t(l)}</button>)}
         </div>
-        <button className="btn" onClick={() => downloadCsv(`/api/contracts${filter ? `?status=${filter}` : ""}`, "contracts.csv")}>{t("gfs.csv")}</button>
+        <ExportMenu path={`/api/contracts${filter ? `?status=${filter}` : ""}`} name="contracts" />
       </div>
       <ErrorNote error={list.error} />
       {!list.data ? <Loading /> : !list.data.length ? <p className="muted">{t("common.none")}</p> : (

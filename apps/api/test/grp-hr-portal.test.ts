@@ -67,8 +67,10 @@ test("leave filed by the official goes to the line manager, then the ministry", 
   assert.ok(team.leave.some((l: any) => l.id === r.body.id && l.manager_status === "PENDING"));
   // another manager's official cannot be endorsed
   assert.equal((await (await app.as("emp.00003")).post(`/api/portal/team/leave/${r.body.id}/endorse`, { decision: "endorse" })).status, 403);
-  assert.equal((await mgr.post(`/api/portal/team/leave/${r.body.id}/endorse`, { decision: "endorse" })).body.managerStatus, "ENDORSED");
-  assert.equal((await min.post(`/api/hr/leave/${r.body.id}/decision`, { decision: "approve" })).body.status, "APPROVED");
+  // one day of administrative leave: the line manager's approval is enough (RFP 3.10.6)
+  const end = (await mgr.post(`/api/portal/team/leave/${r.body.id}/endorse`, { decision: "endorse" })).body;
+  assert.deepEqual([end.managerStatus, end.status], ["ENDORSED", "APPROVED"]);
+  assert.equal((await min.post(`/api/hr/leave/${r.body.id}/decision`, { decision: "approve" })).body.error, "hr.already_decided");
   // the manager files leave for a member of the team; refuses another with a reason
   const by = await mgr.post("/api/portal/leave", { kind: "ANNUAL", from: workday(60), to: workday(60), employeeNo: "EMP-00005" });
   assert.equal(by.status, 200, JSON.stringify(by.body)); assert.equal(by.body.withManager, false);

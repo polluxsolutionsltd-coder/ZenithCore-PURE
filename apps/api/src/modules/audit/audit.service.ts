@@ -1,4 +1,5 @@
 import { Db, db } from "../../db/index.js";
+import { currentContext } from "../../lib/context.js";
 import { canonical, sha256 } from "../../lib/security.js";
 
 const GENESIS = "0".repeat(64);
@@ -39,7 +40,9 @@ async function append(c: Db, rows: Pending[]) {
  * for that moment; they commit or roll back with the rest of the transaction either way.
  */
 export async function audit(c: Db, e: AuditEntry) {
-  const row: Pending = { ts: new Date().toISOString(), actor: e.actor, action: e.action, entity: e.entity, entity_id: String(e.entityId), data: e.data ?? {} };
+  // an item captured offline is recorded with its flag, original time, device and client reference (RFP 2.18.5)
+  const off = currentContext()?.offline;
+  const row: Pending = { ts: new Date().toISOString(), actor: e.actor, action: e.action, entity: e.entity, entity_id: String(e.entityId), data: off ? { ...(e.data ?? {}), offline: off } : e.data ?? {} };
   const hook = (c as any).beforeCommit as ((h: () => Promise<void>) => void) | undefined;
   if (!hook) return append(c, [row]);
   const queue: Pending[] = (c as any).auditQueue ??= [];

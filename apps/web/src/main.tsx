@@ -30,7 +30,7 @@ import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
 import { EnrolMfa, SecurityPage } from "./pages/Security";
 import { PortalPage } from "./pages/Portal";
-import { registerServiceWorker, syncOutbox } from "./offline";
+import { purgeOffline, registerServiceWorker, setOfflineUser, syncOutbox } from "./offline";
 
 function useRoute() {
   const read = () => window.location.hash.replace(/^#/, "") || "/inbox";
@@ -50,7 +50,13 @@ function App() {
 
   const loadMe = () => {
     if (!session.token) { setMe(null); setChecking(false); return; }
-    get<Me>("/api/me").then(setMe).catch(() => setMe(null)).finally(() => setChecking(false));
+    // a read-only role (RFP 2.1.7) sees the screens of the role it reads as
+    get<Me>("/api/me").then(async m => {
+      // the encrypted offline store belongs to the signed-in user (RFP 2.18.4)
+      await setOfflineUser(m).catch(() => undefined);
+      setMe(m.read_as ? { ...m, real_role: m.role, role: m.read_as } : m);
+      syncOutbox();
+    }).catch(() => setMe(null)).finally(() => setChecking(false));
   };
   useEffect(() => {
     loadMe();
@@ -65,7 +71,7 @@ function App() {
   if (session.mustEnroll) return <Shell me={me} route={route} onLogout={() => { session.mustEnroll = false; session.token = null; setMe(null); }}><EnrolMfa onDone={() => { session.mustEnroll = false; loadMe(); window.location.hash = "/inbox"; }} /></Shell>;
   if (session.mustChange) return <Shell me={me} route={route} onLogout={() => { session.mustChange = false; session.token = null; setMe(null); }}><ChangePassword onDone={() => { session.mustChange = false; loadMe(); }} /></Shell>;
 
-  const logout = () => { session.token = null; session.mustChange = false; session.mustEnroll = false; setMe(null); window.location.hash = "/inbox"; };
+  const logout = () => { purgeOffline(); session.token = null; session.mustChange = false; session.mustEnroll = false; setMe(null); window.location.hash = "/inbox"; };
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
   const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
   const mtefMatch = /^\/budget-prep\/mtef\/(\d+)$/.exec(route);
@@ -77,6 +83,8 @@ function App() {
   const procMatch = /^\/procurement(?:\/(procurements|commitments|suppliers))?$/.exec(route);
   let page: React.ReactNode;
   if ((route === "/inbox" || route === "/portal") && me.role === "EMPLOYEE") page = <PortalPage me={me} />;
+  else if (route === "/inbox" && me.read_paths) page = <DebtPage role={me.role} />;
+  else if (route === "/inbox" && me.real_role) page = <Dashboard />;
   else if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
   else if (route === "/inbox" && me.role === "ACCOUNTANT") page = <LedgerPage role={me.role} />;
   else if (route === "/inbox" && me.role === "PROCUREMENT_OFFICER") page = <ProcurementPage role={me.role} />;
@@ -120,12 +128,11 @@ function App() {
   else if (route === "/rules") page = <RulesPage canEdit={me.role === "ADMIN"} />;
   else if (route === "/payments") page = <PaymentsPage />;
   else if (route === "/reconciliation") page = <ReconciliationPage canEdit={["TREASURY_HQ", "ADMIN"].includes(me.role)} />;
-  else if (route === "/integration") page = <IntegrationPage canRetry={["TREASURY_HQ", "ADMIN"].includes(me.role)} />;
+  else if (route === "/integration") page = <IntegrationPage canRetry={["TREASURY_HQ", "ADMIN"].includes(me.role)} canRotate={me.role === "ADMIN"} />;
   else page = <DocumentList scope="inbox" />;
 
   return <Shell me={me} route={route} onLogout={logout}>{page}</Shell>;
 }
 
 registerServiceWorker();
-syncOutbox();
 createRoot(document.getElementById("root")!).render(<I18nProvider><App /></I18nProvider>);

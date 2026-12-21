@@ -64,7 +64,7 @@ function streams(pdf: Buffer): string {
 const hexOf = (s: string) => { const b = Buffer.from(s, "utf16le"); b.swap16(); return b.toString("hex").toUpperCase(); };
 function wellFormed(pdf: Buffer) {
   const s = pdf.toString("latin1");
-  assert.ok(s.startsWith("%PDF-1.7") && s.trimEnd().endsWith("%%EOF"));
+  assert.ok(s.startsWith("%PDF-1.4") && s.trimEnd().endsWith("%%EOF"), "PDF/A-1b is PDF 1.4");
   const start = Number(/startxref\n(\d+)/.exec(s)![1]);
   assert.ok(s.slice(start).startsWith("xref"), "startxref points at the table");
   const offs = [...s.slice(start).matchAll(/^(\d{10}) 00000 n $/gm)].map(m => Number(m[1]));

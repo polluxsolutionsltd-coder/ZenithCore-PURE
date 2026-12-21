@@ -203,7 +203,7 @@ export function ReconciliationPage({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-export function IntegrationPage({ canRetry }: { canRetry: boolean }) {
+export function IntegrationPage({ canRetry, canRotate = false }: { canRetry: boolean; canRotate?: boolean }) {
   const { t, date } = useI18n();
   const [filter, setFilter] = useState({ partner: "", status: "" });
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
@@ -221,6 +221,8 @@ export function IntegrationPage({ canRetry }: { canRetry: boolean }) {
       <h1>{t("int.title")}</h1>
       <p className="muted">{t("int.subtitle")}</p>
       {sum.data && <div className={`note ${sum.data.deadLetters ? "bad" : "ok"}`} role="status">{sum.data.deadLetters ? t("int.dead", { n: sum.data.deadLetters }) : t("int.no_dead")}</div>}
+      <ApiClients canRotate={canRotate} />
+      <OfflineSync />
       <div className="ctrl">
         <select aria-label={t("int.partner")} value={filter.partner} onChange={e => setFilter({ ...filter, partner: e.target.value })}>
           <option value="">{t("pay.all")}</option><option value="CBS">CBS</option><option value="MOAD">MoAD</option>
@@ -273,4 +275,59 @@ function pretty(s: string | null) {
   if (!s) return "—";
   if (s.trim().startsWith("{") || s.trim().startsWith("[")) { try { return JSON.stringify(JSON.parse(s), null, 2); } catch { /* fall through */ } }
   return s.replace(/></g, ">\n<");
+}
+
+/** RFP 2.17.3: interface clients, key age and rotation (OAuth 2.0 client credentials or API key), client certificates. */
+function ApiClients({ canRotate }: { canRotate: boolean }) {
+  const { t, date } = useI18n();
+  const list = useAsync(() => get<any[]>("/api/integration/clients"), []);
+  const [shown, setShown] = useState<{ id: string; key: string; until: string } | null>(null);
+  const [error, setError] = useState<any>(null);
+  const rotate = (id: string) => { setError(null); setShown(null); post<any>(`/api/integration/clients/${id}/rotate`, {}).then(r => { setShown({ id, key: r.key, until: r.previousKeyValidUntil }); list.reload(); }).catch(setError); };
+  return (
+    <details className="panel" data-testid="api-clients"><summary>{t("int.clients")}</summary>
+      <p className="small muted">{t("int.clients_help")}</p>
+      <ErrorNote error={error || list.error} />
+      {shown && <div className="note ok" role="status">{t("int.new_key", { id: shown.id, until: date(shown.until) })} <b className="mono" dir="ltr">{shown.key}</b></div>}
+      <div className="tbl" tabIndex={0} role="region" aria-label={t("int.clients")}><table>
+        <thead><tr><th>{t("int.client")}</th><th>{t("int.scopes")}</th><th className="n">{t("int.key_version")}</th><th>{t("int.rotated")}</th><th>{t("int.certificate")}</th><th></th></tr></thead>
+        <tbody>{(list.data ?? []).map(c => <tr key={c.id}>
+          <td><b className="mono">{c.id}</b> · {c.name}</td><td className="mono small" dir="ltr">{c.scopes.join(" ")}</td><td className="n">{c.key_version}</td>
+          <td>{date(c.key_rotated_at)} {c.rotation_due ? <span className="chip bad">{t("int.rotation_due")}</span> : <span className="small muted">{t("int.rotate_by", { date: date(c.rotate_by) })}</span>}</td>
+          <td>{c.certificate_registered ? t("int.cert_yes") : "—"}</td>
+          <td>{canRotate && <button className="btn" onClick={() => rotate(c.id)}>{t("int.rotate")}</button>}</td></tr>)}</tbody>
+      </table></div>
+    </details>
+  );
+}
+
+/** RFP 2.18.2–2.18.3: devices working offline, their queues, and the exception queue with both versions. */
+export function OfflineSync() {
+  const { t, date } = useI18n();
+  const st = useAsync(() => get<any>("/api/offline/status"), []);
+  const [note, setNote] = useState<Record<number, string>>({});
+  const [error, setError] = useState<any>(null);
+  const decide = (id: number, decision: string) => { setError(null); post(`/api/offline/exceptions/${id}/decision`, { decision, note: note[id] ?? "" }).then(() => st.reload()).catch(setError); };
+  if (!st.data) return <ErrorNote error={st.error} />;
+  const d = st.data;
+  return (
+    <details className="panel" data-testid="offline-sync" open={d.totals.overdue > 0 || d.totals.openExceptions > 0}><summary>{t("osync.title")} · {t("osync.totals", { pending: d.totals.pending, overdue: d.totals.overdue, open: d.totals.openExceptions })}</summary>
+      <p className="small muted">{t("osync.help", { n: d.syncEveryMinutes })}</p>
+      <ErrorNote error={error} />
+      <div className="tbl" tabIndex={0} role="region" aria-label={t("osync.devices")}><table>
+        <thead><tr><th>{t("osync.user")}</th><th>{t("osync.device")}</th><th className="n">{t("osync.pending")}</th><th>{t("osync.oldest")}</th><th>{t("osync.last_sync")}</th><th className="n">{t("osync.sent")}</th><th className="n">{t("osync.failed")}</th></tr></thead>
+        <tbody>{d.devices.map((x: any) => <tr key={x.user_id + x.device_id}><td className="mono">{x.username}</td><td className="mono small" dir="ltr">{x.device_id.slice(0, 14)}</td><td className="n">{x.pending}</td>
+          <td>{x.oldest_queued_at ? date(x.oldest_queued_at) : "—"}</td><td>{date(x.last_sync_at)} {x.overdue && <span className="chip bad">{t("osync.overdue")}</span>}</td><td className="n">{x.sent_total}</td><td className="n">{x.failed_total}</td></tr>)}</tbody>
+      </table></div>
+      <div className="eyebrow">{t("osync.exceptions")}</div>
+      {d.exceptions.length === 0 ? <p className="muted small">{t("common.none")}</p> : <div className="tbl" tabIndex={0} role="region" aria-label={t("osync.exceptions")}><table>
+        <thead><tr><th>{t("osync.user")}</th><th>{t("osync.captured")}</th><th>{t("osync.what")}</th><th>{t("osync.offline_version")}</th><th>{t("osync.server_version")}</th><th>{t("osync.reason")}</th><th>{t("pay.status")}</th><th></th></tr></thead>
+        <tbody>{d.exceptions.map((e: any) => <tr key={e.id}><td className="mono">{e.username}</td><td>{date(e.captured_at)}</td><td className="mono small" dir="ltr">{e.path}</td>
+          <td className="mono small" dir="ltr">{JSON.stringify(e.body).slice(0, 120)}</td><td className="mono small" dir="ltr">{e.server_version ? JSON.stringify(e.server_version).slice(0, 120) : "—"}</td>
+          <td className="small">{t(`osync.r_${e.reason}`)} · {t(`error.${e.error}`, {})}</td><td>{t(`osync.s_${e.status}`)}{e.note ? ` · ${e.note}` : ""}</td>
+          <td>{e.actions.length > 0 && <div className="ctrl"><input aria-label={t("osync.note")} placeholder={t("osync.note")} value={note[e.id] ?? ""} onChange={ev => setNote({ ...note, [e.id]: ev.target.value })} />
+            <button className="btn" onClick={() => decide(e.id, "resolve")}>{t("osync.resolve")}</button><button className="btn" onClick={() => decide(e.id, "drop")}>{t("osync.drop")}</button></div>}</td></tr>)}</tbody>
+      </table></div>}
+    </details>
+  );
 }

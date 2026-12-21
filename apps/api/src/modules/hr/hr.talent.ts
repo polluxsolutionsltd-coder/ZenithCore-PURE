@@ -23,6 +23,7 @@ import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/h
 import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { getRule } from "../rules/rules.service.js";
+import { adminEntitlement, kindsOf, overdueSteps } from "./hr.leave.js";
 import { submitAction } from "./hr.service.js";
 
 const READERS = ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"];
@@ -588,6 +589,12 @@ export async function runLeaveAlerts(c: Db = db()) {
     const fresh = (await c.query("INSERT INTO hr_alerts (kind, employee_no, due_date, ministry_id) VALUES ('LEAVE_RETURN',$1,$2,$3) ON CONFLICT DO NOTHING RETURNING id", [r.employee_no, r.to_date, r.ministry_id])).rows.length;
     if (fresh) { await notify(c, { role: "HR_OFFICER", orgId: r.ministry_id, key: "hr.leave_return", params: { employee: r.employee_no, name: r.full_name_ar, date: r.to_date } }); raised++; }
   }
+  // leave steps past their time limit (FP 8.25.9): one alert per request and step
+  for (const r of await overdueSteps(c)) {
+    const fresh = (await c.query("INSERT INTO hr_alerts (kind, employee_no, due_date, ministry_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",
+      [`LEAVE_STEP:${r.ref}:${r.step}`, r.employee_no, r.due, r.ministry_id])).rows.length;
+    if (fresh) { await notify(c, { role: "HR_OFFICER", orgId: r.ministry_id, key: "hr.leave_step_overdue", params: { ref: r.ref, step: r.step } }); raised++; }
+  }
   if (new Date().getUTCMonth() >= 10) {
     // from November: one alert per ministry for the staff with much annual leave still to take
     const year = new Date().getUTCFullYear();
@@ -610,18 +617,23 @@ export async function leaveMonitor(u: AuthUser) {
 async function leaveRows(c: Db, ministry: string | null) {
   const year = new Date().getUTCFullYear();
   const rule = (await getRule("LEAVE", [], today(), c)) as any;
-  const ent = rule?.entitlements ?? {}, alertDays = Number(rule?.unusedAlertDays ?? 10);
+  const kinds = rule ? kindsOf(rule) : {}, alertDays = Number(rule?.unusedAlertDays ?? 10);
+  const permissionDays = typeof kinds.PERMISSION?.days === "number" ? kinds.PERMISSION.days : null;
+  const hoursPerDay = rule?.hourly?.hoursPerDay ?? 7;
+  const hourly = (await c.query(`SELECT employee_no, SUM(hours)::float8 AS h FROM leave_requests WHERE status = 'APPROVED' AND kind = 'HOURLY' AND extract(year FROM from_date) = $1 GROUP BY 1`, [year])).rows;
   const used = (await c.query(`SELECT employee_no, kind, SUM(days)::int AS days FROM leave_requests WHERE status = 'APPROVED' AND extract(year FROM from_date) = $1 GROUP BY 1, 2`, [year])).rows;
   const now = (await c.query(`SELECT employee_no, kind, to_date::text AS back FROM leave_requests WHERE status = 'APPROVED' AND CURRENT_DATE BETWEEN from_date AND to_date`)).rows;
   const pending = (await c.query(`SELECT employee_no, COUNT(*)::int AS n FROM leave_requests WHERE status = 'SUBMITTED' GROUP BY 1`)).rows;
-  const emps = (await c.query(`SELECT employee_no, full_name_ar, full_name_en, ministry_id FROM payroll_employees WHERE active ${ministry ? "AND ministry_id = $1" : ""} ORDER BY employee_no`, ministry ? [ministry] : [])).rows;
+  const emps = (await c.query(`SELECT employee_no, full_name_ar, full_name_en, ministry_id, hire_date, birth_date FROM payroll_employees WHERE active ${ministry ? "AND ministry_id = $1" : ""} ORDER BY employee_no`, ministry ? [ministry] : [])).rows;
   const late = new Date().getUTCMonth() >= 10;
   return emps.map((e: any) => {
     const u2 = (k: string) => used.find((x: any) => x.employee_no === e.employee_no && x.kind === k)?.days ?? 0;
     const on = now.find((x: any) => x.employee_no === e.employee_no);
-    const annualLeft = Number(ent.ANNUAL ?? 0) - u2("ANNUAL");
-    const permissionLeft = ent.PERMISSION !== undefined ? Number(ent.PERMISSION) - u2("PERMISSION") : null;
-    return { ...e, annualLeft, sickUsed: u2("SICK"), permissionLeft, onLeave: on?.kind ?? null, backOn: on?.back ?? null, pending: pending.find((x: any) => x.employee_no === e.employee_no)?.n ?? 0,
+    const h = hourly.find((x: any) => x.employee_no === e.employee_no)?.h ?? 0;
+    const annualLeft = Math.round((adminEntitlement(rule, e, year) - u2("ANNUAL") - h / hoursPerDay) * 100) / 100;
+    const permissionLeft = permissionDays !== null ? permissionDays - u2("PERMISSION") : null;
+    const { hire_date, birth_date, ...pub } = e;
+    return { ...pub, annualLeft, sickUsed: u2("SICK"), permissionLeft, onLeave: on?.kind ?? null, backOn: on?.back ?? null, pending: pending.find((x: any) => x.employee_no === e.employee_no)?.n ?? 0,
              unusedAlert: late && annualLeft >= alertDays, exhausted: annualLeft <= 0 };
   });
 }

@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AppError, Ctx, readJson, send, newCorrelationId, forbidden, unauthorized } from "./lib/http.js";
+import { AppError, Ctx, readJson, send, newCorrelationId, forbidden, unauthorized, conflict, badRequest } from "./lib/http.js";
 import { userFromToken } from "./modules/auth/auth.service.js";
 import { AuthUser } from "./lib/http.js";
 
@@ -24,6 +24,11 @@ const ENROLL_OPEN = ["/api/me", "/api/me/security", "/api/me/mfa/setup", "/api/m
 import { buildRoutes } from "./routes.js";
 import { recordRequest } from "./modules/ops/ops.service.js";
 import { db } from "./db/index.js";
+import { guard as guardAccess } from "./modules/users/groups.service.js";
+import { versionHeaders } from "./modules/integration/gateway.service.js";
+import { requestContext, type RequestContext } from "./lib/context.js";
+/** What may be captured offline and sent later (RFP 2.18.1): drafts of payment requests, receipts and staff requests. Never payment release, commitments, payroll finalisation or master data. */
+export const OFFLINE_ALLOWED = ["/api/documents", "/api/receipts", "/api/portal/requests", "/api/portal/leave"];
 
 const WEB_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
 const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2", ".woff": "font/woff", ".webmanifest": "application/manifest+json" };
@@ -65,13 +70,25 @@ export function createServer() {
       if (req.method === "POST" || req.method === "PUT") ctx.body = await readJson(req, bigBody ? 15_000_000 : undefined);
       if (ctx.user && !(await stillValid(ctx.user))) ctx.user = undefined; // deactivated, or role/organisation changed since sign-in
       if (ctx.user) { // a deactivated account or a changed role ends existing sessions
-        const live = (await db().query("SELECT active, role, org_id FROM users WHERE id = $1", [ctx.user.id])).rows[0];
+        const live = (await db().query("SELECT u.active, u.role, u.org_id, p.rights FROM users u LEFT JOIN access_profiles p ON p.code = u.access_profile WHERE u.id = $1", [ctx.user.id])).rows[0];
         if (!live?.active || live.role !== ctx.user.role || live.org_id !== ctx.user.orgId) ctx.user = undefined;
+        // read-only roles and CRUD access profiles (RFP 2.1.7)
+        else ctx.user = guardAccess(ctx.user, req.method ?? "GET", url.pathname, live.rights ?? null);
       }
+      if (url.pathname.startsWith("/api/v1/")) versionHeaders(res, req); // partner API versioning (RFP 2.17.7)
       if (hit.route.auth && !ctx.user) throw unauthorized();
       if (ctx.user?.enroll && hit.route.auth && !ENROLL_OPEN.includes(url.pathname)) throw forbidden("auth.mfa_enrollment_required");
       if (hit.route.roles && !hit.route.roles.includes(ctx.user!.role)) throw forbidden();
-      const out = await hit.route.handler(ctx);
+      // an item queued offline and synced now (RFP 2.18): only the permitted kinds, flagged in the audit trail
+      const capturedAt = req.headers["x-offline-captured-at"];
+      let rc: RequestContext = {};
+      if (typeof capturedAt === "string" && req.method !== "GET") {
+        if (!OFFLINE_ALLOWED.includes(url.pathname)) throw conflict("offline.not_permitted");
+        const at = Date.parse(capturedAt);
+        if (Number.isNaN(at) || at > Date.now() + 5 * 60_000) throw badRequest("offline.invalid_time");
+        rc = { offline: { capturedAt: new Date(at).toISOString(), clientRef: String(req.headers["x-client-ref"] ?? "").slice(0, 80) || undefined, deviceId: String(req.headers["x-device-id"] ?? "").slice(0, 80) || undefined } };
+      }
+      const out = await requestContext.run(rc, () => hit.route.handler(ctx));
       if (!res.headersSent) send(res, 200, out ?? { ok: true });
     } catch (e: any) {
       if (e instanceof AppError) send(res, e.status, { error: e.code, details: e.details });

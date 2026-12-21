@@ -6,20 +6,126 @@
 import http from "node:http";
 import { Db, db } from "../../db/index.js";
 import { AppError, badRequest, conflict, notFound, unauthorized } from "../../lib/http.js";
-import { canonical, sha256 } from "../../lib/security.js";
+import { canonical, sha256, signToken, verifyToken } from "../../lib/security.js";
+import crypto from "node:crypto";
 
 export interface ApiClient { id: string; name: string; scopes: string[]; rate_per_minute: number }
 
-/** Authenticates a partner system by its API key (only the SHA-256 hash is stored). */
+/* ---------------- versioning (RFP 2.17.7) ---------------- */
+/** Semantic version of the partner API; the two most recent minor versions are served together. */
+export const API_VERSION = { current: "1.5.0", supported: ["1.4", "1.5"], deprecationMonths: 12 };
+export function versionHeaders(res: http.ServerResponse, req: http.IncomingMessage) {
+  res.setHeader("api-version", API_VERSION.current);
+  const asked = String(req.headers["accept-version"] ?? "").trim();
+  if (asked && !API_VERSION.supported.some(v => asked === v || asked.startsWith(v + ".") || asked === "1")) throw new AppError(406, "integration.version_unsupported", undefined, API_VERSION);
+}
+
+/* ---------------- client authentication (RFP 2.17.3) ---------------- */
+const ROTATION_DAYS = () => Number(process.env.API_KEY_ROTATION_DAYS ?? 90);
+const OVERLAP_DAYS = () => Number(process.env.API_KEY_OVERLAP_DAYS ?? 7);
+const TOKEN_TTL = 900;   // 15 minutes
+
+/**
+ * Mutual TLS. TLS ends at the reverse proxy, which verifies the partner's client certificate
+ * against the partners' CA and forwards the result (see docs/integration-security.md). With
+ * MTLS_REQUIRED=1 a request without a verified certificate is refused, and a client with a
+ * registered fingerprint must present that certificate.
+ */
+function checkMtls(req: http.IncomingMessage, fingerprint: string | null) {
+  if (process.env.MTLS_REQUIRED !== "1") return;
+  if (process.env.TRUST_PROXY !== "1") throw new AppError(500, "integration.mtls_misconfigured");
+  if (String(req.headers["x-client-cert-verified"] ?? "") !== "SUCCESS") throw unauthorized("integration.client_certificate_required");
+  const presented = String(req.headers["x-client-cert-fingerprint"] ?? "").replace(/:/g, "").toLowerCase();
+  if (fingerprint && presented !== fingerprint.replace(/:/g, "").toLowerCase()) throw unauthorized("integration.client_certificate_mismatch");
+}
+
+/** The client whose current key – or previous key, during the overlap after a rotation – this is. */
+async function clientBySecret(secret: string) {
+  const h = sha256(secret);
+  return (await db().query(
+    `SELECT id, name, scopes, rate_per_minute, key_version, cert_fingerprint FROM api_clients
+      WHERE active AND (key_hash = $1 OR (previous_key_hash = $1 AND previous_valid_until > now()))`, [h])).rows[0] as (ApiClient & { key_version: number; cert_fingerprint: string | null }) | undefined;
+}
+
+/**
+ * Authenticates a partner system: an OAuth 2.0 access token (client credentials grant), or its
+ * API key in x-api-key. Only SHA-256 hashes of keys are stored.
+ */
 export async function clientFromKey(req: http.IncomingMessage, scope: string): Promise<ApiClient> {
-  const key = req.headers["x-api-key"];
-  if (typeof key !== "string" || key.length < 16) throw unauthorized("integration.api_key_required");
-  const r = await db().query("SELECT id, name, scopes, rate_per_minute FROM api_clients WHERE key_hash = $1 AND active", [sha256(key)]);
-  const client = r.rows[0] as ApiClient | undefined;
-  if (!client) throw unauthorized("integration.api_key_invalid");
-  if (!client.scopes.includes(scope)) throw new AppError(403, "integration.scope_missing");
-  rateLimit(client);
-  return client;
+  const auth = String(req.headers.authorization ?? "");
+  let client: (ApiClient & { cert_fingerprint: string | null }) | undefined;
+  if (auth.startsWith("Bearer ")) {
+    const p = verifyToken(auth.slice(7));
+    if (!p || p.typ !== "client" || typeof p.cid !== "string") throw unauthorized("integration.token_invalid");
+    const row = (await db().query("SELECT id, name, scopes, rate_per_minute, key_version, cert_fingerprint FROM api_clients WHERE id = $1 AND active", [p.cid])).rows[0];
+    // a token dies with the key it was issued under (rotation or revocation)
+    if (!row || row.key_version !== p.kv) throw unauthorized("integration.token_invalid");
+    if (!String(p.scope ?? "").split(" ").includes(scope)) throw new AppError(403, "integration.scope_missing");
+    client = row;
+  } else {
+    const key = req.headers["x-api-key"];
+    if (typeof key !== "string" || key.length < 16) throw unauthorized("integration.api_key_required");
+    client = await clientBySecret(key);
+    if (!client) throw unauthorized("integration.api_key_invalid");
+  }
+  checkMtls(req, client!.cert_fingerprint);
+  if (!client!.scopes.includes(scope)) throw new AppError(403, "integration.scope_missing");
+  rateLimit(client!);
+  return client!;
+}
+
+/**
+ * OAuth 2.0 token endpoint, client credentials grant (RFC 6749 §4.4). The client authenticates
+ * with HTTP Basic (client_id:client_secret) or form fields; the token is short-lived and limited
+ * to the scopes asked for, within those granted.
+ */
+export async function issueToken(req: http.IncomingMessage, body: Record<string, any>) {
+  if (body.grant_type !== "client_credentials") throw new AppError(400, "unsupported_grant_type");
+  let id = body.client_id, secret = body.client_secret;
+  const auth = String(req.headers.authorization ?? "");
+  if (auth.startsWith("Basic ")) {
+    const raw = Buffer.from(auth.slice(6), "base64").toString("utf8");
+    const i = raw.indexOf(":");
+    id = decodeURIComponent(raw.slice(0, i)); secret = decodeURIComponent(raw.slice(i + 1));
+  }
+  if (typeof id !== "string" || typeof secret !== "string" || secret.length < 16) throw unauthorized("invalid_client");
+  const c = await clientBySecret(secret);
+  if (!c || c.id !== id) throw unauthorized("invalid_client");
+  checkMtls(req, c.cert_fingerprint);
+  const asked = String(body.scope ?? "").split(/\s+/).filter(Boolean);
+  const scope = asked.length ? asked : c.scopes;
+  if (asked.some(s => !c.scopes.includes(s))) throw new AppError(400, "invalid_scope");
+  rateLimit(c);
+  return { access_token: signToken({ typ: "client", cid: c.id, kv: c.key_version, scope: scope.join(" ") }, TOKEN_TTL), token_type: "Bearer", expires_in: TOKEN_TTL, scope: scope.join(" ") };
+}
+
+/**
+ * Rotates a client's key: the new key is shown once; the old one keeps working for the overlap
+ * period so the partner can switch without downtime; tokens issued under the old key stop at once.
+ */
+export async function rotateKey(c: Db, clientId: string) {
+  const key = `zc-${clientId.toLowerCase()}-${crypto.randomBytes(24).toString("base64url")}`;
+  const r = await c.query(
+    `UPDATE api_clients SET previous_key_hash = key_hash, previous_valid_until = now() + make_interval(days => $3),
+            key_hash = $2, key_version = key_version + 1, key_rotated_at = now() WHERE id = $1 RETURNING key_version, previous_valid_until`,
+    [clientId, sha256(key), OVERLAP_DAYS()]);
+  if (!r.rows.length) throw notFound();
+  return { clientId, key, keyVersion: r.rows[0].key_version, previousKeyValidUntil: r.rows[0].previous_valid_until };
+}
+/** The clients, how old their keys are and whether rotation is due (policy: every API_KEY_ROTATION_DAYS days). */
+export async function listClients() {
+  const days = ROTATION_DAYS();
+  return (await db().query(
+    `SELECT id, name, scopes, rate_per_minute, active, key_version, key_rotated_at, previous_valid_until, cert_fingerprint IS NOT NULL AS certificate_registered,
+            (now() - key_rotated_at) > make_interval(days => $1) AS rotation_due, (key_rotated_at + make_interval(days => $1)) AS rotate_by
+       FROM api_clients ORDER BY id`, [days])).rows.map(r => ({ ...r, rotationDays: days }));
+}
+export async function setCertificate(c: Db, clientId: string, fingerprint: string | null) {
+  const fp = fingerprint ? fingerprint.replace(/:/g, "").toLowerCase() : null;
+  if (fp !== null && !/^[0-9a-f]{64}$/.test(fp)) throw badRequest("integration.fingerprint_invalid");
+  const r = await c.query("UPDATE api_clients SET cert_fingerprint = $2 WHERE id = $1 RETURNING id", [clientId, fp]);
+  if (!r.rows.length) throw notFound();
+  return { clientId, certificateRegistered: fp !== null };
 }
 
 /** Fixed-window limiter per client (per process; a shared store would be used behind a load balancer). */

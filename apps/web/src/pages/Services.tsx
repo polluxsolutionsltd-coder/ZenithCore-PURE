@@ -4,6 +4,7 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { sendOrQueue } from "../offline";
+import { OfflineSync } from "./Treasury";
 
 /* ---------------- Official receipts ---------------- */
 function PrintableReceipt({ r, onClose }: { r: any; onClose: () => void }) {
@@ -135,6 +136,7 @@ export function HelpdeskPage({ canAnswer }: { canAnswer: boolean }) {
     <section className="view">
       <h1>{t("hd.title")}</h1>
       <p className="muted">{t("hd.help")}</p>
+      <OfflineSync />
       <div className="ctrl">
         <select aria-label={t("pay.status")} value={status} onChange={e => setStatus(e.target.value)}>
           <option value="">{t("pay.all")}</option>{["OPEN", "ANSWERED"].map(s => <option key={s} value={s}>{t(`hd.status_${s}`)}</option>)}

@@ -6,7 +6,7 @@ import React, { useState } from "react";
 import { get, post, session } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
-import { downloadCsv } from "./Governance";
+import { ExportMenu } from "./Governance";
 import qrcode from "../vendor/qrcode-generator.js";
 
 /** The otpauth link as a QR code, drawn as SVG squares (no HTML injected). */
@@ -119,7 +119,7 @@ function AccessReview({ role }: { role: string }) {
       </div>
       <div className="row-between">
         <label className="check"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> {t("sec.only_flagged")}</label>
-        <button className="btn" onClick={() => downloadCsv("/api/security/access-review", "access-review").catch(setError)}>{t("sec.csv")}</button>
+        <ExportMenu path="/api/security/access-review" name="access-review" />
       </div>
       {msg && <div className="note ok" role="status">{msg}</div>}
       <ErrorNote error={error} />

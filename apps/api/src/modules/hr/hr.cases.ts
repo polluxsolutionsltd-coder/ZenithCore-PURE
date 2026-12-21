@@ -22,7 +22,7 @@ import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { signDecision } from "../esign/esign.service.js";
 import { getRule } from "../rules/rules.service.js";
-import { applyRecordChanges, checkChanges } from "./hr.org.js";
+import { DATA_GROUP, applyRecordChanges, checkChanges } from "./hr.org.js";
 import { leaveBalance } from "./hr.service.js";
 
 export const SEPARATIONS = ["RETIREMENT", "RESIGNATION", "DEATH", "DISABILITY", "END_OF_CONTRACT", "DISMISSAL"] as const;
@@ -98,7 +98,11 @@ export async function createCase(u: AuthUser, x: CaseInput) {
   if (kind === "ASSIGNMENT" && !d.positionId) throw badRequest("hr.position_required");
   if (kind === "INTEGRATION" && !isDate(d.requestedOn)) throw badRequest("hr.request_date_required");
   if (kind === "CORRECTION" && !d.changes && !d.effectiveDate) throw badRequest("hr.no_change");
-  if (kind === "CORRECTION" && d.changes) checkChanges(d.changes, d.reason);
+  if (kind === "CORRECTION" && d.changes) {
+    checkChanges(d.changes, d.reason);
+    // sovereign (G3) data is changed only on central administration's approval (RFP 3.10.2)
+    if (Object.keys(d.changes).some(k => DATA_GROUP[k] === "G3")) throw badRequest("hr.g3_needs_central");
+  }
   if (kind === "CORRECTION" && d.effectiveDate && (!isDate(d.effectiveDate) || !x.linkedCaseId)) throw badRequest("hr.invalid_date");
   return tx(async c => {
     const e = (await c.query("SELECT * FROM payroll_employees WHERE employee_no = $1", [x.employeeNo])).rows[0];

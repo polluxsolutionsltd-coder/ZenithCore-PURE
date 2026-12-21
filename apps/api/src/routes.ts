@@ -1,14 +1,14 @@
-import { Router, badRequest, forbidden, send } from "./lib/http.js";
-import { tx } from "./db/index.js";
+import { AppError, Router, badRequest, forbidden, send } from "./lib/http.js";
+import { db, tx } from "./db/index.js";
 import { demoUsers, profile } from "./modules/auth/auth.service.js";
 import { listLines } from "./modules/budget/budget.service.js";
 import { actOnDocument, amendDocument, createDocument, getDocument, listDocuments, submitDocument, Action } from "./modules/documents/documents.service.js";
 import { listNotifications, markRead } from "./modules/notifications/notifications.service.js";
-import { listAudit, verifyChain } from "./modules/audit/audit.service.js";
-import { printForm, printHistory, verifyPrinted } from "./modules/print/print.service.js";
+import { audit, listAudit, verifyChain } from "./modules/audit/audit.service.js";
+import { exportPdf, printForm, printHistory, verifyPrinted } from "./modules/print/print.service.js";
 import { listRules, setRule, RULE_KEYS } from "./modules/rules/rules.service.js";
 import { computeIndicators } from "./modules/indicators/indicators.service.js";
-import { clientFromKey, getMessage, idempotentInbound, listMessages, summary } from "./modules/integration/gateway.service.js";
+import { API_VERSION, clientFromKey, getMessage, idempotentInbound, issueToken, listClients, listMessages, rotateKey, setCertificate, summary } from "./modules/integration/gateway.service.js";
 import { ingestPersonnel, payrollMatch } from "./modules/moad/moad.service.js";
 import { getPaymentOrder, listPaymentOrders, pollReturns, reissuePaymentOrder, sendPaymentOrder } from "./modules/payments/payments.service.js";
 import { completeReconciliation, explainLine, getReconciliation, importStatement, listBankAccounts, quarterOf } from "./modules/reconciliation/reconciliation.service.js";
@@ -30,6 +30,7 @@ import * as hrCases from "./modules/hr/hr.cases.js";
 import { printHrDoc } from "./modules/hr/hr.docs.js";
 import * as hrTalent from "./modules/hr/hr.talent.js";
 import * as portal from "./modules/hr/hr.portal.js";
+import * as hrLeave from "./modules/hr/hr.leave.js";
 import * as att from "./modules/hr/hr.attendance.js";
 import * as bioAppt from "./modules/biometrics/appointments.js";
 import * as hrOrg from "./modules/hr/hr.org.js";
@@ -63,15 +64,36 @@ import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } 
 import { budgetStatement, cashStatement, closeYear, notes, yearEnd, years } from "./modules/statements/statements.service.js";
 import { batches as migrationBatches, kinds as migrationKinds, migrate, rollbackBatch, template as migrationTemplate } from "./modules/migration/migration.service.js";
 import http from "node:http";
+import * as groups from "./modules/users/groups.service.js";
+import * as offline from "./modules/offline/offline.service.js";
+import { isExportFormat, MIME, toDocx, toHtml, toJson, toXlsx, toXml } from "./lib/export.js";
 
 const MONITOR = ["ADMIN", "AUDITOR", "TREASURY_HQ"];
 const clientIp = (req: http.IncomingMessage) =>
   (process.env.TRUST_PROXY === "1" ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() : "") || req.socket.remoteAddress || "?";
-/** Sends rows as JSON, or as a CSV download when ?format=csv. */
-function maybeCsv(ctx: any, rows: any[], name: string, columns: string[]) {
-  if (ctx.query.get("format") !== "csv") return rows;
-  ctx.res.writeHead(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}.csv"` });
-  ctx.res.end(toCsv(rows, columns));
+/** True when the caller asked for a download (?format=csv|xlsx|docx|html|xml|json|pdf). */
+const wantsExport = (ctx: any) => isExportFormat(ctx.query.get("format"));
+/**
+ * Sends rows as JSON, or as a download in the format asked for (RFP 2.1.5): CSV, Excel, Word,
+ * HTML, XML, JSON, or PDF/A-1b (printed and logged with a verification code, like any form).
+ */
+async function maybeCsv(ctx: any, rows: any[], name: string, columns: string[]) {
+  const format = ctx.query.get("format");
+  if (!isExportFormat(format)) return rows;
+  const lang = ctx.query.get("lang") ?? "en";
+  const user = ctx.user ? `${ctx.user.username}` : undefined;
+  const meta = { name, title: ctx.query.get("title")?.slice(0, 120) || name, lang, generatedBy: user, generatedAt: new Date() };
+  let body: Buffer | string;
+  if (format === "csv") body = toCsv(rows, columns);
+  else if (format === "xlsx") body = toXlsx(rows, columns, meta);
+  else if (format === "docx") body = toDocx(rows, columns, meta);
+  else if (format === "html") body = toHtml(rows, columns, meta);
+  else if (format === "xml") body = toXml(rows, columns, meta);
+  else if (format === "json") body = toJson(rows, columns, meta);
+  else body = (await exportPdf(ctx.user!, rows, columns, { name, title: meta.title, lang, base: process.env.PUBLIC_URL ?? `http://${ctx.req.headers.host ?? "localhost"}` })).pdf;
+  if (ctx.user) await audit(db(), { actor: ctx.user.username, action: "data.exported", entity: "export", entityId: name, data: { format, rows: rows.length } });
+  ctx.res.writeHead(200, { "content-type": MIME[format], "content-disposition": `attachment; filename="${name}.${format}"` });
+  ctx.res.end(body);
 }
 
 const ACTIONS: Action[] = ["approve", "reject", "grant_visa", "refuse_visa", "authorise"];
@@ -94,7 +116,7 @@ export function buildRoutes(): Router {
   r.post("/api/me/sign-out-everywhere", ctx => signOutEverywhere(ctx.user!));
   r.get("/api/security/access-review", async ctx => {
     const rv = await accessReview(ctx.user!);
-    return ctx.query.get("format") === "csv" ? maybeCsv(ctx, rv.rows, "access-review", ["username", "full_name_en", "role", "org_id", "active", "mfa_status", "last_login_at", "failed_logins", "locked_until", "password_changed_at", "password_age_days", "delegations_held", "flags"]) : rv;
+    return wantsExport(ctx) ? maybeCsv(ctx, rv.rows, "access-review", ["username", "full_name_en", "role", "org_id", "active", "mfa_status", "last_login_at", "failed_logins", "locked_until", "password_changed_at", "password_age_days", "delegations_held", "flags"]) : rv;
   });
   r.post("/api/users/:id/mfa-reset", ctx => adminResetMfa(ctx.user!, id(ctx.params.id), ctx.body.reason));
   r.get("/api/demo-users", () => {
@@ -185,7 +207,7 @@ export function buildRoutes(): Router {
   r.get("/api/statements/cash", ctx => cashStatement(ctx.user!, ctx.query.get("year")));
   r.get("/api/statements/budget", async ctx => {
     const st = await budgetStatement(ctx.user!, ctx.query.get("year"));
-    return ctx.query.get("format") === "csv" ? maybeCsv(ctx, st.rows, `budget-vs-actual-${st.year}`, ["line", "ministry_id", "economic", "name_en", "name_ar", "currency", "original", "final", "actual", "difference", "committed"]) : st;
+    return wantsExport(ctx) ? maybeCsv(ctx, st.rows, `budget-vs-actual-${st.year}`, ["line", "ministry_id", "economic", "name_en", "name_ar", "currency", "original", "final", "actual", "difference", "committed"]) : st;
   });
   r.get("/api/statements/notes", ctx => notes(ctx.user!, ctx.query.get("year")));
   r.get("/api/year-end/:year", ctx => yearEnd(ctx.user!, ctx.params.year));
@@ -252,6 +274,7 @@ export function buildRoutes(): Router {
   r.get("/api/hr/training/enrolments", ctx => hrTalent.enrolments(ctx.user!, { courseId: ctx.query.get("courseId") ? Number(ctx.query.get("courseId")) : undefined, employeeNo: ctx.query.get("employeeNo") ?? undefined, year: ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined }));
   r.post("/api/hr/training/enrolments/:id/result", ctx => hrTalent.recordResult(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/hr/leave/monitor", ctx => hrTalent.leaveMonitor(ctx.user!));
+  r.get("/api/hr/leave/kinds", ctx => hrLeave.leaveKinds(ctx.user!));
 
   // HR stage 5 – the self-service portal (FP 8.27, 8.25.8)
   const pdfOut = (ctx: any, out: { pdf: Buffer; filename: string; code: string; copyNo: number }) => {
@@ -331,6 +354,10 @@ export function buildRoutes(): Router {
   r.get("/api/hr/status-codes", ctx => hrOrg.statusCodes(ctx.user!));
   r.get("/api/hr/employees/:no/record", ctx => hrOrg.record(ctx.user!, ctx.params.no));
   r.post("/api/hr/employees/:no/record", ctx => hrOrg.updateRecord(ctx.user!, ctx.params.no, ctx.body));
+  r.post("/api/hr/employees/:no/record-requests", ctx => hrOrg.requestRecordChange(ctx.user!, ctx.params.no, ctx.body));
+  r.get("/api/hr/record-requests", ctx => hrOrg.recordRequests(ctx.user!, ctx.query.get("status") ?? undefined));
+  r.post("/api/hr/record-requests/:id/decision", ctx => hrOrg.decideRecordRequest(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/hr/data-groups", ctx => hrOrg.dataGroups(ctx.user!));
   r.post("/api/hr/employees/:no/skills", ctx => hrOrg.setSkill(ctx.user!, ctx.params.no, ctx.body));
   r.post("/api/hr/employees/:no/experiences", ctx => hrOrg.addExperience(ctx.user!, ctx.params.no, ctx.body));
   r.post("/api/hr/employees/:no/documents", ctx => hrOrg.addDocument(ctx.user!, ctx.params.no, ctx.body));
@@ -364,9 +391,9 @@ export function buildRoutes(): Router {
   r.get("/api/gfs/codes", () => referenceCodes(), { roles: GFS_READERS });
   r.get("/api/gfs/bridge", ctx => bridge(ctx.user!));
   r.post("/api/gfs/map", ctx => setMapping(ctx.user!, ctx.body));
-  r.get("/api/gfs/statement", async ctx => { const s = await gfsStatement(ctx.user!, ctx.query.get("year")); return ctx.query.get("format") === "csv" ? maybeCsv(ctx, s.rows, `gfs-cash-statement-${s.year}`, GFS_COLS) : s; });
-  r.get("/api/gfs/economic", async ctx => { const s = await gfsEconomic(ctx.user!, ctx.query.get("year")); return ctx.query.get("format") === "csv" ? maybeCsv(ctx, s.rows, `gfs-economic-${s.year}`, GFS_COLS) : s; });
-  r.get("/api/gfs/functional", async ctx => { const s = await gfsFunctional(ctx.user!, ctx.query.get("year")); return ctx.query.get("format") === "csv" ? maybeCsv(ctx, s.rows, `cofog-${s.year}`, GFS_COLS) : s; });
+  r.get("/api/gfs/statement", async ctx => { const s = await gfsStatement(ctx.user!, ctx.query.get("year")); return wantsExport(ctx) ? maybeCsv(ctx, s.rows, `gfs-cash-statement-${s.year}`, GFS_COLS) : s; });
+  r.get("/api/gfs/economic", async ctx => { const s = await gfsEconomic(ctx.user!, ctx.query.get("year")); return wantsExport(ctx) ? maybeCsv(ctx, s.rows, `gfs-economic-${s.year}`, GFS_COLS) : s; });
+  r.get("/api/gfs/functional", async ctx => { const s = await gfsFunctional(ctx.user!, ctx.query.get("year")); return wantsExport(ctx) ? maybeCsv(ctx, s.rows, `cofog-${s.year}`, GFS_COLS) : s; });
   r.get("/api/gfs/matrix", ctx => gfsMatrix(ctx.user!, ctx.query.get("year"), ctx.query.get("measure")));
   r.get("/api/budget-submissions/:id", ctx => getSubmission(ctx.user!, id(ctx.params.id)));
   r.post("/api/budget-submissions/:id/lines", ctx => saveLines(ctx.user!, id(ctx.params.id), ctx.body.lines));
@@ -653,6 +680,44 @@ export function buildRoutes(): Router {
   }), { roles: MONITOR });
   r.get("/api/integration/messages/:id", ctx => getMessage(id(ctx.params.id)), { roles: MONITOR });
   r.get("/api/integration/summary", () => summary(), { roles: MONITOR });
+  // RFP 2.17: OAuth 2.0 client credentials, key rotation, client certificates, versioning
+  r.post("/api/oauth/token", async ctx => {
+    ctx.res.setHeader("cache-control", "no-store");
+    try { return await issueToken(ctx.req, ctx.body); }
+    catch (e: any) { if (e instanceof AppError) { send(ctx.res, e.status, { error: e.code }, { "cache-control": "no-store" }); return; } throw e; }
+  }, { auth: false });
+  r.get("/api/v1/meta", () => ({ ...API_VERSION, auth: ["oauth2-client-credentials", "api-key"], tokenUrl: "/api/oauth/token", formats: { text: "UTF-8", dates: "ISO 8601", amounts: "ISO 4217 currency codes" } }), { auth: false });
+  // RFP 2.18: offline devices, their queues and the exception queue
+  r.post("/api/me/offline-sync", ctx => offline.reportSync(ctx.user!, ctx.body, String(ctx.req.headers["user-agent"] ?? "")));
+  r.post("/api/me/offline-exceptions", ctx => offline.reportException(ctx.user!, ctx.body));
+  r.get("/api/offline/status", ctx => offline.status(ctx.user!));
+  r.post("/api/offline/exceptions/:id/decision", ctx => offline.decideException(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/integration/clients", () => listClients(), { roles: MONITOR });
+  r.post("/api/integration/clients/:id/rotate", ctx => tx(async c => {
+    const out = await rotateKey(c, ctx.params.id);
+    await audit(c, { actor: ctx.user!.username, action: "integration.key_rotated", entity: "api_client", entityId: ctx.params.id, data: { keyVersion: out.keyVersion } });
+    return out;
+  }), { roles: ["ADMIN"] });
+  r.post("/api/integration/clients/:id/certificate", ctx => tx(async c => {
+    const out = await setCertificate(c, ctx.params.id, ctx.body?.fingerprint ?? null);
+    await audit(c, { actor: ctx.user!.username, action: "integration.certificate_set", entity: "api_client", entityId: ctx.params.id, data: out });
+    return out;
+  }), { roles: ["ADMIN"] });
+  // Syria Budget Transparency Portal: budget execution by ministry and economic classification
+  r.get("/api/v1/transparency/budget-execution", async ctx => {
+    const client = await clientFromKey(ctx.req, "transparency.read");
+    const rows = await budgetExecution({ id: 0, username: `client:${client.id}`, role: "AUDITOR", orgId: "COFC", name: client.name, iat: Date.now() } as any);
+    const by = new Map<string, any>();
+    for (const r of rows) {
+      const k = `${r.ministry_id}|${String(r.economic).slice(0, 2)}|${r.currency}`;
+      const a = by.get(k) ?? { ministry: r.ministry_id, economicChapter: String(r.economic).slice(0, 2), currency: r.currency, originalBudget: 0, revisedBudget: 0, committed: 0, paid: 0 };
+      a.originalBudget += r.original_allotment; a.revisedBudget += r.allotment; a.committed += r.committed + r.authorised; a.paid += r.paid;
+      by.set(k, a);
+    }
+    await db().query(`INSERT INTO integration_messages (direction, partner, msg_type, correlation_id, status, http_status, request, business_ref) VALUES ('OUT', $1, 'transparency.budget_execution', $2, 'PROCESSED', 200, '{}', $3)`,
+      [client.id, ctx.correlationId, String(by.size)]);
+    return { asOf: new Date().toISOString(), sample: process.env.DEMO_MODE === "1", lines: [...by.values()] };
+  }, { auth: false });
   r.post("/api/integration/messages/:id/retry", async ctx => {
     const m = await getMessage(id(ctx.params.id));
     if (m.status !== "DEAD_LETTER" || m.msg_type !== "pacs.008") throw badRequest("integration.not_retryable");
@@ -681,6 +746,12 @@ export function buildRoutes(): Router {
   r.get("/api/orgs", () => listOrgs(), { roles: ["ADMIN", "AUDITOR"] });
   r.post("/api/users", ctx => createUser(ctx.user!, ctx.body), { roles: ["ADMIN"] });
   r.post("/api/users/:id", ctx => updateUser(ctx.user!, id(ctx.params.id), ctx.body), { roles: ["ADMIN"] });
+  r.post("/api/users/:id/access", ctx => groups.setAccess(ctx.user!, id(ctx.params.id), ctx.body), { roles: ["ADMIN"] });
+  r.get("/api/user-groups", ctx => groups.listGroups(ctx.user!), { roles: ["ADMIN", "AUDITOR"] });
+  r.get("/api/access-profiles", ctx => groups.listProfiles(ctx.user!), { roles: ["ADMIN", "AUDITOR"] });
+  r.post("/api/access-profiles", ctx => groups.saveProfile(ctx.user!, null, ctx.body), { roles: ["ADMIN"] });
+  r.post("/api/access-profiles/:code", ctx => groups.saveProfile(ctx.user!, ctx.params.code, ctx.body), { roles: ["ADMIN"] });
+  r.post("/api/access-profiles/:code/delete", ctx => groups.deleteProfile(ctx.user!, ctx.params.code), { roles: ["ADMIN"] });
   r.get("/api/delegations", ctx => listDelegations(ctx.user!));
   r.post("/api/delegations", ctx => createDelegation(ctx.user!, ctx.body));
   r.post("/api/delegations/:id/revoke", ctx => revokeDelegation(ctx.user!, id(ctx.params.id)));
@@ -695,7 +766,7 @@ export function buildRoutes(): Router {
   });
   r.get("/api/audit/search", async ctx => maybeCsv(ctx, await auditSearch({
     actor: ctx.query.get("actor") ?? undefined, action: ctx.query.get("action") ?? undefined, entity: ctx.query.get("entity") ?? undefined,
-    from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined,
+    from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined, limit: Number(ctx.query.get("limit")) || undefined,
   }), "audit-trail", ["id", "ts", "actor", "action", "entity", "entity_id", "data", "hash"]), { roles: ["AUDITOR", "ADMIN"] });
   r.get("/api/audit/exceptions", () => exceptions(), { roles: ["AUDITOR", "ADMIN"] });
 
@@ -764,7 +835,7 @@ export function buildRoutes(): Router {
   r.post("/api/payroll/calendar/:period/runs", ctx => payMore.setRunsAllowed(ctx.user!, ctx.params.period, ctx.body));
   r.get("/api/payroll/consistency", ctx => payMore.checkConsistency(ctx.user!, { ministryId: ctx.query.get("ministryId") ?? undefined, period: ctx.query.get("period") ?? undefined, units: qlist(ctx, "units"), employees: qlist(ctx, "employees") }));
   r.get("/api/payroll/changes", async ctx => { const res = await payMore.changesSince(ctx.user!, { ministryId: ctx.query.get("ministryId") ?? undefined, since: ctx.query.get("since") ?? undefined });
-    return ctx.query.get("format") === "csv" ? csv(ctx, "payroll-changes")(res.changes) : res; });
+    return wantsExport(ctx) ? csv(ctx, "payroll-changes")(res.changes) : res; });
   r.get("/api/payroll/alerts/contract-end", ctx => payMore.contractEndAlerts(ctx.user!).then(csv(ctx, "contract-ends")));
   r.get("/api/payroll/variation-batches", ctx => payMore.listBatches(ctx.user!));
   r.post("/api/payroll/variation-batches", ctx => payMore.createBatch(ctx.user!, ctx.body));
@@ -776,7 +847,7 @@ export function buildRoutes(): Router {
   r.get("/api/payroll/runs/:id/variance", ctx => payMore.variance(ctx.user!, id(ctx.params.id)));
   r.get("/api/payroll/analysis/wage-bill", async ctx => { const res = await payMore.wageBill(ctx.user!, { from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined, groupBy: ctx.query.get("groupBy") ?? undefined,
     ministry: ctx.query.get("ministry") ?? undefined, unit: ctx.query.get("unit") ?? undefined, category: ctx.query.get("category") ?? undefined, employees: qlist(ctx, "employees") });
-    return ctx.query.get("format") === "csv" ? csv(ctx, "wage-bill")(res.rows) : res; });
+    return wantsExport(ctx) ? csv(ctx, "wage-bill")(res.rows) : res; });
   r.get("/api/payroll/models", ctx => payMore.listModels(ctx.user!));
   r.post("/api/payroll/models", ctx => payMore.saveModel(ctx.user!, ctx.body));
   r.post("/api/payroll/models/:code/apply", ctx => payMore.applyModel(ctx.user!, ctx.params.code, ctx.body));

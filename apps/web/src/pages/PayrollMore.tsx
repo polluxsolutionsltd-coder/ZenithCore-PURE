@@ -8,7 +8,7 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { PrintButton } from "../components/PrintButton";
-import { downloadCsv } from "./Governance";
+import { ExportMenu } from "./Governance";
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const yearStart = () => `${new Date().getFullYear()}-01`;
@@ -60,7 +60,7 @@ export function Checks({ role }: { role: string }) {
       </div>}
       {changes && <div className="panel stack" data-testid="changes">
         <div className="row-between"><b>{t("prm.changes_title", { since: date(changes.since) })}</b>
-          <div className="ctrl"><button className="btn" onClick={() => downloadCsv(`/api/payroll/changes?ministryId=${changes.ministryId}`, "payroll-changes").catch(() => undefined)}>CSV</button>
+          <div className="ctrl"><ExportMenu path={`/api/payroll/changes?ministryId=${changes.ministryId}`} name={"payroll-changes"} />
             <PrintButton form="payroll-changes" id={changes.ministryId} label={t("prm.print")} path={`/api/payroll/print/changes?ministryId=${changes.ministryId}`} compact /></div></div>
         <Grid label={t("prm.changes")} rows={changes.changes} cols={[["at", t("prm.when"), v => date(v)], ["actor", t("prm.who")], ["level", t("prm.level"), v => t(`prm.lv_${v}`)],
           ["action", t("prm.change")], ["employee_no", t("prm.employee"), (v, r) => v ? `${v} ${r.employee_name ?? ""}` : "—"], ["detail", t("prm.details")]]} />
@@ -139,15 +139,15 @@ export function Reports() {
         <input type="month" aria-label={t("prm.to")} value={f.to} onChange={e => setF({ ...f, to: e.target.value })} />
         <input dir="ltr" aria-label={t("prm.ministries")} placeholder="MIN-0203,MIN-0410" value={f.ministries} onChange={e => setF({ ...f, ministries: e.target.value })} />
       </div>
-      <div className="row-between"><div className="eyebrow">{t("prm.pay_by_period")}</div><button className="btn" onClick={() => downloadCsv(`/api/payroll/reports/pay-by-period?${qs}`, "pay-by-period").catch(() => undefined)}>CSV</button></div>
+      <div className="row-between"><div className="eyebrow">{t("prm.pay_by_period")}</div><ExportMenu path={`/api/payroll/reports/pay-by-period?${qs}`} name={"pay-by-period"} /></div>
       <ErrorNote error={pay.error} />
       {pay.data && <Grid label={t("prm.pay_by_period")} testid="pay-by-period" rows={pay.data} cols={[["ministry_id", t("field.ministry")], ["period", t("pr.period")], ["element", t("prl.element"), (_, r) => el(r)], ["employees", t("pr.employees")], ["amount", t("prl.amount"), v => money(v)]]} />}
-      <div className="row-between"><div className="eyebrow">{t("prm.deductions_by_period")}</div><button className="btn" onClick={() => downloadCsv(`/api/payroll/reports/deductions-by-period?${qs}`, "deductions-by-period").catch(() => undefined)}>CSV</button></div>
+      <div className="row-between"><div className="eyebrow">{t("prm.deductions_by_period")}</div><ExportMenu path={`/api/payroll/reports/deductions-by-period?${qs}`} name={"deductions-by-period"} /></div>
       {ded.data && <Grid label={t("prm.deductions_by_period")} rows={ded.data} cols={[["ministry_id", t("field.ministry")], ["period", t("pr.period")], ["element", t("prl.element"), (_, r) => el(r)], ["employees", t("pr.employees")], ["amount", t("prl.amount"), v => money(v)]]} />}
-      <div className="row-between"><div className="eyebrow">{t("prm.centres")}</div><button className="btn" onClick={() => downloadCsv("/api/payroll/reports/centres", "disbursement-centres").catch(() => undefined)}>CSV</button></div>
+      <div className="row-between"><div className="eyebrow">{t("prm.centres")}</div><ExportMenu path={"/api/payroll/reports/centres"} name={"disbursement-centres"} /></div>
       {centres.data && <Grid label={t("prm.centres")} testid="centres" rows={centres.data} cols={[["code", t("prm.code")], ["name_en", t("prm.name"), (_, r) => name(r)], ["address", t("prm.address")], ["treasury_office", t("prm.treasury"), (_, r) => name({ name_en: r.treasury_en, name_ar: r.treasury_ar, name_fr: r.treasury_fr }) || "—"],
         ["paymaster", t("prm.paymaster")], ["employees", t("pr.employees")]]} />}
-      <div className="row-between"><div className="eyebrow">{t("prm.cost_codes")}</div><button className="btn" onClick={() => downloadCsv("/api/payroll/reports/cost-codes", "cost-codes").catch(() => undefined)}>CSV</button></div>
+      <div className="row-between"><div className="eyebrow">{t("prm.cost_codes")}</div><ExportMenu path={"/api/payroll/reports/cost-codes"} name={"cost-codes"} /></div>
       {codes.data && <Grid label={t("prm.cost_codes")} testid="cost-codes" rows={codes.data} cols={[["cost_code", t("prm.cost_code")], ["ministry_id", t("field.ministry"), (_, r) => name({ name_en: r.ministry_en, name_ar: r.ministry_ar, name_fr: r.ministry_fr })], ["address", t("prm.address")],
         ["spending_unit_id", t("prm.unit")], ["economic", t("prm.economic")], ["warrants", t("prm.warrants")], ["allotment", t("prm.allotment"), v => money(v)]]} />}
     </div>

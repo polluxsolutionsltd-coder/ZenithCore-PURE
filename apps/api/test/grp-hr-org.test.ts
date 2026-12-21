@@ -58,9 +58,22 @@ test("the staff record: changes with a reason and their history; managers; skill
   const hh = await app.as("hr.health"), he = await app.as("hr.mof");
   assert.equal((await hh.post("/api/hr/employees/EMP-00005/record", { changes: { phone: "+963 944 000111" }, reason: "short" })).body.error, "hr.reason_required");
   assert.equal((await hh.post("/api/hr/employees/EMP-00005/record", { changes: { email: "not-an-email" }, reason: "Employee asked to update contact" })).body.error, "hr.invalid_value");
-  assert.equal((await hh.post("/api/hr/employees/EMP-00005/record", { changes: { lineManager: "EMP-00005" }, reason: "Reorganisation of the ward" })).body.error, "hr.self_manager");
-  const u = await hh.post("/api/hr/employees/EMP-00005/record", { changes: { phone: "+963 944 000111", maritalStatus: "MARRIED", operationalManager: "EMP-00003" }, reason: "Employee updated contact and family data" });
+  // data groups (RFP 3.10.2): the ministry (P4) amends G2 directly; G1 is central HR's (P2); G3 needs central approval (P1)
+  assert.equal((await hh.post("/api/hr/employees/EMP-00005/record", { changes: { lineManager: "EMP-00003" }, reason: "Reorganisation of the ward" })).body.error, "hr.group_not_yours");
+  assert.equal((await he.post("/api/hr/employees/EMP-00005/record", { changes: { lineManager: "EMP-00005" }, reason: "Reorganisation of the ward" })).body.error, "hr.self_manager");
+  const u = await hh.post("/api/hr/employees/EMP-00005/record", { changes: { phone: "+963 944 000111", maritalStatus: "MARRIED" }, reason: "Employee updated contact and family data" });
   assert.equal(u.status, 200, JSON.stringify(u.body));
+  assert.deepEqual(u.body.groups, ["G2"]);
+  assert.equal((await he.post("/api/hr/employees/EMP-00005/record", { changes: { operationalManager: "EMP-00003" }, reason: "Reorganisation of the ward" })).status, 200);
+  assert.equal((await he.post("/api/hr/employees/EMP-00005/record", { changes: { phone: "+963 944 000999" }, reason: "Employee updated contact data" })).body.error, "hr.group_not_yours", "G2 is the employer's");
+  const g3 = await hh.post("/api/hr/employees/EMP-00005/record", { changes: { birthDate: "1976-06-11" }, reason: "Civil registry extract shows another date" });
+  assert.deepEqual([g3.status, g3.body.error], [409, "hr.change_needs_request"]);
+  const rq = await hh.post("/api/hr/employees/EMP-00005/record-requests", { changes: { birthDate: "1976-06-11" }, reason: "Civil registry extract shows another date" });
+  assert.equal(rq.status, 200, JSON.stringify(rq.body));
+  assert.equal((await hh.post("/api/hr/employees/EMP-00005/record-requests", { changes: { nationalId: "01234567891" }, reason: "Another sovereign correction to make" })).body.error, "hr.request_pending");
+  assert.equal((await he.post(`/api/hr/record-requests/${rq.body.id}/decision`, { decision: "approve" })).body.error, "hr.central_approval_only");
+  assert.equal((await (await app.as("hr.head")).post(`/api/hr/record-requests/${rq.body.id}/decision`, { decision: "approve" })).body.status, "APPROVED");
+  assert.equal((await he.get("/api/hr/employees/EMP-00005/record")).body.employee.birth_date, "1976-06-11");
   assert.equal((await hh.post("/api/hr/employees/EMP-00002/record", { changes: { phone: "+963 944 000112" }, reason: "Employee updated contact data" })).status, 403, "another ministry's staff");
   assert.equal((await hh.post("/api/hr/employees/EMP-00005/skills", { skill: "ICU", level: 3, source: "TRAINING" })).status, 200);
   assert.equal((await hh.post("/api/hr/employees/EMP-00005/experiences", { kind: "MISSION", title: "Field hospital support", dateFrom: `${Y - 1}-02-01`, dateTo: `${Y - 1}-03-01`, skills: ["ICU"] })).status, 200);

@@ -72,7 +72,10 @@ export async function readJson(req: http.IncomingMessage, limit = 2_000_000): Pr
     chunks.push(c as Buffer);
   }
   if (!chunks.length) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw badRequest("request.invalid_json"); }
+  const text = Buffer.concat(chunks).toString("utf8");
+  // OAuth 2.0 token requests are form-encoded (RFC 6749 §4.4.2)
+  if (String(req.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) return Object.fromEntries(new URLSearchParams(text));
+  try { return JSON.parse(text); } catch { throw badRequest("request.invalid_json"); }
 }
 
 export function send(res: http.ServerResponse, status: number, body: any, headers: Record<string, string> = {}) {

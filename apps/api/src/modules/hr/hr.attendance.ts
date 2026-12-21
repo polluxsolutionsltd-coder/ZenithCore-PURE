@@ -65,7 +65,10 @@ export async function dayMap(c: Db, employeeNo: string, from: string, to: string
   const off = rule?.utcOffsetMinutes ?? 180;
   const e = (await c.query("SELECT employee_no, status_code, status_since::text AS status_since, hire_date::text AS hire_date, exit_date::text AS exit_date FROM payroll_employees WHERE employee_no = $1", [employeeNo])).rows[0];
   if (!e) throw notFound();
-  const leaves = (await c.query("SELECT kind, from_date::text AS f, to_date::text AS t FROM leave_requests WHERE employee_no = $1 AND status = 'APPROVED' AND from_date <= $3 AND to_date >= $2", [employeeNo, from, to])).rows;
+  const allLeave = (await c.query("SELECT kind, from_date::text AS f, to_date::text AS t, hours::float8 AS hours FROM leave_requests WHERE employee_no = $1 AND status = 'APPROVED' AND from_date <= $3 AND to_date >= $2", [employeeNo, from, to])).rows;
+  // hourly leave and the nursing hour excuse part of a day; other leave covers whole days
+  const leaves = allLeave.filter((l: any) => !["HOURLY", "NURSING"].includes(l.kind));
+  const partial = allLeave.filter((l: any) => ["HOURLY", "NURSING"].includes(l.kind));
   const courses = (await c.query(`SELECT c.code, c.starts_on::text AS f, c.ends_on::text AS t FROM hr_enrolments n JOIN hr_courses c ON c.id = n.course_id
                                    WHERE n.employee_no = $1 AND n.status IN ('REGISTERED','COMPLETED','FAILED') AND c.starts_on <= $3 AND c.ends_on >= $2`, [employeeNo, from, to])).rows;
   const exits = (await c.query(`SELECT details FROM hr_requests WHERE employee_no = $1 AND kind = 'EXIT_AUTH' AND status IN ('APPROVED','DONE') AND details->>'date' BETWEEN $2 AND $3`, [employeeNo, from, to])).rows;
@@ -100,7 +103,8 @@ export async function dayMap(c: Db, employeeNo: string, from: string, to: string
     else if (st) { d.code = "S"; d.status = st; }
     else if (d.in) {
       d.code = "P";
-      const ex = exits.filter((x: any) => x.details.date === day).reduce((s: number, x: any) => s + Math.max(0, mins(x.details.to) - mins(x.details.from)), 0);
+      const ex = exits.filter((x: any) => x.details.date === day).reduce((s: number, x: any) => s + Math.max(0, mins(x.details.to) - mins(x.details.from)), 0)
+        + partial.filter((l: any) => l.f <= day && l.t >= day).reduce((s: number, l: any) => s + Math.round(Number(l.hours ?? 0) * 60), 0);
       const lateRaw = Math.max(0, mins(d.in) - start), earlyRaw = d.out ? Math.max(0, end - mins(d.out)) : 0;
       d.late = lateRaw > grace ? lateRaw : 0; d.early = earlyRaw > grace ? earlyRaw : 0;
       d.excused = Math.min(ex, d.late + d.early);

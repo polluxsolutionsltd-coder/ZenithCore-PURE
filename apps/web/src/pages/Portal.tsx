@@ -8,6 +8,7 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { PrintButton } from "../components/PrintButton";
+import { LeaveChain, LeaveFields, useLeaveKinds } from "./LeaveParts";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const thisMonth = () => today().slice(0, 7);
@@ -167,22 +168,19 @@ function Leave() {
   const { t } = useI18n();
   const l = useAsync(() => get<any>("/api/portal/leave"), []);
   const { act, notes } = useAct(() => l.reload());
-  const [f, setF] = useState<Record<string, string>>({ kind: "ANNUAL" });
+  const kinds = useLeaveKinds();
+  const [f, setF] = useState<Record<string, any>>({ kind: "ANNUAL" });
   const [x, setX] = useState<Record<string, string>>({ from: "09:00", to: "11:00" });
   if (!l.data) return <><ErrorNote error={l.error} /><Loading /></>;
   return (
     <div className="stack">
       {notes}
-      <Grid label={t("pt.balance")} testid="my-balance" rows={l.data.balance} cols={[["kind", t("pt.kind"), v => t(`hr.leave_${v}`)], ["entitled", t("hr.entitled")], ["used", t("hr.used")], ["pending", t("pt.pending")], ["remaining", t("hr.remaining")]]} />
+      <Grid label={t("pt.balance")} testid="my-balance" rows={l.data.balance} cols={[["kind", t("pt.kind"), v => t(`hr.leave_${v}`)], ["basis", t("lv.basis"), v => t(`lv.b_${v}`)], ["entitled", t("hr.entitled"), v => v ?? "—"], ["used", t("hr.used")], ["pending", t("pt.pending")], ["remaining", t("hr.remaining"), v => v ?? "—"]]} />
       <div className="panel form" data-testid="leave-form">
         <div className="eyebrow">{t("pt.ask_leave")}</div>
-        <div className="grid4">
-          <Field label={t("pt.kind")}><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{l.data.kinds.map((k: string) => <option key={k} value={k}>{t(`hr.leave_${k}`)}</option>)}</select></Field>
-          <Field label={t("pt.from")}><input type="date" value={f.from ?? ""} onChange={e => setF({ ...f, from: e.target.value })} /></Field>
-          <Field label={t("pt.to")}><input type="date" value={f.to ?? ""} onChange={e => setF({ ...f, to: e.target.value })} /></Field>
-          <Field label={t("pt.note")}><input value={f.note ?? ""} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
-        </div>
-        <div className="ctrl"><button className="btn primary" onClick={() => act(() => post("/api/portal/leave", f), t("pt.leave_sent"))}>{t("pt.send_leave")}</button></div>
+        <LeaveFields f={f} set={setF} kinds={kinds.data} />
+        <Field label={t("pt.note")}><input value={f.note ?? ""} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
+        <div className="ctrl"><button className="btn primary" onClick={() => act(() => post("/api/portal/leave", { ...f, hours: f.hours ? Number(f.hours) : undefined }), t("pt.leave_sent"))}>{t("pt.send_leave")}</button></div>
       </div>
       <div className="panel form" data-testid="exit-form">
         <div className="eyebrow">{t("pt.exit_auth")}</div>
@@ -197,7 +195,7 @@ function Leave() {
       </div>
       <div className="eyebrow">{t("pt.my_leave")}</div>
       <Grid label={t("pt.my_leave")} testid="my-leave" rows={l.data.requests} cols={[["ref", t("prl.ref"), v => <span className="mono">{v}</span>], ["kind", t("pt.kind"), v => t(`hr.leave_${v}`)], ["from_date", t("pt.from")], ["to_date", t("pt.to")], ["days", t("pt.days")],
-        ["manager_status", t("pt.manager_step"), (v, r) => v ? <><Chip s={v} k="pt.ms_" />{r.manager_note && <div className="small">{r.manager_note}</div>}</> : "—"],
+        ["steps", t("lv.chain"), (v, r) => <LeaveChain steps={v} current={r.current_step} />],
         ["status", t("pay.status"), (v, r) => <><Chip s={v} k="hr.status_" />{r.decision_reason && <div className="small">{r.decision_reason}</div>}{v === "SUBMITTED" && <button className="btn small" onClick={() => act(() => post(`/api/portal/leave/${r.id}/withdraw`))}>{t("pt.withdraw")}</button>}</>]]} />
     </div>
   );

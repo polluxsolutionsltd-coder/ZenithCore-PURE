@@ -24,6 +24,8 @@ export async function seed(opts: { password?: string; demo?: boolean } = {}) {
   };
   await tx(async c => {
     const counts = await pack.seed(c, ctx);
+    // every account belongs to a user group (RFP 2.1.7): the first that allows its role
+    await c.query("UPDATE users u SET user_group = (SELECT g.code FROM user_groups g WHERE u.role = ANY(g.roles) ORDER BY g.sort LIMIT 1) WHERE user_group IS NULL");
     await audit(c, { actor: "seed", action: "system.seed", entity: "system", entityId: "demo", data: { pack: pack.code, demo: ctx.demo, ...counts } });
   });
   return pack;

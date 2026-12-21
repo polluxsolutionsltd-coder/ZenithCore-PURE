@@ -46,7 +46,7 @@ await lf.getByLabel("من").fill(day);
 await lf.getByLabel("إلى").fill(day);
 await lf.getByRole("button", { name: "إرسال طلب الإجازة" }).click();
 await ok(phone);
-await phone.getByTestId("my-leave").getByText("بانتظار الرئيس المباشر").first().waitFor();
+await phone.getByTestId("my-leave").getByTestId("leave-chain").filter({ hasText: "الرئيس المباشر" }).locator(".chip.warn").first().waitFor();
 await shot(phone, "leave-phone-ar");
 await phone.getByRole("tab", { name: "الطلبات" }).click();
 const rf = phone.getByTestId("request-form");

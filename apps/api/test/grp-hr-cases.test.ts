@@ -98,11 +98,14 @@ test("lay-off, availability with an extension, and secondment stop pay; their en
   assert.equal((await pdf(`/api/hr/print/case?id=${as.id}&form=decree&lang=fr`, "min.health")).status, 200);
 });
 
-test("a correction goes through the same workflow and keeps the old and new values", async () => {
-  await through({ kind: "CORRECTION", employeeNo: "EMP-00021", effectiveDate: today, details: { reason: "Birth date mistyped at recruitment", changes: { birthDate: "1975-03-04" } } });
-  const ch = await q("SELECT old_value, new_value, reason FROM hr_record_changes WHERE employee_no = 'EMP-00021' AND field = 'birthDate'");
-  assert.equal(ch[0].new_value, "1975-03-04");
+test("a correction goes through the same workflow and keeps the old and new values; sovereign data goes to central administration", async () => {
+  await through({ kind: "CORRECTION", employeeNo: "EMP-00021", effectiveDate: today, details: { reason: "University mistyped at recruitment", changes: { university: "Damascus University" } } });
+  const ch = await q("SELECT old_value, new_value, reason FROM hr_record_changes WHERE employee_no = 'EMP-00021' AND field = 'university'");
+  assert.equal(ch[0].new_value, "Damascus University");
   assert.match(ch[0].reason, /Correction HRC-/);
+  // a birth date is sovereign (G3): not through a ministry's correction case
+  const g3 = await (await app.as("hr.health")).post("/api/hr/cases", { kind: "CORRECTION", employeeNo: "EMP-00021", effectiveDate: today, details: { reason: "Birth date mistyped at recruitment", changes: { birthDate: "1975-03-04" } } });
+  assert.equal(g3.body.error, "hr.g3_needs_central");
 });
 
 test("retirement statement and six-month notices; service attestation; overdue steps raised; leavers archived after the retention period", async () => {

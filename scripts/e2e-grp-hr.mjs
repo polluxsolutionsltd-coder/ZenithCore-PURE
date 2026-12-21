@@ -67,13 +67,16 @@ await shot("establishment-ar");
 
 // 3. HR records annual leave; the ministry approves; the balance updates (French)
 const leave = await api("hr.health", "POST", "/api/hr/leave", { employeeNo: "EMP-00005", kind: "ANNUAL", from: `${Y}-03-01`, to: `${Y}-03-12`, note: "Family visit to Latakia" });
+// more than 7 days: the line manager, the assistant minister, then the minister (RFP 3.10.6)
+await api("emp.00001", "POST", `/api/portal/team/leave/${leave.id}/endorse`, { decision: "endorse" });
+await api("asst.health", "POST", `/api/hr/leave/${leave.id}/decision`, { decision: "approve" });
 await api("min.health", "POST", `/api/hr/leave/${leave.id}/decision`, { decision: "approve" });
 await login("hr.health", "fr");
 await go("/hr");
 await page.getByRole("tab", { name: "Personnel" }).click();
 await page.getByRole("button", { name: /EMP-00005/ }).click();
 await page.waitForSelector("[data-testid=staff-record]");
-await page.getByTestId("staff-record").getByText("Congé annuel").first().waitFor();
+await page.getByTestId("staff-record").getByText("Congé administratif (annuel)").first().waitFor();
 await shot("employee-leave-balance-fr");
 await page.getByRole("tab", { name: "Congés" }).click();
 await page.waitForSelector(`[data-testid=lv-${leave.ref}]`);

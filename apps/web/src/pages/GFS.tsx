@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, go, useAsync } from "../components/common";
-import { downloadCsv } from "./Governance";
+import { ExportMenu } from "./Governance";
 
 const TABS = ["statement", "economic", "functional", "matrix", "bridge"] as const;
 type Tab = typeof TABS[number];
@@ -39,8 +39,7 @@ export function GfsPage({ role, tab: initial }: { role: string; tab?: Tab }) {
 
 function Csv({ path, file }: { path: string; file: string }) {
   const { t } = useI18n();
-  const [error, setError] = useState<any>(null);
-  return <span className="ctrl"><button className="btn" onClick={() => downloadCsv(path, file).catch(setError)}>{t("gfs.csv")}</button><ErrorNote error={error} /></span>;
+  return <ExportMenu path={path} name={file} />;
 }
 
 function Figures({ rows, budget = true, testid }: { rows: any[]; budget?: boolean; testid: string }) {

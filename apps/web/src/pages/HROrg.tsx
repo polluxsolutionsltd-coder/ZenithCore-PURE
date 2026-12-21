@@ -147,8 +147,17 @@ export function Jobs({ role, orgId }: { role: string; orgId?: string }) {
 /* ---------------- the staff record ---------------- */
 
 const EDIT_FIELDS: [string, string][] = [["phone", "text"], ["email", "text"], ["address", "text"], ["governorate", "text"], ["maritalStatus", "select:SINGLE,MARRIED,DIVORCED,WIDOWED"],
-  ["children", "number"], ["education", "select:PRIMARY,SECONDARY,VOCATIONAL,BACHELOR,MASTER,DOCTORATE"], ["qualification", "text"], ["employmentType", "select:TENURED,NON_TENURED,CONTRACT,INTERN"],
-  ["contractEnd", "date"], ["taxpayerNo", "text"], ["lineManager", "text"], ["operationalManager", "text"]];
+  ["children", "number"], ["education", "select:PRIMARY,SECONDARY,VOCATIONAL,BACHELOR,MASTER,DOCTORATE"], ["qualification", "text"], ["university", "text"], ["graduationYear", "number"], ["gradeAverage", "number"],
+  ["disability", "text"], ["housing", "text"], ["mobileWallet", "text"], ["lineManager", "text"], ["operationalManager", "text"]];
+/** Sovereign (G3) fields: changed only by request, on central administration's approval (RFP 3.10.2). */
+const G3_FIELDS: [string, string][] = [["fullNameAr", "text"], ["fullNameEn", "text"], ["birthDate", "date"], ["birthPlace", "text"], ["nationality", "text"], ["gender", "select:F,M"],
+  ["nationalId", "text"], ["civilServiceNo", "text"], ["taxpayerNo", "text"], ["employmentType", "select:TENURED,NON_TENURED,CONTRACT,INTERN"], ["contractEnd", "date"], ["hireDate", "date"], ["tenuredOn", "date"]];
+const LTR = ["phone", "email", "taxpayerNo", "lineManager", "operationalManager", "governorate", "nationalId", "civilServiceNo", "mobileWallet", "fullNameEn"];
+function FieldInput({ k, kind, value, onChange, disabled }: { k: string; kind: string; value: any; onChange: (v: string) => void; disabled?: boolean }) {
+  return kind.startsWith("select:")
+    ? <select value={value ?? ""} disabled={disabled} onChange={ev => onChange(ev.target.value)}><option value="">—</option>{kind.slice(7).split(",").map(o => <option key={o} value={o}>{o}</option>)}</select>
+    : <input type={kind} disabled={disabled} dir={LTR.includes(k) ? "ltr" : undefined} value={value ?? ""} onChange={ev => onChange(ev.target.value)} />;
+}
 export function StaffRecord({ no, role, onClose }: { no: string; role: string; onClose: () => void }) {
   const { t, money, name, day, lang, date } = useI18n();
   const r = useAsync(() => get<any>(`/api/hr/employees/${no}/record`), [no]);
@@ -157,6 +166,8 @@ export function StaffRecord({ no, role, onClose }: { no: string; role: string; o
   const { act, notes } = useAct(() => r.reload());
   const [ch, setCh] = useState<Record<string, any>>({});
   const [reason, setReason] = useState("");
+  const [g3, setG3] = useState<Record<string, any>>({});
+  const [g3Reason, setG3Reason] = useState("");
   const [sk, setSk] = useState({ skill: "", level: "2", source: "ASSESSMENT" });
   const [ex, setEx] = useState<Record<string, any>>({ kind: "INTERNAL_PROJECT" });
   const [doc, setDoc] = useState<Record<string, any>>({ kind: "DEGREE" });
@@ -198,12 +209,20 @@ export function StaffRecord({ no, role, onClose }: { no: string; role: string; o
       {bal.data && <Table label={t("hro.leave")} rows={bal.data.map((b: any) => ({ kind: t(`hr.leave_${b.kind}`), entitled: b.entitled, used: b.used, remaining: b.remaining }))}
         cols={[["kind", t("hr.leave_kind")], ["entitled", t("hr.entitled")], ["used", t("hr.used")], ["remaining", t("hr.remaining")]]} />}
       {hr && <details data-testid="edit-record"><summary>{t("hro.update_record")}</summary><div className="form stack">
-        <div className="grid4">{EDIT_FIELDS.map(([k, kind]) => <Field key={k} label={t(`hro.f_${k}`)}>{kind.startsWith("select:")
-          ? <select value={ch[k] ?? ""} onChange={ev => setCh({ ...ch, [k]: ev.target.value })}><option value="">—</option>{kind.slice(7).split(",").map(o => <option key={o} value={o}>{o}</option>)}</select>
-          : <input type={kind} dir={["phone", "email", "taxpayerNo", "lineManager", "operationalManager", "governorate"].includes(k) ? "ltr" : undefined} value={ch[k] ?? ""} onChange={ev => setCh({ ...ch, [k]: ev.target.value })} />}</Field>)}</div>
+        <p className="small muted" data-testid="my-party">{t("dg.your_party", { party: r.data.party ?? "—", groups: (r.data.amend ?? []).join(", ") || "—" })}</p>
+        <div className="grid4">{EDIT_FIELDS.map(([k, kind]) => { const g = r.data.groups?.[k] ?? "G2"; const may = (r.data.amend ?? []).includes(g);
+          return <Field key={k} label={`${t(`hro.f_${k}`)} · ${g}`}><FieldInput k={k} kind={kind} value={ch[k]} disabled={!may} onChange={v => setCh({ ...ch, [k]: v })} /></Field>; })}</div>
         <Field label={t("hro.reason")}><input value={reason} onChange={ev => setReason(ev.target.value)} /></Field>
         <div className="ctrl"><button className="btn primary" onClick={() => act(() => post(`/api/hr/employees/${no}/record`, { changes: Object.fromEntries(Object.entries(ch).filter(([, v]) => v !== "")), reason }).then(() => { setCh({}); setReason(""); }), t("hro.saved"))}>{t("common.save")}</button></div>
       </div></details>}
+      {hr && (r.data.request ?? []).includes("G3") && <details data-testid="g3-request"><summary>{t("dg.request_g3")}</summary><div className="form stack">
+        <p className="small muted">{t("dg.request_g3_help")}</p>
+        <div className="grid4">{G3_FIELDS.map(([k, kind]) => <Field key={k} label={`${t(`hro.f_${k}`)} · G3`}><FieldInput k={k} kind={kind} value={g3[k]} onChange={v => setG3({ ...g3, [k]: v })} /></Field>)}</div>
+        <Field label={t("hro.reason")}><input value={g3Reason} onChange={ev => setG3Reason(ev.target.value)} /></Field>
+        <div className="ctrl"><button className="btn primary" onClick={() => act(() => post(`/api/hr/employees/${no}/record-requests`, { changes: Object.fromEntries(Object.entries(g3).filter(([, v]) => v !== "")), reason: g3Reason }).then(() => { setG3({}); setG3Reason(""); }), t("dg.request_sent"))}>{t("dg.send_request")}</button></div>
+      </div></details>}
+      {(r.data.requests ?? []).length > 0 && <Table label={t("dg.requests")} testid="record-requests" rows={r.data.requests.map((q: any) => ({ ref: q.ref, changes: Object.entries(q.changes).map(([k, v]) => `${t(`hro.f_${k}`)}: ${v}`).join(" · "), status: t(`dg.st_${q.status}`), by: q.requested_by, decided: q.decided_by ?? "—", note: q.decision_note ?? "" }))}
+        cols={[["ref", t("hro.ref")], ["changes", t("dg.changes")], ["status", t("hro.status")], ["by", t("dg.requested_by")], ["decided", t("dg.decided_by")], ["note", t("dg.note")]]} />}
       <details><summary>{t("hro.history")} ({r.data.changes.length})</summary>
         <Table label={t("hro.history")} rows={r.data.changes.map((c: any) => ({ when: date(c.changed_at), field: c.field, old: c.old_value, now: c.new_value, reason: c.reason, by: c.changed_by }))}
           cols={[["when", t("hro.when")], ["field", t("hro.field")], ["old", t("hro.old")], ["now", t("hro.new")], ["reason", t("hro.reason")], ["by", t("hro.by")]]} /></details>
@@ -338,6 +357,50 @@ export function Listings() {
       {prow.data && <Table label={t("hro.position_listing")} testid="position-listing" rows={prow.data.map((p: any) => ({ ...p, title_en: name(p, "title_"), status: t(`hro.ps_${p.status}`) }))}
         cols={[["position_no", t("hro.position")], ["ministry_id", t("hro.ministry")], ["hr_unit", t("hro.unit")], ["location", t("hro.location")], ["family", t("hro.family")], ["job_code", t("hro.job")], ["category", t("hro.category")],
           ["title_en", t("hro.designation")], ["grade", t("hro.grade")], ["occupant", t("hro.occupant")], ["created_on", t("hro.created_on")], ["occupied_since", t("hro.occupied_since")], ["status", t("hro.status")]]} />}
+    </div>
+  );
+}
+
+/* ---------------- data groups and central approval (RFP 3.10.2) ---------------- */
+
+export function DataGroups() {
+  const { t, lang } = useI18n();
+  const dg = useAsync(() => get<any>("/api/hr/data-groups"), []);
+  const rq = useAsync(() => get<any[]>("/api/hr/record-requests"), []);
+  const { act, notes } = useAct(() => rq.reload());
+  const [note, setNote] = useState<Record<number, string>>({});
+  if (!dg.data) return <><ErrorNote error={dg.error} /><Loading /></>;
+  const byGroup: Record<string, string[]> = {};
+  for (const [f, g] of Object.entries<string>(dg.data.fields)) (byGroup[g] ??= []).push(t(`hro.f_${f}`));
+  return (
+    <div className="stack">
+      {notes}
+      <div className="panel stack">
+        <div className="eyebrow">{t("dg.title")}</div>
+        <p className="small muted">{t("dg.help")}</p>
+        <div className="tbl" tabIndex={0} role="region" aria-label={t("dg.title")}><table data-testid="data-groups">
+          <thead><tr><th>{t("dg.group")}</th><th>{t("dg.fields")}</th><th>{t("dg.amend")}</th><th>{t("dg.request")}</th><th>{t("dg.approve")}</th><th>{t("dg.inform")}</th></tr></thead>
+          <tbody>{Object.entries<any>(dg.data.rights).map(([g, r]) => <tr key={g}><td><b>{g}</b> · {t(`dg.g_${g}`)}</td>
+            <td className="small">{g === "G4" ? t("dg.g4_fields") : (byGroup[g] ?? []).join(", ")}</td>
+            <td className="small">{r.amend.map((p: string) => t(`dg.p_${p}`)).join(", ") || "—"}</td><td className="small">{r.request.map((p: string) => t(`dg.p_${p}`)).join(", ") || "—"}</td>
+            <td className="small">{r.approve ? t(`dg.p_${r.approve}`) : "—"}</td><td className="small">{r.inform.map((p: string) => t(`dg.p_${p}`)).join(", ") || "—"}</td></tr>)}</tbody>
+        </table></div>
+      </div>
+      <div className="panel stack">
+        <div className="eyebrow">{t("dg.requests")}</div>
+        <ErrorNote error={rq.error} />
+        {(rq.data ?? []).length === 0 ? <p className="muted small">{t("common.none")}</p> : <div className="tbl" tabIndex={0} role="region" aria-label={t("dg.requests")}><table data-testid="central-queue">
+          <thead><tr><th>{t("hro.ref")}</th><th>{t("hro.employee_no")}</th><th>{t("dg.changes")}</th><th>{t("hro.reason")}</th><th>{t("dg.requested_by")}</th><th>{t("hro.status")}</th><th></th></tr></thead>
+          <tbody>{rq.data!.map((q: any) => <tr key={q.id}><td className="mono small">{q.ref}</td><td className="small"><span className="mono">{q.employee_no}</span> {person(lang, q)} · {q.ministry_id}</td>
+            <td className="small">{Object.entries(q.changes).map(([k, v]) => `${t(`hro.f_${k}`)}: ${v}`).join(" · ")}</td><td className="small">{q.reason}</td><td className="small">{q.requested_by}</td>
+            <td className="small">{t(`dg.st_${q.status}`)}{q.decision_note ? ` · ${q.decision_note}` : ""}</td>
+            <td>{q.actions.length > 0 && <div className="ctrl">
+              <input aria-label={t("dg.note")} placeholder={t("dg.note")} value={note[q.id] ?? ""} onChange={ev => setNote({ ...note, [q.id]: ev.target.value })} />
+              <button className="btn primary" onClick={() => act(() => post(`/api/hr/record-requests/${q.id}/decision`, { decision: "approve", note: note[q.id] }), t("dg.approved"))}>{t("dg.do_approve")}</button>
+              <button className="btn" onClick={() => act(() => post(`/api/hr/record-requests/${q.id}/decision`, { decision: "reject", note: note[q.id] }), t("dg.rejected"))}>{t("dg.do_reject")}</button>
+            </div>}</td></tr>)}</tbody>
+        </table></div>}
+      </div>
     </div>
   );
 }

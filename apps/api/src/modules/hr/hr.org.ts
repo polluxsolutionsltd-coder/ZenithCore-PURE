@@ -17,6 +17,7 @@ import crypto from "node:crypto";
 import { db, tx, Db } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
 import { audit } from "../audit/audit.service.js";
+import { notify } from "../notifications/notifications.service.js";
 import { getRule } from "../rules/rules.service.js";
 import { A4, PdfDoc } from "../../lib/pdf/pdf.js";
 import { shapeLine, measure } from "../../lib/pdf/text.js";
@@ -284,10 +285,59 @@ const FIELDS: Record<string, { col: string; check?: (v: any) => boolean }> = {
   email: { col: "email", check: v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) }, taxpayerNo: { col: "taxpayer_no" }, civilServiceNo: { col: "civil_service_no" },
   employmentType: { col: "employment_type", check: v => ["TENURED", "NON_TENURED", "CONTRACT", "INTERN"].includes(v) }, contractEnd: { col: "contract_end", check: isDate },
   statusCode: { col: "status_code" }, lineManager: { col: "line_manager" }, operationalManager: { col: "operational_manager" },
+  nationalId: { col: "national_id", check: v => /^[0-9]{11}$/.test(v) }, hireDate: { col: "hire_date", check: isDate }, tenuredOn: { col: "tenured_on", check: isDate },
+  university: { col: "university" }, graduationYear: { col: "graduation_year", check: v => Number.isInteger(Number(v)) && Number(v) >= 1940 && Number(v) <= 2100 },
+  gradeAverage: { col: "grade_average", check: v => Number(v) >= 0 && Number(v) <= 100 }, disability: { col: "disability" }, housing: { col: "housing" },
+  mobileWallet: { col: "mobile_wallet", check: v => /^[A-Za-z0-9+ -]{6,30}$/.test(v) },
 };
 export const RECORD_FIELDS = Object.keys(FIELDS);
 
-/** Changes to a staff record by HR, with a reason; each field's old and new value is kept. */
+/**
+ * The data groups of the staff record (RFP 3.10.2): G1 organisational and functional, G2 personal,
+ * educational and service, G3 official and sovereign. G4 – transfers between ministries – is the
+ * cross-ministry transfer action (prepared centrally, approved by central administration).
+ */
+export const DATA_GROUP: Record<string, "G1" | "G2" | "G3"> = {
+  statusCode: "G1", lineManager: "G1", operationalManager: "G1",
+  maritalStatus: "G2", children: "G2", education: "G2", qualification: "G2", university: "G2", graduationYear: "G2", gradeAverage: "G2", disability: "G2", housing: "G2",
+  address: "G2", governorate: "G2", phone: "G2", email: "G2", mobileWallet: "G2",
+  fullNameAr: "G3", fullNameEn: "G3", birthDate: "G3", birthPlace: "G3", nationality: "G3", gender: "G3", nationalId: "G3", civilServiceNo: "G3", taxpayerNo: "G3",
+  employmentType: "G3", contractEnd: "G3", hireDate: "G3", tenuredOn: "G3",
+};
+/** Who amends each group directly, who requests and who approves, and who is informed. */
+export const GROUP_RIGHTS: Record<string, { amend: string[]; request: string[]; approve: string | null; inform: string[] }> = {
+  G1: { amend: ["P2"], request: [], approve: null, inform: ["P1", "P3"] },
+  G2: { amend: ["P4"], request: [], approve: null, inform: ["P1", "P2", "P3"] },
+  G3: { amend: [], request: ["P4"], approve: "P1", inform: ["P2", "P3"] },
+  G4: { amend: [], request: ["P2"], approve: "P1", inform: ["P3", "P4"] },
+};
+/**
+ * The party a user acts as for an employee: P1 central administration (named users), P2 central HR
+ * records (Ministry of Finance HR), P3 audit, P4 the employer (the ministry's HR; MoF HR for its own staff).
+ */
+export async function partyOf(c: Db, u: AuthUser, employeeMinistry?: string | null): Promise<string | null> {
+  const named = (await c.query("SELECT hr_authority FROM users WHERE id = $1", [u.id])).rows[0]?.hr_authority;
+  if (named) return named;
+  if (u.role === "AUDITOR") return "P3";
+  if (u.role !== "HR_OFFICER") return null;
+  if (u.orgId === "MOF") return employeeMinistry === "MOF" ? "P4" : "P2";
+  return "P4";
+}
+function groupsOf(ch: Record<string, any>) { return [...new Set(Object.keys(ch).map(k => DATA_GROUP[k] ?? "G2"))]; }
+async function informParties(c: Db, parties: string[], ministry: string, key: string, params: Record<string, any>) {
+  for (const p of parties) {
+    if (p === "P3") await notify(c, { role: "AUDITOR", key, params });
+    else if (p === "P2") await notify(c, { role: "HR_OFFICER", orgId: "MOF", key, params });
+    else if (p === "P4") await notify(c, { role: "HR_OFFICER", orgId: ministry, key, params });
+    else if (p === "P1") for (const r of (await c.query("SELECT id FROM users WHERE hr_authority = 'P1' AND active")).rows) await notify(c, { userId: r.id, key, params });
+  }
+}
+
+/**
+ * Changes to a staff record by HR, with a reason; each field's old and new value is kept. Only
+ * the party that amends a group directly may change it (G1 central HR, G2 the employer); a G3
+ * (sovereign) change must be requested and approved by central administration.
+ */
 export async function updateRecord(u: AuthUser, no: string, x: { changes?: Record<string, any>; reason?: string }) {
   mustHr(u);
   checkChanges(x?.changes, x?.reason);
@@ -296,9 +346,70 @@ export async function updateRecord(u: AuthUser, no: string, x: { changes?: Recor
     if (!e) throw notFound();
     const m = scopeOf(u);
     if (m && e.ministry_id !== m) throw forbidden();
-    return applyRecordChanges(c, u.username, no, x.changes!, x.reason!);
+    const party = await partyOf(c, u, e.ministry_id);
+    for (const g of groupsOf(x.changes!)) {
+      const r = GROUP_RIGHTS[g];
+      if (r.amend.includes(party ?? "")) continue;
+      if (r.request.includes(party ?? "")) throw conflict("hr.change_needs_request", { group: g, fields: Object.keys(x.changes!).filter(k => DATA_GROUP[k] === g) });
+      throw forbidden("hr.group_not_yours");
+    }
+    const out = await applyRecordChanges(c, u.username, no, x.changes!, x.reason!);
+    for (const g of groupsOf(x.changes!)) await informParties(c, GROUP_RIGHTS[g].inform, e.ministry_id, "hr.record_changed", { employee: no, group: g, by: u.username });
+    return { ...out, groups: groupsOf(x.changes!) };
   });
 }
+
+/* ---------------- G3: sovereign data, requested by the employer and approved centrally ---------------- */
+
+export async function requestRecordChange(u: AuthUser, no: string, x: { changes?: Record<string, any>; reason?: string }) {
+  mustHr(u);
+  checkChanges(x?.changes, x?.reason);
+  const groups = groupsOf(x.changes!);
+  if (groups.length !== 1 || groups[0] !== "G3") throw badRequest("hr.request_g3_only");
+  return tx(async c => {
+    const e = (await c.query("SELECT ministry_id FROM payroll_employees WHERE employee_no = $1", [no])).rows[0];
+    if (!e) throw notFound();
+    const m = scopeOf(u);
+    if (m && e.ministry_id !== m) throw forbidden();
+    const party = await partyOf(c, u, e.ministry_id);
+    if (!GROUP_RIGHTS.G3.request.includes(party ?? "")) throw forbidden("hr.group_not_yours");
+    if ((await c.query("SELECT 1 FROM hr_record_requests WHERE employee_no = $1 AND status = 'PENDING'", [no])).rows[0]) throw conflict("hr.request_pending");
+    const ref = `RR-${new Date().getUTCFullYear()}-${String((await c.query("SELECT nextval('hr_record_request_seq') AS n")).rows[0].n).padStart(5, "0")}`;
+    const r = (await c.query(`INSERT INTO hr_record_requests (ref, employee_no, data_group, changes, reason, requested_by, requested_party) VALUES ($1,$2,'G3',$3,$4,$5,$6) RETURNING id`,
+      [ref, no, x.changes, x.reason!.trim(), u.username, party])).rows[0];
+    await audit(c, { actor: u.username, action: "hr.record_request", entity: "employee", entityId: no, data: { ref, changes: x.changes, reason: x.reason } });
+    await informParties(c, ["P1"], e.ministry_id, "hr.record_request", { ref, employee: no });
+    return { id: r.id, ref, status: "PENDING" };
+  });
+}
+export async function recordRequests(u: AuthUser, status?: string) {
+  mustRead(u);
+  const m = scopeOf(u);
+  const p1 = (await partyOf(db(), u, null)) === "P1";
+  const rows = (await db().query(
+    `SELECT r.*, e.full_name_ar, e.full_name_en, e.ministry_id FROM hr_record_requests r JOIN payroll_employees e ON e.employee_no = r.employee_no
+      WHERE ($1::text IS NULL OR e.ministry_id = $1) AND ($2::text IS NULL OR r.status = $2) ORDER BY (r.status = 'PENDING') DESC, r.id DESC LIMIT 200`, [m, status ?? null])).rows;
+  return rows.map(r => ({ ...r, actions: p1 && r.status === "PENDING" && r.requested_by !== u.username ? ["approve", "reject"] : [] }));
+}
+/** Central administration (P1) gives the definitive approval of a sovereign-data change. */
+export async function decideRecordRequest(u: AuthUser, id: number, x: { decision: string; note?: string }) {
+  if (!["approve", "reject"].includes(x?.decision)) throw badRequest("hr.invalid_decision");
+  return tx(async c => {
+    const r = (await c.query("SELECT r.*, e.ministry_id FROM hr_record_requests r JOIN payroll_employees e ON e.employee_no = r.employee_no WHERE r.id = $1 FOR UPDATE OF r", [id])).rows[0];
+    if (!r) throw notFound();
+    if ((await partyOf(c, u, r.ministry_id)) !== "P1") throw forbidden("hr.central_approval_only");
+    if (r.status !== "PENDING") throw conflict("hr.already_decided");
+    if (r.requested_by === u.username) throw forbidden("hr.not_own_request");
+    if (x.decision === "reject" && !text(x.note, 10)) throw badRequest("hr.reason_required");
+    if (x.decision === "approve") await applyRecordChanges(c, u.username, r.employee_no, r.changes, `${r.ref}: ${r.reason}`);
+    await c.query("UPDATE hr_record_requests SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4 WHERE id = $1",
+      [id, x.decision === "approve" ? "APPROVED" : "REJECTED", u.username, x.note?.trim() || null]);
+    await audit(c, { actor: u.username, action: `hr.record_request_${x.decision}`, entity: "employee", entityId: r.employee_no, data: { ref: r.ref, note: x.note } });
+    await informParties(c, ["P4", ...GROUP_RIGHTS.G3.inform], r.ministry_id, x.decision === "approve" ? "hr.record_request_approved" : "hr.record_request_rejected", { ref: r.ref, employee: r.employee_no });
+    return { status: x.decision === "approve" ? "APPROVED" : "REJECTED" };
+  });
+}
+export const dataGroups = (u: AuthUser) => { mustRead(u); return { fields: DATA_GROUP, rights: GROUP_RIGHTS }; };
 
 /** Checks the fields and values of a change to a staff record (also used by corrections). */
 export function checkChanges(ch: Record<string, any> | undefined, reason: string | undefined) {
@@ -355,8 +466,13 @@ export async function record(u: AuthUser, no: string) {
   const age = e.birth_date ? Math.floor((Date.now() - Date.parse(e.birth_date)) / (365.25 * 864e5)) : null;
   const ra = await retirementAge(c);
   const retiresOn = e.birth_date ? `${Number(e.birth_date.slice(0, 4)) + ra}${e.birth_date.slice(4)}` : null;
+  const party = await partyOf(c, u, e.ministry_id);
   return {
     employee: { ...e, age, retires_on: retiresOn },
+    party, groups: DATA_GROUP,
+    amend: Object.entries(GROUP_RIGHTS).filter(([, g]) => g.amend.includes(party ?? "")).map(([k]) => k),
+    request: Object.entries(GROUP_RIGHTS).filter(([k, g]) => k === "G3" && g.request.includes(party ?? "")).map(([k]) => k),
+    requests: (await c.query("SELECT id, ref, changes, reason, requested_by, status, decided_by, decided_at, decision_note, created_at FROM hr_record_requests WHERE employee_no = $1 ORDER BY id DESC LIMIT 20", [no])).rows,
     changes: (await c.query("SELECT field, old_value, new_value, reason, changed_by, changed_at FROM hr_record_changes WHERE employee_no = $1 ORDER BY changed_at DESC LIMIT 200", [no])).rows,
     skills: (await c.query("SELECT es.skill, es.level, es.source, es.assessed_on::text AS assessed_on, s.name_en, s.name_ar, s.name_fr, s.category FROM hr_employee_skills es JOIN hr_skills s ON s.code = es.skill WHERE es.employee_no = $1 ORDER BY s.category, s.code", [no])).rows,
     experiences: (await c.query("SELECT id, kind, title, organisation, date_from::text AS date_from, date_to::text AS date_to, description, skills FROM hr_experiences WHERE employee_no = $1 ORDER BY date_from DESC", [no])).rows,

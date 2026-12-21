@@ -7,11 +7,12 @@ import { AttendanceAdmin, PortalAdmin } from "./HRPortal";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
-import { Jobs, Listings, Organisation, StaffRecord, Workforce } from "./HROrg";
+import { DataGroups, Jobs, Listings, Organisation, StaffRecord, Workforce } from "./HROrg";
 import { Cases, Retirements } from "./HRCases";
 import { Careers, HireDocs, LeaveMonitor, Recruitment, Training } from "./HRTalent";
+import { LeaveChain, LeaveDecide, LeaveFields, useLeaveKinds } from "./LeaveParts";
 
-const TABS = ["actions", "portal", "recruitment", "cases", "retirements", "careers", "training", "establishment", "employees", "leave", "attendance", "organisation", "jobs", "workforce", "reports"] as const;
+const TABS = ["actions", "portal", "recruitment", "cases", "retirements", "careers", "training", "establishment", "employees", "leave", "attendance", "organisation", "records", "jobs", "workforce", "reports"] as const;
 const KINDS = ["HIRE", "PROMOTION", "TRANSFER", "EXIT"] as const;
 const tone = (s: string) => s === "APPROVED" ? "ok" : s === "REJECTED" ? "bad" : "warn";
 const person = (lang: string, e: any) => (lang === "ar" ? e.full_name_ar : e.full_name_en) || e.full_name_ar || e.full_name_en || "";
@@ -36,6 +37,7 @@ export function HRPage({ role, orgId }: { role: string; orgId?: string }) {
       {tab === "training" && <Training role={role} orgId={orgId} />}
       {tab === "retirements" && <Retirements />}
       {tab === "organisation" && <Organisation role={role} orgId={orgId} />}
+      {tab === "records" && <DataGroups />}
       {tab === "jobs" && <Jobs role={role} orgId={orgId} />}
       {tab === "workforce" && <Workforce />}
       {tab === "reports" && <Listings />}
@@ -210,10 +212,17 @@ function Leave({ role }: { role: string }) {
   const { t, lang } = useI18n();
   const list = useAsync(() => get<any[]>("/api/hr/leave"), []);
   const emps = useAsync(() => role === "HR_OFFICER" ? get<any[]>("/api/hr/employees") : Promise.resolve([]), [role]);
-  const [f, setF] = useState({ employeeNo: "", kind: "ANNUAL", from: "", to: "", note: "" });
+  const kinds = useLeaveKinds();
+  const [f, setF] = useState<Record<string, any>>({ employeeNo: "", kind: "ANNUAL", from: "", to: "", note: "" });
   const [error, setError] = useState<any>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const submit = async (e: React.FormEvent) => { e.preventDefault(); setError(null); try { const r = await post<any>("/api/hr/leave", f); setMsg(t("hr.leave_submitted", { ref: r.ref, days: String(r.days) })); list.reload(); } catch (err) { setError(err); } };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setError(null);
+    try {
+      const r = await post<any>("/api/hr/leave", { ...f, hours: f.hours ? Number(f.hours) : undefined });
+      setMsg(t(r.status === "APPROVED" ? "lv.filed_approved" : "lv.filed", { ref: r.ref, days: String(r.days), chain: r.chain.map((s: string) => t(`lv.st_${s}`)).join(" → ") })); list.reload();
+    } catch (err) { setError(err); }
+  };
   return (
     <div className="stack">
       <LeaveMonitor />
@@ -222,10 +231,8 @@ function Leave({ role }: { role: string }) {
           <div className="eyebrow">{t("hr.new_leave")}</div>
           <div className="grid4">
             <Field label={t("hr.employee")}><select required value={f.employeeNo} onChange={e => setF({ ...f, employeeNo: e.target.value })}><option value="" />{(emps.data ?? []).map(x => <option key={x.employee_no} value={x.employee_no}>{x.employee_no} · {person(lang, x)}</option>)}</select></Field>
-            <Field label={t("hr.leave_kind")}><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{["ANNUAL", "SICK", "MATERNITY", "UNPAID"].map(k => <option key={k} value={k}>{t(`hr.leave_${k}`)}</option>)}</select></Field>
-            <Field label={t("gl.from")}><input type="date" required value={f.from} onChange={e => setF({ ...f, from: e.target.value })} /></Field>
-            <Field label={t("gl.to")}><input type="date" required value={f.to} onChange={e => setF({ ...f, to: e.target.value })} /></Field>
           </div>
+          <LeaveFields f={f} set={setF} kinds={kinds.data} />
           <Field label={t("gl.memo")}><input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
           <ErrorNote error={error} />
           <div className="ctrl"><button className="btn primary">{t("hr.submit")}</button></div>
@@ -235,12 +242,15 @@ function Leave({ role }: { role: string }) {
       {!list.data ? <Loading /> : !list.data.length ? <p className="muted">{t("common.none")}</p> : list.data.map(l => (
         <article key={l.id} className="panel stack" data-testid={`lv-${l.ref}`}>
           <div className="row-between">
-            <div><b className="mono">{l.ref}</b> · <span className="mono">{l.employee_no}</span> {person(lang, l)} · <b>{t(`hr.leave_${l.kind}`)}</b> · {l.from_date} → {l.to_date} · {t("hr.days_n", { n: String(l.days) })}</div>
+            <div><b className="mono">{l.ref}</b> · <span className="mono">{l.employee_no}</span> {person(lang, l)} · <b>{t(`hr.leave_${l.kind}`)}</b> · {l.from_date}{l.to_date !== l.from_date && <> → {l.to_date}</>} · {l.hours && !l.days ? t("lv.hours_n", { n: String(l.hours) }) : t("hr.days_n", { n: String(l.days) })}</div>
             <span className={`chip ${tone(l.status)}`}>{t(`hr.status_${l.status}`)}</span>
           </div>
           {l.note && <div className="small">{l.note}</div>}
           {l.filed_via && l.filed_via !== "HR" && <div className="small muted" data-testid="leave-via">{t(`pt.via_${l.filed_via}`)}{l.manager_status && <> · <span className={`chip ${l.manager_status === "ENDORSED" ? "ok" : l.manager_status === "REFUSED" ? "bad" : "warn"}`}>{t(`pt.ms_${l.manager_status}`)}</span></>}{l.manager_note && <> · {l.manager_note}</>}</div>}
-          {l.actions.length > 0 && <Decide url={`/api/hr/leave/${l.id}/decision`} onDone={e => { setError(e ?? null); if (!e) list.reload(); }} />}
+          {l.converted_from && <div className="small muted">{t("lv.converted", { what: l.converted_from })}</div>}
+          {l.document && <div className="small">{t(`lv.doc_${l.document.type}`)}: <span className="mono">{l.document.number}</span> ({l.document.issuedOn}){l.details?.relation && <> · {t(`lv.rel_${l.details.relation}`)}</>}{l.details?.variant && <> · {t(`lv.var_${l.details.variant}`)}</>}</div>}
+          <LeaveChain steps={l.steps} current={l.current_step} />
+          {l.actions.length > 0 && <LeaveDecide id={l.id} actions={l.actions} acting={l.acting} onDone={e => { setError(e ?? null); if (!e) list.reload(); }} />}
         </article>
       ))}
     </div>

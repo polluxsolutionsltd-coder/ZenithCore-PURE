@@ -15,16 +15,28 @@ export const session: { token: string | null; mustChange: boolean; mustEnroll: b
   set mustEnroll(v: boolean) { try { v ? localStorage.setItem("zc.mustEnroll", "1") : localStorage.removeItem("zc.mustEnroll"); } catch { /* ignore */ } },
 };
 
-export async function api<T = any>(method: string, path: string, body?: any): Promise<T> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+/** Offline support plugs in here (offline.ts): an encrypted copy of some reads, used when the network is down. */
+export const readCache: { save?: (path: string, data: any) => void; load?: (path: string) => Promise<any | undefined>; online?: () => void } = {};
+
+export async function api<T = any>(method: string, path: string, body?: any, extra: Record<string, string> = {}): Promise<T> {
+  const headers: Record<string, string> = { "content-type": "application/json", ...extra };
   if (session.token) headers.authorization = `Bearer ${session.token}`;
-  const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  let r: Response;
+  try { r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch (e) {
+    // no connection: a saved copy of this read, if the role may keep one (RFP 2.18.1 c)
+    const saved = method === "GET" && readCache.load ? await readCache.load(path) : undefined;
+    if (saved !== undefined) return saved as T;
+    throw e;
+  }
+  readCache.online?.();
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
   if (!r.ok) {
     if (r.status === 401) { session.token = null; window.dispatchEvent(new Event("zc:logout")); }
     throw new ApiError(r.status, data?.error ?? "error.generic", data?.details, r.headers.get("x-correlation-id") ?? undefined);
   }
+  if (method === "GET") readCache.save?.(path, data);
   return data as T;
 }
 

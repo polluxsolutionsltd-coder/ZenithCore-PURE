@@ -7,13 +7,27 @@ import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Downloads an authenticated CSV export. */
-export async function downloadCsv(path: string, name: string) {
-  const r = await fetch(path + (path.includes("?") ? "&" : "?") + "format=csv", { headers: { authorization: `Bearer ${session.token}` } });
+export const EXPORT_FORMATS = ["csv", "xlsx", "docx", "pdf", "html", "xml", "json"] as const;
+/** Downloads a list or report in the format asked for (RFP 2.1.5); PDF is PDF/A-1b and logged like a printed form. */
+export async function downloadCsv(path: string, name: string, format: string = "csv", extra: Record<string, string> = {}) {
+  const qs = new URLSearchParams({ format, ...extra }).toString();
+  const r = await fetch(path + (path.includes("?") ? "&" : "?") + qs, { headers: { authorization: `Bearer ${session.token}` } });
   if (!r.ok) throw new Error(String(r.status));
   const url = URL.createObjectURL(await r.blob());
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${name}-${today()}.csv` });
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${name.replace(/\.csv$/, "")}-${today()}.${format}` });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** A format picker and download button for any list or report. */
+export function ExportMenu({ path, name, title }: { path: string; name: string; title?: string }) {
+  const { t, lang } = useI18n();
+  const [format, setFormat] = useState<string>("xlsx");
+  const [error, setError] = useState<any>(null);
+  return <span className="ctrl export-menu">
+    <select aria-label={t("exp.format")} value={format} onChange={e => setFormat(e.target.value)}>{EXPORT_FORMATS.map(f => <option key={f} value={f}>{t(`exp.f_${f}`)}</option>)}</select>
+    <button className="btn" onClick={() => { setError(null); downloadCsv(path, name, format, { lang, ...(title ? { title } : {}) }).catch(setError); }}>{t("exp.download")}</button>
+    <ErrorNote error={error} />
+  </span>;
 }
 
 /* ---------------- Workflow route (D4) ---------------- */
@@ -111,12 +125,15 @@ export function DelegationsPage({ me }: { me: any }) {
 }
 
 /* ---------------- Users and roles (D4) ---------------- */
-const ROLES = ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR", "REVENUE_OFFICER", "HELPDESK", "HR_OFFICER"];
+const ROLES = ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR", "REVENUE_OFFICER", "HELPDESK", "HR_OFFICER",
+  "BUDGET_DIRECTOR", "ACCOUNTANT", "PROCUREMENT_OFFICER", "STORES_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "DEV_PARTNER", "TOP_MANAGEMENT", "SUPER_USER"];
 
 export function UsersPage({ canEdit }: { canEdit: boolean }) {
   const { t, name, lang } = useI18n();
   const users = useAsync(() => get<any[]>("/api/users"), []);
   const orgs = useAsync(() => get<any[]>("/api/orgs"), []);
+  const groups = useAsync(() => get<any[]>("/api/user-groups"), []);
+  const profiles = useAsync(() => get<any[]>("/api/access-profiles"), []);
   const [f, setF] = useState({ username: "", role: "MINISTRY_APPROVER", orgId: "MIN-0203", fullNameEn: "", fullNameAr: "" });
   const [error, setError] = useState<any>(null);
   const [secret, setSecret] = useState<{ username: string; pw: string } | null>(null);
@@ -127,6 +144,10 @@ export function UsersPage({ canEdit }: { canEdit: boolean }) {
   const update = async (u: any, body: any) => {
     setError(null); setSecret(null);
     try { const r = await post(`/api/users/${u.id}`, body); if (r.temporaryPassword) setSecret({ username: u.username, pw: r.temporaryPassword }); users.reload(); } catch (err) { setError(err); }
+  };
+  const access = async (u: any, body: any) => {
+    setError(null);
+    try { await post(`/api/users/${u.id}/access`, body); users.reload(); groups.reload(); profiles.reload(); } catch (err) { setError(err); }
   };
   return (
     <section className="view">
@@ -147,9 +168,10 @@ export function UsersPage({ canEdit }: { canEdit: boolean }) {
           <div className="ctrl"><button className="btn primary">{t("users.create")}</button></div>
         </form>
       )}
+      <GroupsAndProfiles groups={groups.data ?? []} profiles={profiles.data ?? []} canEdit={canEdit} onSaved={() => { profiles.reload(); setError(null); }} />
       {users.loading && !users.data ? <Loading /> : (
         <div className="tbl"><table>
-          <thead><tr><th>{t("login.username")}</th><th>{t("users.name")}</th><th>{t("users.role")}</th><th>{t("users.org")}</th><th>{t("pay.status")}</th>{canEdit && <th></th>}</tr></thead>
+          <thead><tr><th>{t("login.username")}</th><th>{t("users.name")}</th><th>{t("users.role")}</th><th>{t("users.org")}</th><th>{t("ug.group")}</th><th>{t("ug.profile")}</th><th>{t("pay.status")}</th>{canEdit && <th></th>}</tr></thead>
           <tbody>{(users.data ?? []).map(u => {
             const locked = u.locked_until && new Date(u.locked_until) > new Date();
             return (
@@ -158,6 +180,12 @@ export function UsersPage({ canEdit }: { canEdit: boolean }) {
                 <td>{lang === "ar" ? u.full_name_ar : u.full_name_en}</td>
                 <td>{t(`role.${u.role}`)}</td>
                 <td>{name(u, "org_")}</td>
+                <td>{canEdit ? <select aria-label={t("ug.group")} value={u.user_group ?? ""} onChange={e => access(u, { userGroup: e.target.value || null })}>
+                    <option value="">—</option>{(groups.data ?? []).filter(g => g.roles.includes(u.role)).map(g => <option key={g.code} value={g.code}>{name(g)}</option>)}</select>
+                  : (groups.data ?? []).find(g => g.code === u.user_group) ? name((groups.data ?? []).find(g => g.code === u.user_group)) : "—"}</td>
+                <td>{canEdit ? <select aria-label={t("ug.profile")} value={u.access_profile ?? ""} onChange={e => access(u, { accessProfile: e.target.value || null })}>
+                    <option value="">{t("ug.no_profile")}</option>{(profiles.data ?? []).map(p => <option key={p.code} value={p.code}>{p.code}</option>)}</select>
+                  : u.access_profile ?? "—"}</td>
                 <td><span className={`chip ${!u.active ? "quiet" : locked ? "bad" : "ok"}`}>{t(!u.active ? "users.inactive" : locked ? "users.locked" : "users.active")}</span>{u.must_change_password && <div className="small muted">{t("users.must_change")}</div>}</td>
                 {canEdit && <td className="ctrl">
                   <button className="btn" onClick={() => update(u, { active: !u.active })}>{t(u.active ? "users.deactivate" : "users.activate")}</button>
@@ -170,6 +198,54 @@ export function UsersPage({ canEdit }: { canEdit: boolean }) {
         </table></div>
       )}
     </section>
+  );
+}
+
+/** RFP 2.1.7: the user groups and the CRUD access profiles (Create, Read, Update, Delete by module). */
+function GroupsAndProfiles({ groups, profiles, canEdit, onSaved }: { groups: any[]; profiles: any[]; canEdit: boolean; onSaved: () => void }) {
+  const { t, name } = useI18n();
+  const blank = { code: "", nameEn: "", nameAr: "", nameFr: "", rights: "*=R" };
+  const [f, setF] = useState<any>(blank);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState<any>(null);
+  const parse = (txt: string) => Object.fromEntries(txt.split(/[\n;,]+/).map(x => x.trim()).filter(Boolean).map(x => { const [m, ops] = x.split("="); return [m.trim(), (ops ?? "").trim()]; }));
+  const show = (r: Record<string, string>) => Object.entries(r).map(([m, o]) => `${m}=${o || "–"}`).join("; ");
+  const save = async () => {
+    setError(null);
+    try {
+      const body = { code: f.code, nameEn: f.nameEn, nameAr: f.nameAr, nameFr: f.nameFr, rights: parse(f.rights) };
+      await post(editing ? `/api/access-profiles/${editing}` : "/api/access-profiles", body);
+      setF(blank); setEditing(null); onSaved();
+    } catch (e) { setError(e); }
+  };
+  const remove = async (code: string) => { setError(null); try { await post(`/api/access-profiles/${code}/delete`, {}); onSaved(); } catch (e) { setError(e); } };
+  return (
+    <details className="panel" data-testid="groups-profiles"><summary>{t("ug.title")}</summary>
+      <p className="small muted">{t("ug.help")}</p>
+      <div className="tbl" tabIndex={0} role="region" aria-label={t("ug.groups")}><table data-testid="user-groups">
+        <thead><tr><th>{t("ug.group")}</th><th>{t("ug.roles")}</th><th className="n">{t("ug.members")}</th></tr></thead>
+        <tbody>{groups.map(g => <tr key={g.code}><td>{name(g)}{g.read_only && <> <span className="chip quiet">{t("ug.read_only")}</span></>}</td>
+          <td className="small">{g.roles.map((r: string) => t(`role.${r}`)).join(", ")}</td><td className="n">{g.members}</td></tr>)}</tbody>
+      </table></div>
+      <div className="eyebrow">{t("ug.profiles")}</div>
+      <ErrorNote error={error} />
+      <div className="tbl" tabIndex={0} role="region" aria-label={t("ug.profiles")}><table data-testid="access-profiles">
+        <thead><tr><th>{t("ug.code")}</th><th>{t("users.name")}</th><th>{t("ug.rights")}</th><th className="n">{t("ug.assigned")}</th>{canEdit && <th></th>}</tr></thead>
+        <tbody>{profiles.map(p => <tr key={p.code}><td className="mono">{p.code}</td><td>{name(p)}</td><td className="mono small" dir="ltr">{show(p.rights)}</td><td className="n">{p.assigned}</td>
+          {canEdit && <td className="ctrl"><button className="btn" onClick={() => { setEditing(p.code); setF({ code: p.code, nameEn: p.name_en, nameAr: p.name_ar, nameFr: p.name_fr, rights: show(p.rights).replace(/–/g, "") }); }}>{t("ug.edit")}</button>
+            <button className="btn" onClick={() => remove(p.code)}>{t("ug.delete")}</button></td>}</tr>)}</tbody>
+      </table></div>
+      {canEdit && <div className="form stack">
+        <div className="grid4">
+          <Field label={t("ug.code")}><input dir="ltr" disabled={!!editing} value={f.code} onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>
+          <Field label={t("users.name_en")}><input dir="ltr" value={f.nameEn} onChange={e => setF({ ...f, nameEn: e.target.value })} /></Field>
+          <Field label={t("users.name_ar")}><input dir="rtl" lang="ar" value={f.nameAr} onChange={e => setF({ ...f, nameAr: e.target.value })} /></Field>
+          <Field label={t("ug.name_fr")}><input value={f.nameFr} onChange={e => setF({ ...f, nameFr: e.target.value })} /></Field>
+        </div>
+        <Field label={t("ug.rights")} hint={t("ug.rights_hint")}><input dir="ltr" className="mono" value={f.rights} onChange={e => setF({ ...f, rights: e.target.value })} /></Field>
+        <div className="ctrl"><button className="btn primary" onClick={save}>{editing ? t("common.save") : t("ug.create")}</button>{editing && <button className="btn" onClick={() => { setEditing(null); setF(blank); }}>{t("common.cancel")}</button>}</div>
+      </div>}
+    </details>
   );
 }
 
@@ -251,7 +327,7 @@ export function AuditWorkspace() {
       <p className="muted">{t("aud.help")}</p>
       <div className="ctrl">
         <button className="btn primary" onClick={verify}>{t("audit.verify")}</button>
-        <button className="btn" onClick={() => downloadCsv(`/api/audit/search${qs ? "?" + qs : ""}`, "audit-trail").catch(setError)}>{t("aud.csv")}</button>
+        <ExportMenu path={`/api/audit/search${qs ? "?" + qs : ""}`} name="audit-trail" title={t("aud.title_export")} />
       </div>
       {result && <div className={`note ${result.valid ? "ok" : "bad"}`} role="status">{result.valid ? t("audit.valid", { n: result.entries }) : t("audit.broken", { id: result.brokenAt })}</div>}
       <SignatureSweep />

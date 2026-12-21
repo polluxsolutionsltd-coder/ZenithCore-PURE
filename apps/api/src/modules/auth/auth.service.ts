@@ -1,4 +1,5 @@
 import { db, tx } from "../../db/index.js";
+import { READ_ONLY } from "../users/groups.service.js";
 import { AuthUser, unauthorized } from "../../lib/http.js";
 import { checkPasswordAsync, signToken, verifyToken } from "../../lib/security.js";
 import { audit } from "../audit/audit.service.js";
@@ -26,9 +27,13 @@ export async function profile(id: number) {
   const r = await db().query(
     `SELECT u.id, u.username, u.full_name_en, u.full_name_ar, u.role, u.lang, u.org_id, u.employee_no,
             o.name_en AS org_en, o.name_ar AS org_ar, o.name_fr AS org_fr, o.kind AS org_kind,
-            (u.employee_no IS NOT NULL AND EXISTS (SELECT 1 FROM payroll_employees x WHERE x.line_manager = u.employee_no AND x.active)) AS is_manager
-       FROM users u JOIN orgs o ON o.id = u.org_id WHERE u.id = $1`, [id]);
-  return r.rows[0];
+            (u.employee_no IS NOT NULL AND EXISTS (SELECT 1 FROM payroll_employees x WHERE x.line_manager = u.employee_no AND x.active)) AS is_manager,
+            u.user_group, g.name_en AS group_en, g.name_ar AS group_ar, g.name_fr AS group_fr, u.access_profile, p.rights AS profile_rights
+       FROM users u JOIN orgs o ON o.id = u.org_id LEFT JOIN user_groups g ON g.code = u.user_group LEFT JOIN access_profiles p ON p.code = u.access_profile WHERE u.id = $1`, [id]);
+  const me = r.rows[0];
+  // a read-only role sees the screens of the role it reads as (RFP 2.1.7)
+  const ro = me ? READ_ONLY[me.role] : undefined;
+  return me && { ...me, read_only: !!ro, read_as: ro?.as ?? null, read_paths: ro?.paths ?? null };
 }
 
 /** Rehearsal helper: lists demo accounts (only when DEMO_MODE=1). */

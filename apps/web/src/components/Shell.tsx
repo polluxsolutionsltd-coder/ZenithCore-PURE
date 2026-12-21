@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { Lang } from "../i18n/messages";
-import { onOutboxChange, outbox, syncOutbox } from "../offline";
+import { onOutboxChange, outbox, showingSavedCopy, syncOutbox } from "../offline";
 import { Brand } from "./Brand";
+import { FindReplace } from "./FindReplace";
 
 function Outbox() {
   const { t } = useI18n();
@@ -13,7 +14,11 @@ function Outbox() {
   return <button className="btn outbox" onClick={() => syncOutbox()} title={t("offline.sync_now")}>⇅ {t("offline.waiting", { n })}</button>;
 }
 
-export interface Me { id: number; username: string; role: string; org_id?: string; employee_no?: string | null; is_manager?: boolean; full_name_en: string; full_name_ar: string; org_en: string; org_ar: string; org_fr: string }
+export interface Me { id: number; username: string; role: string; org_id?: string; employee_no?: string | null; is_manager?: boolean; full_name_en: string; full_name_ar: string; org_en: string; org_ar: string; org_fr: string;
+  /** read-only roles (RFP 2.1.7): the role signed in with, and for a development partner the screens open to them */
+  real_role?: string; read_as?: string | null; read_paths?: string[] | null; read_only?: boolean; user_group?: string | null; group_en?: string; group_ar?: string; group_fr?: string }
+/** The screens a development partner may open: externally financed projects, public debt and fiscal reports. */
+const PARTNER_ROUTES = ["/debt", "/gfs", "/statements", "/reports", "/budget-prep", "/help"];
 
 function Notifications({ role }: { role: string }) {
   const { t } = useI18n();
@@ -97,6 +102,10 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/migration", "nav.migration", ["ADMIN", "AUDITOR"].includes(me.role)],
   ];
   const [online, setOnline] = useState(navigator.onLine);
+  // sign-out deletes what the device keeps (RFP 2.18.4): say so first if items are still queued
+  const [leaving, setLeaving] = useState(false);
+  const [saved, setSaved] = useState<string | null>(showingSavedCopy());
+  useEffect(() => onOutboxChange(() => setSaved(showingSavedCopy())), []);
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false);
     window.addEventListener("online", on); window.addEventListener("offline", off);
@@ -111,7 +120,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
             <Brand sub={t("app.edition")} />
           </a>
           <nav className="nav" aria-label="main">
-            {links.filter(l => l[2]).map(([href, key]) => (
+            {links.filter(l => l[2] && (!me.read_paths || PARTNER_ROUTES.includes(l[0]))).map(([href, key]) => (
               <a key={href} href={`#${href}`} aria-current={route === href || (href === "/documents" && route.startsWith("/documents/") && route !== "/documents/new") || (href !== "/documents" && href.length > 1 && route.startsWith(href + "/")) ? "page" : undefined}>{t(key)}</a>
             ))}
           </nav>
@@ -121,18 +130,26 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
                 <button key={l} lang={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{t(`lang.${l}`)}</button>
               ))}
             </div>
+            <button className="btn ghost" title={t("find.shortcuts")} aria-label={t("find.button")} data-testid="find-button" onClick={() => window.dispatchEvent(new Event("zc:find"))}>{t("find.button")}</button>
             <Outbox />
             <Notifications role={me.role} />
             <div className="who">
               <b>{lang === "ar" ? me.full_name_ar : me.full_name_en}</b>
-              <small>{t(`role.${me.role}`)} · {name(me, "org_")}</small>
+              <small>{t(`role.${me.real_role ?? me.role}`)} · {name(me, "org_")}{me.real_role && <> · <span className="chip quiet" data-testid="read-only">{t("ug.read_only")}</span></>}</small>
             </div>
             <a className="btn ghost" href="#/security">{t("nav.security")}</a>
-            <button className="btn ghost" onClick={onLogout}>{t("nav.logout")}</button>
+            <button className="btn ghost" onClick={() => (outbox().length ? setLeaving(true) : onLogout())}>{t("nav.logout")}</button>
           </div>
         </div>
       </header>
       {!online && <div className="offline-banner" role="status">{t("offline.banner")}</div>}
+      {saved && <div className="offline-banner" role="status" data-testid="saved-copy">{t("offline.saved_copy", { at: new Date(saved).toLocaleString() })}</div>}
+      {leaving && <div className="wrap"><div className="note warn" role="alertdialog" aria-label={t("offline.logout_title")} data-testid="logout-pending">
+        <p>{t("offline.logout_pending", { n: outbox().length })}</p>
+        <div className="ctrl"><button className="btn" onClick={() => { setLeaving(false); syncOutbox(); }}>{t("offline.stay")}</button>
+          <button className="btn danger" onClick={() => { setLeaving(false); onLogout(); }}>{t("offline.logout_anyway")}</button></div>
+      </div></div>}
+      <FindReplace />
       <main id="main" className="wrap main" tabIndex={-1}>{children}</main>
       <footer className="wrap foot"><img src="logo-mark.png" alt="" width={18} height={17} /> <span dir="ltr">ZenithCore FMIS 4.0{build && build !== "dev" ? ` · build ${build}` : ""}</span> · Millenium Instrumentation Ltd · <span className="chip quiet">{t("app.sample")}</span></footer>
     </div>

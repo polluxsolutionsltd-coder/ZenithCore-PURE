@@ -40,6 +40,7 @@ const ORGS: [string, string, string | null, string | null, string, string, strin
   ["SU-0203-01", "SPENDING_UNIT", "MIN-0203", "DAM", "Damascus Health Directorate", "مديرية صحة دمشق", "Direction de la santé de Damas"],
   ["SU-0410-05", "SPENDING_UNIT", "MIN-0410", "ALE", "Aleppo Education Directorate", "مديرية تربية حلب", "Direction de l’éducation d’Alep"],
   ["COFC", "AUDIT", null, "DAM", "Central Organisation for Financial Control", "الجهاز المركزي للرقابة المالية", "Organisme central de contrôle financier"],
+  ["DP-SAMPLE", "EXTERNAL", null, null, "SAMPLE – Development partner (project supervision)", "عينة – شريك تنمية (الإشراف على المشاريع)", "EXEMPLE – Partenaire au développement (supervision)"],
 ];
 
 const USERS: [string, string, string, string, string][] = [
@@ -47,6 +48,8 @@ const USERS: [string, string, string, string, string][] = [
   ["su.health", "SPENDING_UNIT", "SU-0203-01", "Rana Haddad", "رنا حداد"],
   ["su.education", "SPENDING_UNIT", "SU-0410-05", "Omar Kassab", "عمر قصاب"],
   ["min.health", "MINISTRY_APPROVER", "MIN-0203", "Dr Samer Khoury", "د. سامر خوري"],
+  ["dep.health", "MINISTRY_APPROVER", "MIN-0203", "Dr Lina Haddad", "د. لينا حداد"],
+  ["asst.health", "MINISTRY_APPROVER", "MIN-0203", "Mr Fadi Nasser", "أ. فادي ناصر"],
   ["min.education", "MINISTRY_APPROVER", "MIN-0410", "Lina Saleh", "لينا صالح"],
   ["fc.health", "FIN_CONTROLLER", "FC-0203", "Maher Al-Ali", "ماهر العلي"],
   ["fc.education", "FIN_CONTROLLER", "FC-0410", "Hiba Darwish", "هبة درويش"],
@@ -55,6 +58,11 @@ const USERS: [string, string, string, string, string][] = [
   ["treasury.hq", "TREASURY_HQ", "TRE-HQ", "Bassam Youssef", "بسام يوسف"],
   ["admin", "ADMIN", "MOF", "System Administrator", "مدير النظام"],
   ["auditor.cofc", "AUDITOR", "COFC", "Ahmad Shami", "أحمد شامي"],
+  // user groups of RFP 2.1.7: read-only partner, oversight and support accounts, and a project implementation unit
+  ["dp.partner", "DEV_PARTNER", "DP-SAMPLE", "Sample Partner Supervisor", "مشرف شريك التنمية (عينة)"],
+  ["top.mof", "TOP_MANAGEMENT", "MOF", "Sample Senior Manager", "مدير أول (عينة)"],
+  ["super.support", "SUPER_USER", "MOF", "Rami Aziz", "رامي عزيز"],
+  ["piu.health", "SPENDING_UNIT", "SU-0203-01", "Sawsan Halabi", "سوسن حلبي"],
   ["cashier.damascus", "REVENUE_OFFICER", "RTO-DAM", "Yara Nassar", "يارا نصار"],
   ["helpdesk.mof", "HELPDESK", "MOF", "Dima Haddad", "ديما حداد"],
   ["hr.mof", "HR_OFFICER", "MOF", "Fadi Sabbagh", "فادي صباغ"],
@@ -81,6 +89,8 @@ const LINES: [string, string, string, string, string, string, string, string, st
 
 /** Demo API key for the MoAD interface. Override with MOAD_API_KEY; never use the default outside a demo. */
 export const DEMO_MOAD_KEY = process.env.MOAD_API_KEY ?? "zc-demo-moad-7f3a9c2e51b84d06";
+/** Demo key for the Budget Transparency Portal feed. Override with TRANSPARENCY_API_KEY. */
+export const DEMO_TRANSPARENCY_KEY = process.env.TRANSPARENCY_API_KEY ?? "zc-demo-transparency-4b1e8d27a9c3";
 export const DEMO_ABIS_KEY = process.env.BIOMETRIC_API_KEY ?? "zc-demo-abis-4c81e0b7a29f5d13";
 export const DEMO_PAYSYS_KEY = process.env.PAYMENT_SYSTEM_API_KEY ?? "zc-demo-paysys-91d2e6a07c3b48f5";
 export const DEMO_DMS_KEY = process.env.DEBT_SYSTEM_API_KEY ?? "zc-demo-dmfas-5be27c19d04a83f6";
@@ -109,6 +119,19 @@ export const syria: CountryPack = {
     const year = ctx.year, pw = ctx.passwordHash;
     for (const o of ORGS) await c.query("INSERT INTO orgs (id, kind, parent_id, governorate, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4,$5,$6,$7)", o);
     if (ctx.demo) for (const u of USERS) await c.query("INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash) VALUES ($1,$2,$3,$4,$5,$6)", [...u, pw]);
+    // the titles that decide which leave steps each approver signs (RFP 3.10.6)
+    // central administration (P1) gives definitive approval of sovereign data and transfers between ministries (RFP 3.10.2)
+    if (ctx.demo) await c.query("UPDATE users SET hr_authority = 'P1' WHERE username = 'hr.head'");
+    // user groups and sample CRUD profiles (RFP 2.1.7)
+    await c.query(`INSERT INTO access_profiles (code, name_en, name_ar, name_fr, rights, updated_by) VALUES
+      ('READ_ONLY', 'Read only', 'قراءة فقط', 'Lecture seule', '{"*":"R"}', 'seed'),
+      ('PIU_OFFICER', 'Project implementation unit officer', 'موظف وحدة تنفيذ المشاريع', 'Agent d’unité de projet', '{"documents":"CRU","commitments":"CR","procurements":"CRU","*":"R"}', 'seed')
+      ON CONFLICT (code) DO NOTHING`);
+    await c.query("UPDATE users u SET user_group = (SELECT g.code FROM user_groups g WHERE u.role = ANY(g.roles) ORDER BY g.sort LIMIT 1) WHERE user_group IS NULL");
+    if (ctx.demo) await c.query("UPDATE users SET user_group = 'PIU', access_profile = 'PIU_OFFICER' WHERE username = 'piu.health'");
+    if (ctx.demo) await c.query("UPDATE users SET user_group = 'TOP_MANAGEMENT' WHERE username LIKE 'min.%' OR username IN ('dep.health', 'asst.health')");
+    if (ctx.demo) await c.query(`UPDATE users SET approval_title = CASE username WHEN 'dep.health' THEN 'DEPUTY_MINISTER' WHEN 'asst.health' THEN 'ASSISTANT_MINISTER' ELSE 'MINISTER' END
+                                  WHERE role = 'MINISTRY_APPROVER'`);
     else await c.query("INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash) VALUES ('admin','ADMIN','MOF','System Administrator','مدير النظام',$1)", [pw]);
     for (const l of LINES) {
       await c.query(`INSERT INTO budget_lines (id, ministry_id, spending_unit_id, economic, functional, programme, name_en, name_ar, name_fr, allotment, year, fund)
@@ -190,6 +213,9 @@ async function seedBanking(c: any, demo: boolean) {
   // the default key is for demonstrations only; outside a demo the client exists only if MOAD_API_KEY is set
   if (demo || process.env.MOAD_API_KEY) await c.query("INSERT INTO api_clients (id, name, key_hash, scopes, rate_per_minute) VALUES ('MOAD', 'Ministry of Administrative Development – HR registry', $1, $2, $3)",
     [sha256(DEMO_MOAD_KEY), ["moad.personnel.write"], Number(process.env.MOAD_RATE_PER_MINUTE ?? 120)]);
+  // the Syria Budget Transparency Portal reads published budget execution (RFP 2.17.4 g); demo key only in a demo
+  if (demo || process.env.TRANSPARENCY_API_KEY) await c.query("INSERT INTO api_clients (id, name, key_hash, scopes, rate_per_minute) VALUES ('TRANSPARENCY', 'Syria Budget Transparency Portal', $1, $2, 60)",
+    [sha256(DEMO_TRANSPARENCY_KEY), ["transparency.read"]]);
 
   if (!demo) return;
   // 40 payroll employees; the MoAD registry matches 36 of them (sample data)
@@ -363,8 +389,8 @@ async function seedEstablishment(c: any, year: number) {
     ["POS-0410-V01", "MIN-0410", "SU-0410-05", "Mathematics teacher", "مدرّس/ة رياضيات", "Enseignant·e de mathématiques", "3A"],
   ];
   for (const v of vacancies) await c.query("INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'seed')", v);
-  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('LEAVE', $1, $2, 'SAMPLE – leave entitlements to confirm (Law 50/2004); weekend Friday and Saturday', 'seed')",
-    [{ weekend: [5, 6], entitlements: { ANNUAL: 30, SICK: 15, MATERNITY: 120, UNPAID: 90, PERMISSION: 5 }, unpaid: ["UNPAID"], unusedAlertDays: 10 }, `${year - 1}-01-01`]);
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('LEAVE', $1, $2, 'Leave kinds, limits and approval chain as set out in the RFP (section 3.10.6); maternity days, permissions and step time limits are SAMPLE values to confirm; weekend Friday and Saturday', 'seed')",
+    [SYRIA_LEAVE, `${year - 1}-01-01`]);
 }
 
 /** SAMPLE supplier register for demonstrations (invented companies, valid test IBANs). */
@@ -1125,8 +1151,9 @@ async function seedPortalUsers(c: any, pw: string) {
   if (emp) {
     const lf = new Date(Date.now() + 14 * 864e5), lt = new Date(Date.now() + 18 * 864e5);
     if (lf.getUTCFullYear() === lt.getUTCFullYear())
-      await c.query(`INSERT INTO leave_requests (ref, employee_no, kind, from_date, to_date, days, note, created_by, filed_via, manager_status)
-                     VALUES ('LV-' || $1 || '-' || lpad(nextval('leave_ref_seq')::text, 5, '0'), 'EMP-00003', 'ANNUAL', $2, $3, $5, 'Family visit (sample)', $4, 'SELF', 'PENDING')`,
+      await c.query(`INSERT INTO leave_requests (ref, employee_no, kind, from_date, to_date, days, note, created_by, filed_via, manager_status, steps, current_step)
+                     VALUES ('LV-' || $1 || '-' || lpad(nextval('leave_ref_seq')::text, 5, '0'), 'EMP-00003', 'ANNUAL', $2, $3, $5, 'Family visit (sample)', $4, 'SELF', 'PENDING',
+                             '[{"step":"LINE_MANAGER","status":"PENDING"}]', 0)`,
         [lf.getUTCFullYear(), lf.toISOString().slice(0, 10), lt.toISOString().slice(0, 10), emp.id,
          [0, 1, 2, 3, 4].filter(i => ![5, 6].includes(new Date(lf.getTime() + i * 864e5).getUTCDay())).length]);
     await c.query(`INSERT INTO hr_requests (ref, employee_no, kind, details, status, filed_by, decided_by, decided_at, result)
@@ -1217,3 +1244,35 @@ async function seedRevenueStage1(c: any, year: number) {
     ('FS-COPY', 'Certified copy of a financial record (sample)', 'صورة مصدقة عن قيد مالي (عينة)', 'Copie certifiée d’un enregistrement financier (exemple)', '1401', 1000, 'CERTIFICATE', NULL, 'seed')`);
   await c.query("INSERT INTO revenue_years (year, opened_by, carried) VALUES ($1, 'seed', NULL), ($2, 'seed', NULL)", [year - 1, year]);
 }
+
+/** The leave rules of the RFP, section 3.10.6 (maternity days, permissions and time limits are samples). */
+export const SYRIA_LEAVE = {
+  weekend: [5, 6], unpaid: ["UNPAID", "EXTENDED_MATERNITY"], unusedAlertDays: 10, stepDays: 2,
+  adminDays: [{ minYears: 0, days: 15 }, { minYears: 5, days: 21 }, { minYears: 10, days: 26 }, { minYears: 20, days: 30 }], adminDaysAge: 50, adminDaysAtAge: 30,
+  hourly: { maxHoursPerDay: 2, hoursPerDay: 7 },
+  kinds: {
+    ANNUAL: { basis: "year" },
+    HOURLY: { basis: "hours" },
+    UNPAID: { basis: "career", days: 1800 },
+    MARRIAGE: { basis: "once", days: 7, calendar: true, document: "MARRIAGE_CERTIFICATE" },
+    BEREAVEMENT: { basis: "event", days: 5, calendar: true, document: "DEATH_CERTIFICATE", relations: ["FATHER", "MOTHER", "BROTHER", "SISTER", "SPOUSE", "SON", "DAUGHTER"] },
+    SICK: { basis: "year", days: 200, maxConsecutive: 180, calendar: true, document: "MEDICAL_REPORT" },
+    MATERNITY: { basis: "event", days: 120, calendar: true, document: "BIRTH_CERTIFICATE", gender: "F" },
+    EXTENDED_MATERNITY: { basis: "event", days: 30, calendar: true, afterKind: "MATERNITY", gender: "F" },
+    NURSING: { basis: "child", document: "BIRTH_CERTIFICATE" },
+    HAJJ: { basis: "once", days: { HAJJ: 30, CHRISTIAN: 7 }, calendar: true, document: "HAJJ_DOCUMENT" },
+    PERMISSION: { basis: "year", days: 5 },
+  },
+  approval: {
+    ANNUAL: [{ upTo: 3, steps: ["LINE_MANAGER"] }, { upTo: 7, steps: ["LINE_MANAGER", "DEPUTY_MINISTER"] }, { upTo: null, steps: ["LINE_MANAGER", "ASSISTANT_MINISTER", "MINISTER"] }],
+    HOURLY: [{ upTo: null, steps: ["LINE_MANAGER"] }],
+    MARRIAGE: [{ upTo: null, steps: ["LINE_MANAGER_OPINION", "ASSISTANT_MINISTER"] }],
+    BEREAVEMENT: [{ upTo: null, steps: ["LINE_MANAGER_OPINION", "ASSISTANT_MINISTER"] }],
+    SICK: [{ upTo: null, steps: ["LINE_MANAGER_OPINION", "ASSISTANT_MINISTER"] }],
+    MATERNITY: [{ upTo: null, steps: ["LINE_MANAGER_OPINION", "ASSISTANT_MINISTER"] }],
+    EXTENDED_MATERNITY: [{ upTo: null, steps: ["DEPUTY_MINISTER"] }],
+    HAJJ: [{ upTo: null, steps: ["DEPUTY_MINISTER"] }],
+    NURSING: [{ upTo: null, steps: ["INFORM_LINE_MANAGER"] }],
+    OTHER: [{ upTo: 1, steps: ["LINE_MANAGER"] }, { upTo: 3, steps: ["LINE_MANAGER", "ASSISTANT_MINISTER"] }, { upTo: null, steps: ["LINE_MANAGER", "MINISTER"] }],
+  },
+};

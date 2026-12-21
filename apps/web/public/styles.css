@@ -256,3 +256,11 @@ td.dc-W, td.dc-H { background: var(--sunk); color: var(--muted); }
   .portal .grid4 { grid-template-columns: 1fr; }
   .portal .ctrl { flex-wrap: wrap; }
 }
+.chain { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* find / replace (RFP 2.1.4) */
+.find-panel { position: fixed; top: 72px; inset-inline-end: 16px; z-index: 60; width: min(420px, calc(100vw - 32px)); display: grid; gap: 8px; box-shadow: 0 8px 28px rgba(16, 24, 40, .18); }
+.find-panel input:not([type=checkbox]) { flex: 1; min-width: 0; }
+::highlight(zc-find) { background: #ffe58a; color: inherit; }
+::highlight(zc-find-current) { background: #f5a623; color: #000; }
+.export-menu select { width: auto; }

@@ -24,6 +24,7 @@ import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { getRule } from "../rules/rules.service.js";
 import { fileLeave, leaveBalance, leaveRule } from "./hr.service.js";
+import { decideStep, kindsOf } from "./hr.leave.js";
 import { applyRecordChanges, checkChanges } from "./hr.org.js";
 import { enrol } from "./hr.talent.js";
 import { dayMap, monthDays, recordSheet, lastDay } from "./hr.attendance.js";
@@ -156,13 +157,14 @@ export async function myLeave(u: AuthUser) {
   const c = db(), e = await me(c, u);
   const rule = await leaveRule(c);
   return {
-    balance: await leaveBalance(c, e.employee_no), kinds: Object.keys(rule?.entitlements ?? {}), weekend: rule?.weekend ?? [],
-    requests: (await c.query(`SELECT id, ref, kind, from_date::text AS from_date, to_date::text AS to_date, days, note, status, filed_via, manager_status, manager_note, decision_reason, created_at
+    balance: await leaveBalance(c, e.employee_no), kinds: Object.keys(rule ? kindsOf(rule) : {}), weekend: rule?.weekend ?? [],
+    rules: rule ? kindsOf(rule) : {}, hourly: rule?.hourly ?? null,
+    requests: (await c.query(`SELECT id, ref, kind, from_date::text AS from_date, to_date::text AS to_date, days, hours::float8 AS hours, note, status, filed_via, manager_status, manager_note, decision_reason, created_at, steps, current_step
                                 FROM leave_requests WHERE employee_no = $1 ORDER BY from_date DESC LIMIT 50`, [e.employee_no])).rows,
   };
 }
 /** Leave filed by the official, or by their manager for a member of the team. */
-export async function requestLeave(u: AuthUser, x: { kind: string; from: string; to: string; note?: string; employeeNo?: string }) {
+export async function requestLeave(u: AuthUser, x: any) {
   return tx(async c => {
     const self = await me(c, u);
     if (x?.employeeNo && x.employeeNo !== self.employee_no) return fileLeave(c, u, await teamMember(c, self, x.employeeNo), x, "MANAGER");
@@ -391,22 +393,13 @@ export async function teamRequests(u: AuthUser) {
     `SELECT ${REQ_COLS}, e.full_name_ar, e.full_name_en FROM hr_requests r JOIN payroll_employees e ON e.employee_no = r.employee_no WHERE r.manager_no = $1 ORDER BY (r.status = 'WITH_MANAGER') DESC, r.id DESC LIMIT 50`, [m.employee_no])).rows;
   return { leave, requests };
 }
+/** The line manager's step on a team member's leave: endorse or refuse (or a favourable or unfavourable opinion). */
 export async function endorseLeave(u: AuthUser, id: number, x: { decision: string; note?: string }) {
   if (!["endorse", "refuse"].includes(x?.decision)) throw badRequest("request.invalid_decision");
-  if (x.decision === "refuse" && !text(x.note, 10)) throw badRequest("hr.reason_required");
-  return tx(async c => {
-    const m = await manager(c, u);
-    const l = (await c.query("SELECT l.*, e.ministry_id, e.line_manager FROM leave_requests l JOIN payroll_employees e ON e.employee_no = l.employee_no WHERE l.id = $1 FOR UPDATE OF l", [id])).rows[0];
-    if (!l || l.line_manager !== m.employee_no) throw notFound();
-    if (l.status !== "SUBMITTED" || l.manager_status !== "PENDING") throw conflict("hr.already_decided");
-    const endorse = x.decision === "endorse";
-    await c.query(`UPDATE leave_requests SET manager_status = $2, manager_by = $3, manager_at = now(), manager_note = $4${endorse ? "" : ", status = 'REJECTED', decision_reason = $4"} WHERE id = $1`,
-      [id, endorse ? "ENDORSED" : "REFUSED", u.username, x.note?.trim() || null]);
-    await audit(c, { actor: u.username, action: `portal.leave_${x.decision}`, entity: "leave_request", entityId: id, data: { ref: l.ref, note: x.note?.trim() || undefined } });
-    if (endorse) await notify(c, { role: "MINISTRY_APPROVER", orgId: l.ministry_id, key: "hr.leave_awaiting", params: { ref: l.ref } });
-    else await notify(c, { userId: l.created_by, key: "hr.leave_rejected", params: { ref: l.ref } });
-    return { managerStatus: endorse ? "ENDORSED" : "REFUSED" };
-  });
+  const step = (await db().query("SELECT steps -> current_step ->> 'step' AS step FROM leave_requests WHERE id = $1", [id])).rows[0]?.step;
+  const decision = step === "LINE_MANAGER_OPINION" ? (x.decision === "endorse" ? "favourable" : "unfavourable") : (x.decision === "endorse" ? "approve" : "reject");
+  const r = await decideStep(u, id, { decision, reason: x.note });
+  return { ...r, managerStatus: x.decision === "endorse" ? "ENDORSED" : "REFUSED" };
 }
 /** The manager's step: an exit authorisation is decided here; the rest goes on to HR. */
 export async function managerDecide(u: AuthUser, id: number, x: { decision: string; note?: string }) {
@@ -616,7 +609,7 @@ export async function openAccounts(u: AuthUser, x: { employeeNo?: string; minist
       const username = `emp.${e.employee_no.replace(/[^0-9]/g, "")}`;
       if ((await c.query("SELECT 1 FROM users WHERE username = $1", [username])).rows[0]) continue;
       const pw = tempPassword();
-      await c.query(`INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, must_change_password, employee_no) VALUES ($1,'EMPLOYEE',$2,$3,$4,$5,TRUE,$6)`,
+      await c.query(`INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, must_change_password, employee_no, user_group) VALUES ($1,'EMPLOYEE',$2,$3,$4,$5,TRUE,$6,'CIVIL_SERVANT')`,
         [username, e.ministry_id, e.full_name_en || e.full_name_ar, e.full_name_ar, hashPassword(pw), e.employee_no]);
       opened.push({ employee_no: e.employee_no, full_name_ar: e.full_name_ar, full_name_en: e.full_name_en, username, temporaryPassword: pw });
     }

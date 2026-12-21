@@ -14,6 +14,8 @@ export const ROLE_ORG: Record<string, string[]> = {
   SPENDING_UNIT: ["SPENDING_UNIT"], MINISTRY_APPROVER: ["MINISTRY"], FIN_CONTROLLER: ["CONTROLLER"],
   REGIONAL_TREASURY: ["REGIONAL_TREASURY"], TREASURY_HQ: ["TREASURY_HQ"], ADMIN: ["MOF"], AUDITOR: ["AUDIT"],
   REVENUE_OFFICER: ["REGIONAL_TREASURY", "TREASURY_HQ"], HELPDESK: ["MOF"], HR_OFFICER: ["MINISTRY", "MOF"], BUDGET_DIRECTOR: ["MOF"], ACCOUNTANT: ["TREASURY_HQ", "MOF"], PROCUREMENT_OFFICER: ["MINISTRY"], STORES_OFFICER: ["MINISTRY"], PENSION_OFFICER: ["MOF"], DEBT_OFFICER: ["MOF"], EMPLOYEE: ["MINISTRY", "MOF"],
+  // read-only roles (RFP 2.1.7)
+  DEV_PARTNER: ["EXTERNAL"], TOP_MANAGEMENT: ["MINISTRY", "MOF"], SUPER_USER: ["MOF"],
 };
 
 const MAX_FAILED = () => Number(process.env.LOGIN_MAX_FAILED ?? 5);
@@ -46,7 +48,7 @@ export async function login(username: string, password: string) {
 export async function listUsers() {
   return (await db().query(
     `SELECT u.id, u.username, u.role, u.org_id, u.full_name_en, u.full_name_ar, u.active, u.locked_until, u.must_change_password, u.created_at,
-            o.name_en AS org_en, o.name_ar AS org_ar, o.name_fr AS org_fr
+            o.name_en AS org_en, o.name_ar AS org_ar, o.name_fr AS org_fr, u.user_group, u.access_profile
        FROM users u JOIN orgs o ON o.id = u.org_id ORDER BY u.id`)).rows;
 }
 
@@ -69,7 +71,8 @@ export async function createUser(admin: AuthUser, input: { username: string; rol
     if ((await c.query("SELECT 1 FROM users WHERE username = $1", [username])).rows.length) throw conflict("users.username_taken");
     const pw = tempPassword();
     const r = (await c.query(
-      `INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, must_change_password) VALUES ($1,$2,$3,$4,$5,$6,TRUE) RETURNING id`,
+      `INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, must_change_password, user_group)
+       VALUES ($1,$2,$3,$4,$5,$6,TRUE,(SELECT code FROM user_groups WHERE $2 = ANY(roles) ORDER BY sort LIMIT 1)) RETURNING id`,
       [username, input.role, input.orgId, input.fullNameEn.trim(), input.fullNameAr.trim(), hashPassword(pw)])).rows[0];
     await audit(c, { actor: admin.username, action: "user.create", entity: "user", entityId: r.id, data: { username, role: input.role, orgId: input.orgId } });
     return { id: r.id, username, temporaryPassword: pw };
@@ -87,7 +90,9 @@ export async function updateUser(admin: AuthUser, id: number, input: { active?: 
       if ((role === "EMPLOYEE") !== (u.role === "EMPLOYEE")) throw badRequest("users.employee_via_hr");
       const org = (await c.query("SELECT kind FROM orgs WHERE id = $1", [orgId])).rows[0];
       if (!ROLE_ORG[role] || !org || !ROLE_ORG[role].includes(org.kind)) throw badRequest("users.role_org_mismatch");
-      await c.query("UPDATE users SET role = $2, org_id = $3 WHERE id = $1", [id, role, orgId]);
+      await c.query(`UPDATE users SET role = $2, org_id = $3,
+        user_group = CASE WHEN EXISTS (SELECT 1 FROM user_groups g WHERE g.code = users.user_group AND $2 = ANY(g.roles)) THEN user_group
+                          ELSE (SELECT code FROM user_groups WHERE $2 = ANY(roles) ORDER BY sort LIMIT 1) END WHERE id = $1`, [id, role, orgId]);
       changes.role = { from: u.role, to: role }; changes.org = { from: u.org_id, to: orgId };
     }
     if (typeof input.active === "boolean" && input.active !== u.active) {

@@ -81,6 +81,22 @@ The test found these problems; each was fixed:
 
 The new tests in `apps/api/test/performance.test.ts` cover items 2, 3 and 8.
 
+## Against RFP 2.6.1 (1.5 million employees, about 2,000 simultaneous users)
+
+| RFP 2.6.1 | Measured here |
+|---|---|
+| Growth to at least 1.5 million employees | 1.5 million civil servants on the payroll in the test database; the largest ministry (450,020 staff) runs its payroll in 7.4 s |
+| About 2,000 users at the same moment | 2,000 virtual users with no errors (p95 4.6 s on the 2-vCPU test machine); 1,000 virtual users at p95 263 ms. Each virtual user acts every 8 s, four to seven times as often as a person |
+
+Stage 2 (22 December 2026) added a check on every signed-in request – the account's access profile
+and read-only role (RFP 2.1.7) – read in the same query that already confirms the account is active,
+so no extra round trip. The CI load-smoke run checks every build for a regression.
+
+**Not yet in the load mix:** the employee self-service portal, leave, HR cases and the new export
+formats. They are covered by functional tests but have not been measured under national load. With
+1.5 million potential portal users, the portal load (payslips at month end in particular) must be
+added to the scripts and measured on the review server or the target hardware before go-live.
+
 ## Limits, and what remains
 
 - **One small, shared machine.** The load generator used part of the same 2 vCPUs. Network latency between users and the data centre is not included.

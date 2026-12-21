@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
-import { downloadCsv } from "./Governance";
+import { ExportMenu } from "./Governance";
 import { Certificates, Districts, Years } from "./RevenueMore";
 
 const TABS = ["collections", "statements", "sharing", "refunds", "plans", "taxpayers", "certificates", "years", "reports", "reference"] as const;
@@ -305,7 +305,7 @@ function Reports() {
         <select aria-label={t("rev.report")} value={key} onChange={e => setKey(e.target.value)}>{(list.data ?? []).map(r => <option key={r.key} value={r.key}>{t(`rev.r_${r.key}`)}</option>)}</select>
         <input type="date" aria-label={t("rev.date")} value={p.date ?? ""} onChange={e => setP({ ...p, date: e.target.value })} />
         <input type="month" aria-label={t("pr.period")} value={p.month ?? ""} onChange={e => setP({ ...p, month: e.target.value })} />
-        <button className="btn" onClick={() => downloadCsv(`/api/revenue/reports/${key}?${qs}`, `revenue-${key}`).catch(() => undefined)}>CSV</button>
+        <ExportMenu path={`/api/revenue/reports/${key}?${qs}`} name={`revenue-${key}`} />
       </div>
       <ErrorNote error={rows.error} />
       {!rows.data ? <Loading /> : !rows.data.length ? <div className="small muted">{t("rev.no_rows")}</div> : <div className="tbl"><table data-testid="revenue-report">

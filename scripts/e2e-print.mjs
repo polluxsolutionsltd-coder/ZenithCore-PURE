@@ -31,7 +31,7 @@ async function print(form, id, user, lang) {
   if (r.status !== 200 || r.headers.get("content-type") !== "application/pdf") throw new Error(`${form} ${lang}: HTTP ${r.status} ${await r.text()}`);
   const pdf = Buffer.from(await r.arrayBuffer());
   const s = pdf.toString("latin1");
-  if (!s.startsWith("%PDF-1.7") || !s.trimEnd().endsWith("%%EOF")) throw new Error(`${form}: not a PDF`);
+  if (!s.startsWith("%PDF-1.4") || !s.trimEnd().endsWith("%%EOF")) throw new Error(`${form}: not a PDF`);
   const name = `${String(++n).padStart(2, "0")}-${form}-${lang}`;
   const file = path.join(OUT, `${name}.pdf`);
   fs.writeFileSync(file, pdf);

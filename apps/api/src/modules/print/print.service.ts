@@ -367,3 +367,34 @@ export async function verifyPrinted(codeIn: string) {
     party: f.beneficiary ?? f.supplier ?? f.payer ?? f.holder ?? null,
   };
 }
+
+/**
+ * A list or report as a PDF/A-1b document (RFP 2.1.5: official financial documents and audit-trail
+ * exports). Printed and logged like any form: copy number, who printed it and when, and a
+ * verification code over the exact rows exported.
+ */
+export async function exportPdf(u: AuthUser, rows: any[], columns: string[], o: { name: string; title: string; lang: string; base: string }) {
+  const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === o.lang) ?? "en";
+  const digest = sha(canonical({ columns, rows }));
+  const size = columns.length > 9 ? 6 : columns.length > 6 ? 7 : 8;
+  const w = 1 / Math.max(columns.length, 1);
+  // about how many characters fit in a column at this size
+  const fit = Math.max(4, Math.floor((527 * w) / (size * 0.52)));
+  let cut = false;
+  const short = (v: any) => {
+    const s = v === null || v === undefined ? "" : v instanceof Date ? v.toISOString() : typeof v === "object" ? JSON.stringify(v) : String(v);
+    if (s.length <= fit) return s;
+    cut = true; return s.slice(0, fit - 1) + "…";
+  };
+  const body = rows.map(r => columns.map(c => short(r[c])));
+  const built: Built = {
+    objectId: digest.slice(0, 24), ref: `${o.name}`.slice(0, 60), date: new Date(), issuer: [label(lang, "export_issuer")],
+    facts: { export: o.name, rows: rows.length, columns, digest },
+    body: f => {
+      f.note(label(lang, "export_rows", { n: rows.length, at: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" }), { size: 8 });
+      f.table(columns.map(c => ({ title: short(c), w })), body, { size });
+      if (cut) f.note(label(lang, "export_truncated"), { size: 7 });
+    },
+  };
+  return renderAndLog(u, "export", built, lang, o.base, o.title);
+}
