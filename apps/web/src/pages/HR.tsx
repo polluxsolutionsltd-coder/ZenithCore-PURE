@@ -8,8 +8,9 @@ import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { Jobs, Listings, Organisation, StaffRecord, Workforce } from "./HROrg";
 import { Cases, Retirements } from "./HRCases";
+import { Careers, HireDocs, LeaveMonitor, Recruitment, Training } from "./HRTalent";
 
-const TABS = ["actions", "cases", "retirements", "establishment", "employees", "leave", "organisation", "jobs", "workforce", "reports"] as const;
+const TABS = ["actions", "recruitment", "cases", "retirements", "careers", "training", "establishment", "employees", "leave", "organisation", "jobs", "workforce", "reports"] as const;
 const KINDS = ["HIRE", "PROMOTION", "TRANSFER", "EXIT"] as const;
 const tone = (s: string) => s === "APPROVED" ? "ok" : s === "REJECTED" ? "bad" : "warn";
 const person = (lang: string, e: any) => (lang === "ar" ? e.full_name_ar : e.full_name_en) || e.full_name_ar || e.full_name_en || "";
@@ -29,6 +30,9 @@ export function HRPage({ role, orgId }: { role: string; orgId?: string }) {
       {tab === "employees" && <Employees role={role} />}
       {tab === "leave" && <Leave role={role} />}
       {tab === "cases" && <Cases role={role} orgId={orgId} />}
+      {tab === "recruitment" && <Recruitment role={role} orgId={orgId} />}
+      {tab === "careers" && <Careers role={role} orgId={orgId} />}
+      {tab === "training" && <Training role={role} orgId={orgId} />}
       {tab === "retirements" && <Retirements />}
       {tab === "organisation" && <Organisation role={role} orgId={orgId} />}
       {tab === "jobs" && <Jobs role={role} orgId={orgId} />}
@@ -76,6 +80,7 @@ function Actions({ role }: { role: string }) {
               {a.signed && (a.signatureValid ? <span className="chip ok">✓ {t("sig.valid")}</span> : <span className="chip bad">✕ {t("sig.invalid")}</span>)}</div>
           </div>
           <div>{describe(a)} · {t("hr.effective", { date: a.effective_date })}</div>
+          <HireDocs action={a} />
           <div className="small muted">{t("gl.prepared_by", { who: a.created_by_name, at: date(a.created_at) })}{a.decided_by_name && ` · ${t("gl.decided_by", { who: a.decided_by_name, at: date(a.decided_at) })}`}{a.decision_reason && ` · ${a.decision_reason}`}</div>
           {a.actions.length > 0 && <Decide url={`/api/hr/actions/${a.id}/decision`} onDone={e => { setError(e ?? null); if (!e) { setMsg(null); list.reload(); } }} />}
         </article>
@@ -208,6 +213,7 @@ function Leave({ role }: { role: string }) {
   const submit = async (e: React.FormEvent) => { e.preventDefault(); setError(null); try { const r = await post<any>("/api/hr/leave", f); setMsg(t("hr.leave_submitted", { ref: r.ref, days: String(r.days) })); list.reload(); } catch (err) { setError(err); } };
   return (
     <div className="stack">
+      <LeaveMonitor />
       {role === "HR_OFFICER" && (
         <form className="panel form" onSubmit={submit} data-testid="new-leave">
           <div className="eyebrow">{t("hr.new_leave")}</div>

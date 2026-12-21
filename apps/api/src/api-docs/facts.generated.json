@@ -853,6 +853,318 @@
    ],
    "csv": false
   },
+  "GET /api/hr/recruitment/plans": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/plans": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/plans/approve": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/recruitment/requests": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/requests": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/requests/:id/decision": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/recruitment/offers": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/offers": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/offers/:id/status": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/recruitment/offers/:id/candidates": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/offers/:id/candidates": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/candidates/:id/score": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/recruitment/candidates/:id/hire": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/paths": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/careers/paths": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/careers/assign": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/seniority": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/advancement": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/aptitude": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/appraisals": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "employeeNo",
+    "period"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/careers/appraisals": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/careers/appraisals/:id/decision": {
+   "who": [
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/mobility": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/careers/mobility": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/careers/mobility/:id/approve": {
+   "who": [
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/careers/succession": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/careers/succession": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/training/needs": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/training/needs": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/training/plan": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/training/courses": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/training/plan/:year/approve": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/training/courses/:id/enrol": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/training/enrolments": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "courseId",
+    "employeeNo",
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/training/enrolments/:id/result": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/leave/monitor": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
   "POST /api/hr/positions/:id/abolish": {
    "who": [
     "HR_OFFICER"

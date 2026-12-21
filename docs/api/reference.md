@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-408 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+444 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -301,6 +301,42 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/retirements` | Staff reaching the retirement age in the coming months (?months=12&ministry=&unit=) <br><small>query: `ministry`, `months`, `unit`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `GET` | `/api/hr/leavers` | Leavers on line during the retention period (?archived=1 for those archived) <br><small>query: `archived`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `GET` | `/api/hr/print/{doc}` | HR documents (PDF): statement, notice, attestation, or a case's certificate, order or decree (?id=&form=) <br><small>query: `lang`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/recruitment/plans` | The year's recruitment plan by ministry and job (?year=) <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/recruitment/plans` | Add a line to the recruitment plan | HR officer |
+| `POST` | `/api/hr/recruitment/plans/approve` | Approve a ministry's recruitment plan (MoF HR) | HR officer |
+| `GET` | `/api/hr/recruitment/requests` | Recruitment requests with their analysis | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/recruitment/requests` | Ask to fill vacant, funded posts; the need is analysed | HR officer |
+| `POST` | `/api/hr/recruitment/requests/{id}/decision` | Approve or reject a recruitment request (MoF HR) | HR officer |
+| `GET` | `/api/hr/recruitment/offers` | Job offers and calls for applications | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/recruitment/offers` | Prepare a job offer from an approved request, linked to the job sheet | HR officer |
+| `POST` | `/api/hr/recruitment/offers/{id}/status` | Launch the call, close and rank, or complete an offer | HR officer |
+| `GET` | `/api/hr/recruitment/offers/{id}/candidates` | Candidates of an offer, ranked | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/recruitment/offers/{id}/candidates` | Register a candidate | HR officer |
+| `POST` | `/api/hr/recruitment/candidates/{id}/score` | Screening and scores of a candidate | HR officer |
+| `POST` | `/api/hr/recruitment/candidates/{id}/hire` | Hire a selected candidate (an HR action the ministry approves and signs) | HR officer |
+| `GET` | `/api/hr/careers/paths` | Career paths with their steps | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/careers/paths` | Create or change a career path (MoF HR) | HR officer |
+| `POST` | `/api/hr/careers/assign` | Put an employee on a career path | HR officer |
+| `GET` | `/api/hr/careers/seniority` | Seniority in service, grade and post, with the last appraisal | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/careers/advancement` | Staff eligible for advancement (ADVANCEMENT rule) | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/careers/aptitude` | Aptitude list of high potentials | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/careers/appraisals` | Appraisals (?period=&employeeNo=) <br><small>query: `employeeNo`, `period`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/careers/appraisals` | Record a half-yearly or yearly appraisal | HR officer |
+| `POST` | `/api/hr/careers/appraisals/{id}/decision` | Validate or return an appraisal (the ministry) | Ministry approver |
+| `GET` | `/api/hr/careers/mobility` | Mobility plans with their items (?year=) <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/careers/mobility` | Add an item to the mobility plan, tied to a course if any | HR officer |
+| `POST` | `/api/hr/careers/mobility/{id}/approve` | Approve a mobility plan (the ministry) | Ministry approver |
+| `GET` | `/api/hr/careers/succession` | Key posts with holders, retirement dates and successors | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/careers/succession` | Name a successor for a key post | HR officer |
+| `GET` | `/api/hr/training/needs` | Training needs from ministries (?year=) <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/training/needs` | Submit a training need | HR officer |
+| `GET` | `/api/hr/training/plan` | The year's training plan and courses (?year=) <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/training/courses` | Create or change a course of the plan (MoF HR) | HR officer |
+| `POST` | `/api/hr/training/plan/{year}/approve` | Approve the year's training plan (MoF HR) | HR officer |
+| `POST` | `/api/hr/training/courses/{id}/enrol` | Register an employee for a course | HR officer |
+| `GET` | `/api/hr/training/enrolments` | Registrations and results (?courseId=&employeeNo=&year=) <br><small>query: `courseId`, `employeeNo`, `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/training/enrolments/{id}/result` | Record attendance, test, evaluation and feedback | HR officer |
+| `GET` | `/api/hr/leave/monitor` | Individual leave monitoring: balances, permissions, on leave now, alerts | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/positions/{id}/abolish` | Abolish a vacant position (history kept) | HR officer |
 | `GET` | `/api/hr/ceilings` | Manpower ceilings by ministry and year, with positions held <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/ceilings` | Set a ministry's manpower ceiling for a year | HR officer |

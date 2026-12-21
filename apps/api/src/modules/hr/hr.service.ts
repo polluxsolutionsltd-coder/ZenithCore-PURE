@@ -210,6 +210,11 @@ export async function decideAction(u: AuthUser, id: number, input: { decision: "
                      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10)`, [employeeNo, h.nationalId, h.fullNameAr, h.fullNameEn, pos.ministry_id, pos.id, pos.grade, a.ed, h.monthlyGross, pos.unit_id]);
       await c.query("UPDATE hr_actions SET employee_no = $2 WHERE id = $1", [id, employeeNo]);
       await c.query("UPDATE payroll_employees SET position_since = $2 WHERE employee_no = $1", [employeeNo, a.ed]);
+      // from a recruitment: the type of employment and what the candidate declared
+      if (h.employmentType) await c.query(`UPDATE payroll_employees SET employment_type = $2, contract_end = $3, birth_date = COALESCE($4, birth_date), gender = $5, education = $6, qualification = $7,
+                                             phone = $8, email = $9 WHERE employee_no = $1`, [employeeNo, h.employmentType, h.contractEnd ?? null, h.birthDate ?? null, h.gender ?? null, h.education ?? null,
+                                             h.qualification ?? null, h.phone ?? null, h.email ?? null]);
+      if (h.candidateId) await c.query("UPDATE hr_candidates SET status = 'HIRED', employee_no = $2 WHERE id = $1", [h.candidateId, employeeNo]);
       await c.query("INSERT INTO hr_position_occupancy (position_id, employee_no, start_date, action_ref) VALUES ($1,$2,$3,$4)", [pos.id, employeeNo, a.ed, a.ref]);
     } else if (a.kind === "PROMOTION") {
       await c.query("UPDATE payroll_employees SET grade = $2, monthly_gross = $3 WHERE employee_no = $1", [employeeNo, p.grade, p.monthlyGross]);

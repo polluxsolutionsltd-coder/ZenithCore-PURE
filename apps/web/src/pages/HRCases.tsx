@@ -10,13 +10,13 @@ import { PrintButton } from "../components/PrintButton";
 
 const SEPARATIONS = ["RETIREMENT", "RESIGNATION", "DEATH", "DISABILITY", "END_OF_CONTRACT", "DISMISSAL"];
 const MOVEMENTS = ["LAYOFF", "LAYOFF_END", "AVAILABILITY", "AVAILABILITY_EXTENSION", "AVAILABILITY_END", "SECONDMENT", "SECONDMENT_END", "ASSIGNMENT"];
-const OTHER = ["CANCEL_TERMINATION", "CORRECTION"];
+const OTHER = ["CANCEL_TERMINATION", "CORRECTION", "INTEGRATION"];
 const LINKED: Record<string, string[]> = { CANCEL_TERMINATION: SEPARATIONS, LAYOFF_END: ["LAYOFF"], AVAILABILITY_EXTENSION: ["AVAILABILITY", "AVAILABILITY_EXTENSION"], AVAILABILITY_END: ["AVAILABILITY", "AVAILABILITY_EXTENSION"], SECONDMENT_END: ["SECONDMENT"], CORRECTION: [...SEPARATIONS, ...MOVEMENTS] };
 const NEEDS_END = ["AVAILABILITY", "AVAILABILITY_EXTENSION", "SECONDMENT"];
 const DOCS: Record<string, string[]> = {
   RETIREMENT: ["order"], RESIGNATION: ["certificate", "order"], DEATH: ["order"], DISABILITY: ["order"], END_OF_CONTRACT: ["certificate", "order"], DISMISSAL: ["order"],
   CANCEL_TERMINATION: ["order"], CORRECTION: ["order"], LAYOFF: ["certificate", "order"], LAYOFF_END: ["order"], AVAILABILITY: ["order"], AVAILABILITY_EXTENSION: ["certificate", "order"],
-  AVAILABILITY_END: ["certificate", "order"], SECONDMENT: ["certificate", "order"], SECONDMENT_END: ["certificate", "order"], ASSIGNMENT: ["certificate", "decree"],
+  AVAILABILITY_END: ["certificate", "order"], SECONDMENT: ["certificate", "order"], SECONDMENT_END: ["certificate", "order"], ASSIGNMENT: ["certificate", "decree"], INTEGRATION: ["certificate", "order"],
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -33,7 +33,7 @@ export function Cases({ role, orgId }: { role: string; orgId?: string }) {
   const linkable = (cases.data ?? []).filter(k => k.status === "APPROVED" && k.employee_no === f.employeeNo && (LINKED[f.kind] ?? []).includes(k.kind));
   const submit = () => act(() => post("/api/hr/cases", {
     kind: f.kind, employeeNo: f.employeeNo, effectiveDate: f.effectiveDate, endDate: f.endDate || undefined, linkedCaseId: f.linkedCaseId ? Number(f.linkedCaseId) : undefined,
-    details: { reason: f.reason, hostBody: f.hostBody || undefined, positionId: f.positionId || undefined,
+    details: { reason: f.reason, hostBody: f.hostBody || undefined, positionId: f.positionId || undefined, requestedOn: f.requestedOn || undefined,
       ...(f.kind === "CORRECTION" ? { changes: f.field && f.value ? { [f.field]: f.value } : undefined, effectiveDate: f.newDate || undefined } : {}) },
   }).then(() => setF({ kind: f.kind, effectiveDate: today() })), t("hrc.submitted"));
   const can = (k: any) => [
@@ -60,6 +60,7 @@ export function Cases({ role, orgId }: { role: string; orgId?: string }) {
             {linkable.map(k => <option key={k.id} value={k.id}>{k.ref} · {t(`hrc.k_${k.kind}`)}</option>)}</select></Field>}
           {["SECONDMENT"].includes(f.kind) && <Field label={t("hrc.host")}><input value={f.hostBody ?? ""} onChange={set("hostBody")} /></Field>}
           {["ASSIGNMENT", "AVAILABILITY_END", "SECONDMENT_END"].includes(f.kind) && <Field label={t("hrc.position")}><input dir="ltr" placeholder="POS-0203-V01" value={f.positionId ?? ""} onChange={e => setF({ ...f, positionId: e.target.value.toUpperCase() })} /></Field>}
+          {f.kind === "INTEGRATION" && <Field label={t("hrc.request_date")}><input type="date" value={f.requestedOn ?? ""} onChange={set("requestedOn")} /></Field>}
           {f.kind === "CORRECTION" && <>
             <Field label={t("hrc.field")}><select value={f.field ?? ""} onChange={set("field")}><option value="">—</option>{["birthDate", "fullNameAr", "fullNameEn", "gender", "education", "civilServiceNo", "taxpayerNo", "employmentType", "contractEnd"].map(x => <option key={x} value={x}>{t(`hro.f_${x}`) !== `hro.f_${x}` ? t(`hro.f_${x}`) : x}</option>)}</select></Field>
             <Field label={t("hrc.value")}><input value={f.value ?? ""} onChange={set("value")} /></Field>

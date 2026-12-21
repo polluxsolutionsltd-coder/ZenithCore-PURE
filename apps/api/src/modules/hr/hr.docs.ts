@@ -68,6 +68,7 @@ const P: Record<string, Tri> = {
   SECONDMENT: ["يُندب {who} إلى {host} من {date}{until}، ويتقاضى راتبه من الجهة المنتدب إليها.", "{who} is seconded to {host} from {date}{until}, paid by the host body.", "{who} est détaché(e) auprès de {host} du {date}{until}, rémunéré(e) par l’organisme d’accueil."],
   SECONDMENT_END: ["ينتهي ندب {who} إلى {host} ويُعاد دمجه في الخدمة بتاريخ {date}{post}.", "The secondment of {who} to {host} ends; the employee is reintegrated on {date}{post}.", "Le détachement de {who} auprès de {host} prend fin ; réintégration le {date}{post}."],
   ASSIGNMENT: ["يُكلّف {who} بالعمل في المنصب {post} اعتباراً من {date}.", "{who} is assigned to position {post} from {date}.", "{who} est affecté(e) au poste {post} à compter du {date}."],
+  INTEGRATION: ["يُثبّت {who} في ملاك الدولة اعتباراً من {date}، بناءً على طلبه.", "{who} is integrated as tenured staff from {date}, at the employee's request.", "{who} est titularisé(e) à compter du {date}, à sa demande."],
 };
 const KIND_TITLE: Record<string, Tri> = {
   RETIREMENT: ["الإحالة على التقاعد", "retirement", "admission à la retraite"], RESIGNATION: ["الاستقالة", "resignation", "démission"], DEATH: ["الوفاة", "death", "décès"],
@@ -77,13 +78,14 @@ const KIND_TITLE: Record<string, Tri> = {
   AVAILABILITY: ["الاستيداع", "availability", "mise en disponibilité"], AVAILABILITY_EXTENSION: ["تمديد الاستيداع", "extension of availability", "prolongation de disponibilité"],
   AVAILABILITY_END: ["انتهاء الاستيداع", "end of availability", "fin de disponibilité"], SECONDMENT: ["الندب", "secondment", "détachement"],
   SECONDMENT_END: ["انتهاء الندب", "end of secondment", "fin de détachement"], ASSIGNMENT: ["التكليف", "assignment", "affectation"],
+  INTEGRATION: ["التثبيت", "integration", "titularisation"],
 };
 /** Which documents each kind of case produces. */
 export const CASE_DOCS: Record<string, ("certificate" | "order" | "decree")[]> = {
   RETIREMENT: ["order"], RESIGNATION: ["certificate", "order"], DEATH: ["order"], DISABILITY: ["order"], END_OF_CONTRACT: ["certificate", "order"], DISMISSAL: ["order"],
   CANCEL_TERMINATION: ["order"], CORRECTION: ["order"], LAYOFF: ["certificate", "order"], LAYOFF_END: ["order"], AVAILABILITY: ["order"],
   AVAILABILITY_EXTENSION: ["certificate", "order"], AVAILABILITY_END: ["certificate", "order"], SECONDMENT: ["certificate", "order"],
-  SECONDMENT_END: ["certificate", "order"], ASSIGNMENT: ["certificate", "decree"],
+  SECONDMENT_END: ["certificate", "order"], ASSIGNMENT: ["certificate", "decree"], INTEGRATION: ["certificate", "order"],
 };
 const ix = (l: Lang) => l === "ar" ? 0 : l === "en" ? 1 : 2;
 const L = (l: Lang, k: string, p: Record<string, any> = {}) => (T[k][ix(l)]).replace(/\{(\w+)\}/g, (_, x) => String(p[x] ?? ""));
@@ -98,7 +100,17 @@ async function employeeFacts(no: string) {
   return e;
 }
 
-export const DOCS = ["statement", "notice", "attestation", "case"] as const;
+export const DOCS = ["statement", "notice", "attestation", "case", "hire", "successful"] as const;
+/** Documents of a hire, by the type of employment: integration (tenured) or commitment (non-tenured). */
+const HIRE_DOCS: Record<string, Tri> = {
+  integration_order: ["قرار تعيين وتثبيت", "Integration order", "Arrêté d’intégration"], commitment_order: ["قرار تعاقد", "Commitment order", "Arrêté d’engagement"],
+  integration_certificate: ["شهادة تثبيت", "Integration certificate", "Attestation d’intégration"], employment_certificate: ["شهادة عمل", "Employment certificate", "Certificat de travail"],
+  decree: ["مشروع مرسوم تعيين", "Appointment decree", "Décret de nomination"], attestation: ["مشروع إفادة تعيين", "Attestation of appointment", "Attestation de prise de service"],
+};
+const HIRE_TEXT: Tri = ["يُعيّن {name} (الرقم الوطني {nid}) في المنصب {post} لدى {ministry} بصفة {type}، بالدرجة {grade} وراتب شهري مقطوع قدره {pay}، اعتباراً من {date}{contract}، بعد نجاحه في المسابقة {offer}.",
+  "{name} (national ID {nid}) is appointed to position {post} at {ministry} as {type} staff, grade {grade}, with a monthly basic salary of {pay}, from {date}{contract}, having succeeded in competition {offer}.",
+  "{name} (n° national {nid}) est nommé(e) au poste {post} auprès de {ministry} en qualité d’agent {type}, grade {grade}, traitement mensuel de {pay}, à compter du {date}{contract}, à la suite du concours {offer}."];
+const TYPE_NAME: Record<string, Tri> = { TENURED: ["مثبت", "tenured", "titulaire"], NON_TENURED: ["غير مثبت", "non-tenured", "non titulaire"], CONTRACT: ["متعاقد", "contract", "contractuel"], INTERN: ["متدرب", "intern", "stagiaire"] };
 
 async function build(u: AuthUser, doc: string, q: URLSearchParams, lang: Lang): Promise<{ b: Built; title: string; other: string }> {
   const other: Lang = lang === "ar" ? "en" : "ar";
@@ -151,6 +163,58 @@ async function build(u: AuthUser, doc: string, q: URLSearchParams, lang: Lang): 
         f.signatures([{ title: L(lang, "hr_director") }]);
       } } };
   }
+  if (doc === "hire") {
+    const a = (await db().query(`SELECT a.*, a.effective_date::text AS ed, u.username AS decided_name, u.full_name_ar AS d_ar, u.full_name_en AS d_en FROM hr_actions a LEFT JOIN users u ON u.id = a.decided_by
+                                  WHERE a.id = $1 AND a.kind = 'HIRE'`, [Number(q.get("id"))])).rows[0];
+    if (!a) throw notFound();
+    if (scope && a.ministry_id !== scope) throw forbidden();
+    const h = a.payload.hire, type = h.employmentType ?? "TENURED", tenured = type === "TENURED";
+    const forms: Record<string, string> = { order: tenured ? "integration_order" : "commitment_order", certificate: tenured ? "integration_certificate" : "employment_certificate", decree: "decree", attestation: "attestation" };
+    const key = forms[q.get("form") ?? ""];
+    if (!key) throw badRequest("hr.no_such_document");
+    if (["certificate"].includes(q.get("form")!) && a.status !== "APPROVED") throw conflict("hr.case_not_approved");
+    const min = (await db().query("SELECT name_en, name_ar, name_fr FROM orgs WHERE id = $1", [a.ministry_id])).rows[0];
+    const pos = (await db().query("SELECT id, title_en, title_ar, title_fr FROM hr_positions WHERE id = $1", [h.positionId])).rows[0];
+    const sentence = HIRE_TEXT[ix(lang)].replace(/\{(\w+)\}/g, (_: string, x: string) => String(({ name: lang === "ar" ? h.fullNameAr : h.fullNameEn, nid: h.nationalId, post: `${pos.id} – ${nm(pos, lang, "title_")}`,
+      ministry: nm(min, lang), type: TYPE_NAME[type][ix(lang)], grade: h.grade, pay: Number(h.monthlyGross).toLocaleString("en-US"), date: a.ed,
+      contract: h.contractEnd ? ` ${L(lang, "until").toLowerCase()} ${h.contractEnd}` : "", offer: h.offerRef ?? "—" } as any)[x] ?? ""));
+    const title = HIRE_DOCS[key][ix(lang)], otherTitle = HIRE_DOCS[key][ix(other)];
+    return { title, other: otherTitle, b: {
+      objectId: `${a.id}:${key}`, ref: a.ref, date: a.decided_at ?? a.created_at, issuer: issuer(min), stamp: a.status === "APPROVED" ? undefined : L(lang, "draft"),
+      facts: { action: a.ref, form: key, nationalId: h.nationalId, position: h.positionId, type, status: a.status, employee: a.employee_no },
+      body: f => {
+        f.fields([[{ label: L(lang, "case"), value: a.ref, w: 0.25 }, { label: L(lang, "employee"), value: lang === "ar" ? h.fullNameAr : h.fullNameEn, strong: true, w: 0.45 }, { label: L(lang, "effective"), value: a.ed, w: 0.3 }]]);
+        if (key.endsWith("certificate") || key === "attestation") { f.note(`${L(lang, "certify")} ${sentence}`, { size: 10.5 }); f.note(L(lang, "issued_request"), { size: 9 }); }
+        else {
+          f.note(L(lang, "having_regard", { ref: a.ref, preparer: "HR" }), { size: 9.5 });
+          f.note(L(lang, "decides"), { size: 10 });
+          f.note(`${L(lang, "art", { n: 1 })} ${sentence}`, { size: 10.5 });
+          f.note(`${L(lang, "art", { n: 2 })} ${L(lang, "art_pay")}`, { size: 10 });
+          f.note(`${L(lang, "art", { n: 3 })} ${L(lang, "art_effect", { date: a.ed })}`, { size: 10 });
+        }
+        f.signatures([{ title: key === "decree" ? L(lang, "minister") : L(lang, "hr_director"), name: a.status === "APPROVED" ? (lang === "ar" ? a.d_ar : a.d_en) ?? a.decided_name : "",
+          detail: a.status === "APPROVED" && a.signature ? L(lang, "signed_by", { who: a.decided_name }) : "" }]);
+      } } };
+  }
+  if (doc === "successful") {
+    const o = (await db().query(`SELECT o.*, r.ministry_id, o.closes_on::text AS closes FROM hr_job_offers o JOIN hr_recruitment_requests r ON r.id = o.request_id WHERE o.id = $1`, [Number(q.get("offer"))])).rows[0];
+    if (!o) throw notFound();
+    if (scope && o.ministry_id !== scope) throw forbidden();
+    if (!["CLOSED", "COMPLETED"].includes(o.status)) throw conflict("hr.offer_not_closed");
+    const ks = (await db().query("SELECT * FROM hr_candidates WHERE offer_id = $1 AND status IN ('SELECTED','RESERVE','HIRED') ORDER BY rank", [o.id])).rows;
+    const min = (await db().query("SELECT name_en, name_ar, name_fr FROM orgs WHERE id = $1", [o.ministry_id])).rows[0];
+    const t2: Tri = ["قائمة الناجحين في المسابقة", "List of successful candidates", "Liste des candidats admis"];
+    const st: Record<string, Tri> = { SELECTED: ["ناجح", "selected", "admis"], RESERVE: ["احتياط", "reserve", "liste d’attente"], HIRED: ["عُيّن", "hired", "recruté"] };
+    return { title: `${t2[ix(lang)]} – ${o.ref}`, other: `${t2[ix(other)]} – ${o.ref}`, b: {
+      objectId: `offer:${o.id}`, ref: o.ref, date: new Date(), issuer: issuer(min),
+      facts: { offer: o.ref, posts: o.posts, list: ks.map((k: any) => `${k.rank}:${k.national_id}:${k.total_score}`) },
+      body: f => {
+        f.fields([[{ label: L(lang, "case"), value: o.ref, w: 0.3 }, { label: L(lang, "designation"), value: o.title, w: 0.5 }, { label: L(lang, "position"), value: String(o.posts), w: 0.2 }]]);
+        f.table([{ title: "#", w: 0.07 }, { title: L(lang, "employee"), w: 0.43 }, { title: "ID", w: 0.2 }, { title: L(lang, "total"), w: 0.12, align: "end" }, { title: L(lang, "status"), w: 0.18 }],
+          ks.map((k: any) => [String(k.rank), lang === "ar" ? k.full_name_ar : k.full_name_en, k.national_id, String(k.total_score), st[k.status][ix(lang)]]));
+        f.signatures([{ title: L(lang, "hr_director") }, { title: L(lang, "minister") }]);
+      } } };
+  }
   if (doc === "case") {
     const k = await getCase(u, Number(q.get("id")));
     const form = q.get("form") as "certificate" | "order" | "decree";
@@ -200,6 +264,6 @@ export async function printHrDoc(u: AuthUser, doc: string, q: URLSearchParams, l
   if (!(DOCS as readonly string[]).includes(doc)) throw notFound();
   const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === langIn) ?? "ar";
   const { b, title, other } = await build(u, doc, q, lang);
-  const form = doc === "case" ? `hr-${q.get("form")}` : `hr-${doc}`;
+  const form = doc === "case" || doc === "hire" ? `hr-${doc}-${q.get("form")}` : `hr-${doc}`;
   return renderAndLog(u, form, b, lang, base, title, other);
 }

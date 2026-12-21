@@ -27,7 +27,7 @@ import { leaveBalance } from "./hr.service.js";
 
 export const SEPARATIONS = ["RETIREMENT", "RESIGNATION", "DEATH", "DISABILITY", "END_OF_CONTRACT", "DISMISSAL"] as const;
 export const MOVEMENTS = ["LAYOFF", "LAYOFF_END", "AVAILABILITY", "AVAILABILITY_EXTENSION", "AVAILABILITY_END", "SECONDMENT", "SECONDMENT_END", "ASSIGNMENT"] as const;
-export const KINDS = [...SEPARATIONS, "CANCEL_TERMINATION", "CORRECTION", ...MOVEMENTS] as const;
+export const KINDS = [...SEPARATIONS, "CANCEL_TERMINATION", "CORRECTION", ...MOVEMENTS, "INTEGRATION"] as const;
 type Kind = typeof KINDS[number];
 
 /** What each kind needs and does. */
@@ -44,6 +44,7 @@ const SPEC: Record<Kind, { end?: "required" | "optional"; link?: Kind[]; status?
   SECONDMENT: { end: "required", status: "SECONDED", needsActive: true, needsStatus: "ACTIVE" },
   SECONDMENT_END: { link: ["SECONDMENT"], status: "ACTIVE", needsStatus: "SECONDED" },
   ASSIGNMENT: { needsActive: true },
+  INTEGRATION: { needsActive: true },   // non-tenured staff integrated as tenured, at their request (FP 8.22.14–16)
 };
 
 const READERS = ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"];
@@ -95,6 +96,7 @@ export async function createCase(u: AuthUser, x: CaseInput) {
   if (!text(d.reason, 10)) throw badRequest("hr.reason_required");
   if (["SECONDMENT"].includes(kind) && !text(d.hostBody, 3)) throw badRequest("hr.host_body_required");
   if (kind === "ASSIGNMENT" && !d.positionId) throw badRequest("hr.position_required");
+  if (kind === "INTEGRATION" && !isDate(d.requestedOn)) throw badRequest("hr.request_date_required");
   if (kind === "CORRECTION" && !d.changes && !d.effectiveDate) throw badRequest("hr.no_change");
   if (kind === "CORRECTION" && d.changes) checkChanges(d.changes, d.reason);
   if (kind === "CORRECTION" && d.effectiveDate && (!isDate(d.effectiveDate) || !x.linkedCaseId)) throw badRequest("hr.invalid_date");
@@ -105,6 +107,7 @@ export async function createCase(u: AuthUser, x: CaseInput) {
     if (m && e.ministry_id !== m) throw forbidden();
     if (spec.needsActive && !e.active) throw conflict("hr.employee_not_active");
     if (spec.needsStatus && (e.status_code ?? "ACTIVE") !== spec.needsStatus) throw conflict("hr.wrong_status", { status: e.status_code ?? "ACTIVE" });
+    if (kind === "INTEGRATION" && !["NON_TENURED", "CONTRACT"].includes(e.employment_type)) throw conflict("hr.already_tenured");
     let linked: any = null;
     if (spec.link || x.linkedCaseId) {
       linked = (await c.query("SELECT *, effective_date::text AS ed, end_date::text AS end FROM hr_cases WHERE id = $1", [x.linkedCaseId])).rows[0];
@@ -270,6 +273,12 @@ async function applyCase(c: Db, u: AuthUser, k: any) {
     return out;
   }
   if (k.kind === "ASSIGNMENT") { await movePosition(k.details.positionId); return { position: k.details.positionId }; }
+  if (k.kind === "INTEGRATION") {
+    if (!["NON_TENURED", "CONTRACT"].includes(e.employment_type)) throw conflict("hr.already_tenured");
+    await c.query("UPDATE payroll_employees SET employment_type = 'TENURED', contract_end = NULL WHERE employee_no = $1", [no]);
+    await keep("employmentType", e.employment_type, "TENURED");
+    return { employmentType: "TENURED", from: ed };
+  }
   if (k.kind === "AVAILABILITY_EXTENSION") return { until: k.end };
   // status movements: lay-off, availability, secondment and their ends
   if (spec.status) {

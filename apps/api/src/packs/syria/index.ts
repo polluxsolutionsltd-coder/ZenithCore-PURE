@@ -326,6 +326,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedHrOrganisation(c, year, demo);
   await seedPayrollStage2(c, year, demo);
   await seedHrCases(c, year, demo);
+  await seedHrTalent(c, year, demo);
 }
 
 /**
@@ -360,7 +361,7 @@ async function seedEstablishment(c: any, year: number) {
   ];
   for (const v of vacancies) await c.query("INSERT INTO hr_positions (id, ministry_id, unit_id, title_en, title_ar, title_fr, grade, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'seed')", v);
   await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('LEAVE', $1, $2, 'SAMPLE – leave entitlements to confirm (Law 50/2004); weekend Friday and Saturday', 'seed')",
-    [{ weekend: [5, 6], entitlements: { ANNUAL: 30, SICK: 15, MATERNITY: 120, UNPAID: 90 }, unpaid: ["UNPAID"] }, `${year - 1}-01-01`]);
+    [{ weekend: [5, 6], entitlements: { ANNUAL: 30, SICK: 15, MATERNITY: 120, UNPAID: 90, PERMISSION: 5 }, unpaid: ["UNPAID"], unusedAlertDays: 10 }, `${year - 1}-01-01`]);
 }
 
 /** SAMPLE supplier register for demonstrations (invented companies, valid test IBANs). */
@@ -980,6 +981,7 @@ async function seedPayrollStage2(c: any, year: number, demo: boolean) {
   for (const t of [
     ["ANNUAL", "Annual leave", "إجازة سنوية", "Congé annuel", true], ["SICK", "Sick leave", "إجازة مرضية", "Congé de maladie", true],
     ["MATERNITY", "Maternity leave", "إجازة أمومة", "Congé de maternité", true], ["UNPAID", "Unpaid leave", "إجازة بلا أجر", "Congé sans solde", false],
+    ["PERMISSION", "Permission (short absence)", "إذن مغادرة", "Autorisation d’absence", true],
   ]) await c.query("INSERT INTO hr_leave_types (code, name_en, name_ar, name_fr, paid) VALUES ($1,$2,$3,$4,$5)", t);
   await c.query("UPDATE payroll_disbursement_centres SET governorate = CASE treasury_office WHEN 'RTO-DAM' THEN 'DAM' WHEN 'RTO-ALE' THEN 'ALE' END WHERE governorate IS NULL");
   for (const m of (await c.query("SELECT ministry_id, COUNT(*)::int AS n FROM hr_positions WHERE active GROUP BY ministry_id")).rows)
@@ -1015,4 +1017,37 @@ async function seedHrCases(c: any, year: number, demo: boolean) {
   const at = (months: number) => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - 60); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
   await c.query("UPDATE payroll_employees SET birth_date = $2 WHERE employee_no = $1", ["EMP-00012", at(4)]);
   await c.query("UPDATE payroll_employees SET birth_date = $2 WHERE employee_no = $1", ["EMP-00025", at(10)]);
+}
+
+/**
+ * HR, stage 4: the advancement rule and SAMPLE recruitment plan, career path, appraisals,
+ * training plan and courses, and a successor for a key post.
+ */
+async function seedHrTalent(c: any, year: number, demo: boolean) {
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('ADVANCEMENT', $1, $2, 'SAMPLE – advancement conditions to confirm', 'seed')", [{ minYearsInGrade: 2, minRating: 3 }, `${year - 1}-01-01`]);
+  if (!demo) return;
+  await c.query(`INSERT INTO hr_recruitment_plans (year, ministry_id, job_code, posts, employment_type, monthly_cost, justification, status, created_by, approved_by, approved_at)
+                 SELECT $1, 'MIN-0203', 'NURSE-ICU', 2, 'TENURED', 2 * g.min_gross, 'SAMPLE – two intensive-care nurses for the new ICU beds', 'APPROVED', 'hr.health', 'hr.mof', now()
+                   FROM hr_grades g WHERE g.code = '3A'`, [year]);
+  await c.query(`INSERT INTO hr_career_paths (code, name_en, name_ar, name_fr, description, created_by) VALUES ('HEALTH-CARE','Health care path (sample)','مسار الرعاية الصحية (مثال)','Parcours soins (exemple)',
+                 'From health officer to intensive-care nurse','seed')`);
+  await c.query("INSERT INTO hr_career_steps (path, seq, job_code, min_years, min_rating, training) VALUES ('HEALTH-CARE',1,'HLT-OFF',0,NULL,NULL), ('HEALTH-CARE',2,'NURSE-ICU',3,3,'ICU-101')");
+  // last year's appraisals, validated (SAMPLE)
+  const staff = (await c.query("SELECT employee_no FROM payroll_employees WHERE active AND ministry_id = 'MIN-0203' ORDER BY employee_no")).rows;
+  for (const [i, e] of staff.entries()) {
+    const obj = [4, 3.5, 3, 4.5, 2.5][i % 5], comp = [4, 4, 3, 5, 3][i % 5];
+    await c.query(`INSERT INTO hr_appraisals (employee_no, period, objectives, competencies, rating, potential, appraiser, status, validated_by, validated_at)
+                   VALUES ($1,$2,$3,$4,$5,$6,'EMP-00001','VALIDATED','min.health',now())`, [e.employee_no, `${year - 1}-Y`, obj, comp, (obj + comp) / 2, (obj + comp) / 2 >= 4.5 ? "HIGH" : (obj + comp) / 2 >= 3.5 ? "MEDIUM" : "LOW"]);
+  }
+  await c.query("INSERT INTO hr_training_plans (year, status, budget, approved_by, approved_at) VALUES ($1,'APPROVED',12000000,'hr.mof',now())", [year]);
+  await c.query(`INSERT INTO hr_courses (code, year, title_en, title_ar, title_fr, skill, skill_level, provider, starts_on, ends_on, days, seats, cost_per_seat, pass_mark, location, created_by) VALUES
+                 ('ICU-101',$1,'Intensive care nursing (sample)','تمريض العناية المشددة (مثال)','Soins infirmiers intensifs (exemple)','ICU',3,'Damascus University Hospital',$2,$3,10,12,450000,60,'Damascus','seed'),
+                 ('DIG-201',$1,'Digital skills for public servants (sample)','المهارات الرقمية للعاملين (مثال)','Compétences numériques (exemple)','SPREADSHEETS',2,'National Institute of Public Administration',$4,$5,5,20,150000,50,'Damascus','seed')`,
+    [year, `${year}-03-01`, `${year}-03-12`, `${year}-05-04`, `${year}-05-08`]);
+  await c.query(`INSERT INTO hr_training_needs (year, ministry_id, skill, topic, staff, priority, justification, status, course_id, submitted_by)
+                 SELECT $1, 'MIN-0203', 'ICU', 'Intensive care for the new ICU beds', 6, 'HIGH', 'SAMPLE – new beds open in the second quarter', 'PLANNED', id, 'hr.health' FROM hr_courses WHERE code = 'ICU-101'`, [year]);
+  // a successor named for a key post (SAMPLE)
+  const key = (await c.query(`SELECT p.id FROM hr_positions p WHERE p.job_code = 'NURSE-ICU' AND p.ministry_id = 'MIN-0203' AND p.active ORDER BY p.id LIMIT 1`)).rows[0];
+  const next = (await c.query(`SELECT e.employee_no FROM payroll_employees e JOIN hr_positions p ON p.id = e.position_id WHERE e.active AND p.job_code = 'HLT-OFF' AND e.ministry_id = 'MIN-0203' ORDER BY e.employee_no LIMIT 1`)).rows[0];
+  if (key && next) await c.query("INSERT INTO hr_successors (position_id, employee_no, readiness, note, added_by) VALUES ($1,$2,'ONE_TWO_YEARS','SAMPLE – after the ICU course','seed')", [key.id, next.employee_no]);
 }
