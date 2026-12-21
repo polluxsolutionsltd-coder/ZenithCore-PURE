@@ -357,12 +357,13 @@ export async function verifyPrinted(codeIn: string) {
     "payment-request": "SELECT status FROM documents WHERE ref = $1", "payment-order": "SELECT status FROM payment_orders WHERE ref = $1",
     commitment: "SELECT status FROM commitments WHERE ref = $1", warrant: "SELECT status FROM warrants WHERE ref = $1",
     "purchase-order": "SELECT status FROM procurements WHERE ref = $1", receipt: "SELECT status FROM receipts WHERE ref = $1",
+    "fee-document": "SELECT status FROM fee_documents WHERE ref = $1",
   };
   const status = STATUS_SQL[first.form] ? (await db().query(STATUS_SQL[first.form], [first.ref])).rows[0]?.status ?? null : null;
   const f = first.facts;
   return {
     valid: true, form: first.form, ref: first.ref, firstPrintedAt: first.printed_at, copies: last.copy_no, status,
     amount: f.amount ?? f.net ?? f.total ?? null, currency: f.currency ?? "SYP",
-    party: f.beneficiary ?? f.supplier ?? f.payer ?? null,
+    party: f.beneficiary ?? f.supplier ?? f.payer ?? f.holder ?? null,
   };
 }

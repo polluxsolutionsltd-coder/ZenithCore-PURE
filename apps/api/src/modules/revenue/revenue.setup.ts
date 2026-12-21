@@ -64,6 +64,46 @@ export async function saveGovernorate(u: AuthUser, input: any) {
   });
 }
 
+/* ---------------- districts (FP 3.4.5) ---------------- */
+
+export async function listDistricts(u: AuthUser, governorate?: string) {
+  if (!VIEWERS.includes(u.role)) throw forbidden();
+  return (await db().query(
+    `SELECT d.*, g.name_en AS gov_en, g.name_ar AS gov_ar, g.name_fr AS gov_fr,
+            (SELECT COUNT(*)::int FROM tax_offices t WHERE t.district = d.code AND t.active) AS tax_offices
+       FROM districts d JOIN governorates g ON g.code = d.governorate WHERE ($1::text IS NULL OR d.governorate = $1) ORDER BY d.code`, [governorate ?? null])).rows;
+}
+
+export async function saveDistrict(u: AuthUser, input: any) {
+  if (!SETUP.includes(u.role)) throw forbidden();
+  const i = input ?? {};
+  if (!/^[A-Z]{3}-[0-9]{2}$/.test(i.code ?? "") || !names(i) || i.code.slice(0, 3) !== i.governorate) throw badRequest("revenue.invalid_district");
+  return tx(async c => {
+    if (!(await c.query("SELECT 1 FROM governorates WHERE code = $1", [i.governorate])).rows[0]) throw badRequest("revenue.invalid_governorate");
+    await c.query(`INSERT INTO districts (code, governorate, name_en, name_ar, name_fr, seat_en, seat_ar, active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+                   ON CONFLICT (code) DO UPDATE SET name_en = $3, name_ar = $4, name_fr = $5, seat_en = $6, seat_ar = $7, active = $8`,
+      [i.code, i.governorate, i.nameEn.trim(), i.nameAr.trim(), i.nameFr.trim(), i.seatEn?.trim() || null, i.seatAr?.trim() || null, i.active !== false]);
+    await audit(c, { actor: u.username, action: "revenue.district_save", entity: "district", entityId: i.code, data: i });
+    return { ok: true };
+  });
+}
+
+/** Places a tax office in a district of its governorate. */
+export async function setOfficeDistrict(u: AuthUser, office: string, input: { district: string | null }) {
+  if (!SETUP.includes(u.role)) throw forbidden();
+  return tx(async c => {
+    const o = (await c.query("SELECT governorate FROM tax_offices WHERE code = $1", [office])).rows[0];
+    if (!o) throw notFound();
+    if (input?.district) {
+      const d = (await c.query("SELECT governorate FROM districts WHERE code = $1 AND active", [input.district])).rows[0];
+      if (!d || d.governorate !== o.governorate) throw badRequest("revenue.invalid_district");
+    }
+    await c.query("UPDATE tax_offices SET district = $2 WHERE code = $1", [office, input?.district ?? null]);
+    await audit(c, { actor: u.username, action: "revenue.office_district", entity: "tax_office", entityId: office, data: { district: input?.district ?? null } });
+    return { ok: true };
+  });
+}
+
 export async function listTaxOffices(u: AuthUser) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   return (await db().query("SELECT * FROM tax_offices ORDER BY code")).rows;

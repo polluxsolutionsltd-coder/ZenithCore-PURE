@@ -8,8 +8,9 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { downloadCsv } from "./Governance";
+import { Certificates, Districts, Years } from "./RevenueMore";
 
-const TABS = ["collections", "statements", "sharing", "refunds", "plans", "taxpayers", "reports", "reference"] as const;
+const TABS = ["collections", "statements", "sharing", "refunds", "plans", "taxpayers", "certificates", "years", "reports", "reference"] as const;
 const today = () => new Date().toISOString().slice(0, 10);
 const tone = (s: string) => ["POSTED", "SHARED", "APPROVED", "VALID", "ENROLLED"].includes(s) ? "ok" : ["REJECTED", "INCORRECT_RECIPIENT", "INCORRECT"].includes(s) ? "bad" : "warn";
 
@@ -31,7 +32,9 @@ export function RevenuePage({ role }: { role: string }) {
       {tab === "plans" && <Plans role={role} />}
       {tab === "taxpayers" && <Taxpayers role={role} />}
       {tab === "reports" && <Reports />}
-      {tab === "reference" && <Reference />}
+      {tab === "reference" && <><Reference /><Districts role={role} /></>}
+      {tab === "certificates" && <Certificates role={role} />}
+      {tab === "years" && <Years role={role} />}
     </section>
   );
 }

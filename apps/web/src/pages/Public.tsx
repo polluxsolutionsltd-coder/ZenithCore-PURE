@@ -136,13 +136,19 @@ export function PublicPortal() {
               <p className="muted">{t("pub.verify_help")}</p>
               <form className="form" onSubmit={verify}>
                 <div className="grid2">
-                  <Field label={t("rc.receipt")}><input dir="ltr" required placeholder="RC-2026-001000" value={rc.ref} onChange={e => setRc({ ...rc, ref: e.target.value })} /></Field>
+                  <Field label={t("pub.verify_ref")}><input dir="ltr" required placeholder="RC-2026-001000 / LIC-2026-001000" value={rc.ref} onChange={e => setRc({ ...rc, ref: e.target.value })} /></Field>
                   <Field label={t("rc.verify_code")}><input dir="ltr" required value={rc.code} onChange={e => setRc({ ...rc, code: e.target.value })} /></Field>
                 </div>
                 <ErrorNote error={rcError} />
                 <div className="ctrl"><button className="btn">{t("pub.check")}</button></div>
               </form>
-              {verified && (verified.valid ? (
+              {verified?.valid && verified.document && (
+                <div className={`note ${verified.document.status === "ISSUED" && !verified.document.expired ? "ok" : "bad"}`} role="status" data-testid="document-verified">
+                  <b>{verified.document.status !== "ISSUED" ? t("pub.doc_revoked") : verified.document.expired ? t("pub.doc_expired") : t("pub.genuine")}</b>
+                  <div>{verified.document.ref} · {name(verified.document)} · {verified.document.holder_name}</div>
+                  <div className="small">{name(verified.document, "office_")} · {verified.document.issued_on}{verified.document.valid_until && <> → {verified.document.valid_until}</>}</div>
+                </div>)}
+              {verified && !verified.document && (verified.valid ? (
                 <div className={`note ${verified.receipt.status === "ISSUED" ? "ok" : "bad"}`} role="status">
                   <b>{verified.receipt.status === "ISSUED" ? t("pub.genuine") : t("rc.cancelled")}</b>
                   <div>{verified.receipt.ref} · {money(verified.receipt.amount)} · {name(verified.receipt, "code_")}</div>

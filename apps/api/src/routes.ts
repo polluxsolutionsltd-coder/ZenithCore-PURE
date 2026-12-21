@@ -39,6 +39,9 @@ import * as debtRep from "./modules/debt/debt.reports.js";
 import * as revenue from "./modules/revenue/revenue.service.js";
 import * as revenueSetup from "./modules/revenue/revenue.setup.js";
 import { reportList as revenueReportList, runReport as revenueReport } from "./modules/revenue/revenue.reports.js";
+import * as revenueFees from "./modules/revenue/revenue.fees.js";
+import * as revenueYears from "./modules/revenue/revenue.years.js";
+import * as outbox from "./modules/messaging/outbox.service.js";
 import { assignElement, calendar as payrollCalendar, channels as payrollChannels, createElement, createVariation, decideVariation as decidePayVariation, employeeElements, endElement, listElements, listVariations, setCalendar, setElementActive, setPayDetails, setRate } from "./modules/payroll/payroll.setup.js";
 import { deepHealth, metrics } from "./modules/ops/ops.service.js";
 import { decideVirement, listVirements, requestVirement } from "./modules/virements/virements.service.js";
@@ -495,6 +498,21 @@ export function buildRoutes(): Router {
   r.post("/api/revenue/refunds", ctx => revenue.requestRefund(ctx.user!, ctx.body));
   r.post("/api/revenue/refunds/:id/decision", ctx => revenue.decideRefund(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/revenue/year-end/:year", ctx => revenue.yearEndCheck(ctx.user!, Number(ctx.params.year)));
+  r.get("/api/revenue/years", ctx => revenueYears.listYears(ctx.user!));
+  r.post("/api/revenue/years", ctx => revenueYears.openYear(ctx.user!, ctx.body));
+  r.post("/api/revenue/years/:year/close", ctx => revenueYears.closeYear(ctx.user!, Number(ctx.params.year), ctx.body));
+  r.get("/api/revenue/districts", ctx => revenueSetup.listDistricts(ctx.user!, ctx.query.get("governorate") ?? undefined));
+  r.post("/api/revenue/districts", ctx => revenueSetup.saveDistrict(ctx.user!, ctx.body));
+  r.post("/api/revenue/tax-offices/:code/district", ctx => revenueSetup.setOfficeDistrict(ctx.user!, ctx.params.code, ctx.body));
+  r.get("/api/revenue/fee-services", ctx => revenueFees.listServices(ctx.user!));
+  r.post("/api/revenue/fee-services", ctx => revenueFees.saveService(ctx.user!, ctx.body));
+  r.get("/api/revenue/fee-documents", ctx => revenueFees.listDocuments(ctx.user!, ctx.query.get("q") ?? undefined));
+  r.post("/api/revenue/fee-documents", ctx => revenueFees.issueDocument(ctx.user!, ctx.body));
+  r.post("/api/revenue/fee-documents/:id/send", ctx => revenueFees.resend(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/revenue/fee-documents/:id/revoke", ctx => revenueFees.revoke(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/revenue/fee-documents/:id/print", async ctx => pdfOut(ctx, await revenueFees.printDocument(ctx.user!, id(ctx.params.id), ctx.query.get("lang") ?? "ar", baseOf(ctx))));
+  r.get("/api/messages", ctx => outbox.listMessages(ctx.user!, { status: ctx.query.get("status") ?? undefined, entityRef: ctx.query.get("ref") ?? undefined }));
+  r.post("/api/messages/:id/retry", ctx => outbox.retryMessage(ctx.user!, id(ctx.params.id)));
   r.get("/api/revenue/reports", ctx => revenueReportList());
   r.get("/api/revenue/reports/:key", async ctx => { const rows = await revenueReport(ctx.user!, ctx.params.key, ctx.query); return maybeCsv(ctx, rows, `revenue-${ctx.params.key}`, rows.length ? Object.keys(rows[0]) : ["empty"]); });
   // payment orders sent by the payment system (API key, Idempotency-Key)
@@ -698,7 +716,11 @@ export function buildRoutes(): Router {
   r.post("/api/public/forms/verify", ctx => { publicRateLimit("verify:" + clientIp(ctx.req), 60); return verifyPrinted(ctx.body.code); }, { auth: false });
   r.post("/api/public/helpdesk", ctx => { publicRateLimit(clientIp(ctx.req)); return submitQuestion(ctx.body); }, { auth: false });
   r.post("/api/public/helpdesk/status", ctx => { publicRateLimit("status:" + clientIp(ctx.req), 60); return questionStatus(ctx.body.ref, ctx.body.accessCode); }, { auth: false });
-  r.post("/api/public/receipts/verify", ctx => { publicRateLimit("verify:" + clientIp(ctx.req), 60); return verifyReceipt(ctx.body.ref, ctx.body.code); }, { auth: false });
+  r.post("/api/public/receipts/verify", ctx => {
+    publicRateLimit("verify:" + clientIp(ctx.req), 60);
+    // the same check serves certificates and licences issued for administrative fees
+    return /^(CRT|LIC)-/i.test(String(ctx.body?.ref ?? "").trim()) ? revenueFees.verifyDocument(ctx.body.ref, ctx.body.code) : verifyReceipt(ctx.body.ref, ctx.body.code);
+  }, { auth: false });
 
   // Payroll (lean) and biometric enrolment
   r.get("/api/payroll/runs", ctx => listRuns(ctx.user!));

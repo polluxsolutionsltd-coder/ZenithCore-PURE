@@ -323,6 +323,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedBiometrics(c, year, demo);
   await seedPensions(c, year, demo);
   await seedRevenueManagement(c, year, demo);
+  await seedRevenueStage1(c, year);
   await seedDebt(c, year, demo);
   await seedHrOrganisation(c, year, demo);
   await seedPayrollStage2(c, year, demo);
@@ -1132,4 +1133,87 @@ async function seedPortalUsers(c: any, pw: string) {
                    VALUES ('RQ-' || $1 || '-' || lpad(nextval('hr_request_seq')::text, 5, '0'), 'EMP-00003', 'DOCUMENT', $2, 'DONE', 'emp.00003', 'hr.health', now(), $3)`,
       [new Date().getUTCFullYear(), { document: "SALARY", purpose: "Bank loan application (sample)" }, { issued: new Date().toISOString().slice(0, 10) }]);
   }
+}
+
+/**
+ * Revenue, stage 1 of the remaining build: the districts of each governorate (reference list
+ * of 64 districts, to be confirmed with the Central Bureau of Statistics), the tax offices placed
+ * in their district, SAMPLE fee services with the certificate or licence they give, and the
+ * revenue years – the previous year still open for late postings beside the current one.
+ */
+async function seedRevenueStage1(c: any, year: number) {
+  const districts: (string | null)[][] = [
+    ["DAM-01", "DAM", "Damascus", "دمشق", "Damas", "Damascus", "دمشق"],
+    ["RDM-01", "RDM", "Markaz Rif Dimashq", "مركز ريف دمشق", "Markaz Rif Dimachq", null, null],
+    ["RDM-02", "RDM", "Douma", "دوما", "Douma", "Douma", "دوما"],
+    ["RDM-03", "RDM", "Al-Qutayfah", "القطيفة", "Al-Qutayfah", "Al-Qutayfah", "القطيفة"],
+    ["RDM-04", "RDM", "Al-Tall", "التل", "Al-Tall", "Al-Tall", "التل"],
+    ["RDM-05", "RDM", "Yabroud", "يبرود", "Yabroud", "Yabroud", "يبرود"],
+    ["RDM-06", "RDM", "An-Nabk", "النبك", "An-Nabk", "An-Nabk", "النبك"],
+    ["RDM-07", "RDM", "Qudsaya", "قدسيا", "Qudsaya", "Qudsaya", "قدسيا"],
+    ["RDM-08", "RDM", "Az-Zabadani", "الزبداني", "Zabadani", "Az-Zabadani", "الزبداني"],
+    ["RDM-09", "RDM", "Darayya", "داريا", "Daraya", "Darayya", "داريا"],
+    ["RDM-10", "RDM", "Qatana", "قطنا", "Qatana", "Qatana", "قطنا"],
+    ["ALE-01", "ALE", "Jabal Sem'an", "جبل سمعان", "Djebel Siméon", "Aleppo", "حلب"],
+    ["ALE-02", "ALE", "Afrin", "عفرين", "Afrin", "Afrin", "عفرين"],
+    ["ALE-03", "ALE", "Azaz", "أعزاز", "Azaz", "Azaz", "أعزاز"],
+    ["ALE-04", "ALE", "Al-Bab", "الباب", "Al-Bab", "Al-Bab", "الباب"],
+    ["ALE-05", "ALE", "Manbij", "منبج", "Manbij", "Manbij", "منبج"],
+    ["ALE-06", "ALE", "Jarabulus", "جرابلس", "Jarablus", "Jarabulus", "جرابلس"],
+    ["ALE-07", "ALE", "Ayn al-Arab", "عين العرب", "Aïn al-Arab", "Ayn al-Arab", "عين العرب"],
+    ["ALE-08", "ALE", "As-Safirah", "السفيرة", "As-Safira", "As-Safirah", "السفيرة"],
+    ["ALE-09", "ALE", "Al-Atarib", "الأتارب", "Al-Atarib", "Al-Atarib", "الأتارب"],
+    ["ALE-10", "ALE", "Dayr Hafir", "دير حافر", "Deir Hafer", "Dayr Hafir", "دير حافر"],
+    ["HMS-01", "HMS", "Homs", "حمص", "Homs", "Homs", "حمص"],
+    ["HMS-02", "HMS", "Al-Rastan", "الرستن", "Rastane", "Al-Rastan", "الرستن"],
+    ["HMS-03", "HMS", "Talkalakh", "تلكلخ", "Tall Kalakh", "Talkalakh", "تلكلخ"],
+    ["HMS-04", "HMS", "Al-Qusayr", "القصير", "Qousseir", "Al-Qusayr", "القصير"],
+    ["HMS-05", "HMS", "Al-Mukharram", "المخرم", "Al-Moukharram", "Al-Mukharram", "المخرم"],
+    ["HMS-06", "HMS", "Tadmur", "تدمر", "Palmyre", "Tadmur", "تدمر"],
+    ["HAM-01", "HAM", "Hama", "حماة", "Hama", "Hama", "حماة"],
+    ["HAM-02", "HAM", "As-Suqaylabiyah", "السقيلبية", "Squelbiyé", "As-Suqaylabiyah", "السقيلبية"],
+    ["HAM-03", "HAM", "Masyaf", "مصياف", "Masyaf", "Masyaf", "مصياف"],
+    ["HAM-04", "HAM", "Mahardah", "محردة", "Mhardé", "Mahardah", "محردة"],
+    ["HAM-05", "HAM", "Salamiyah", "السلمية", "Salamiyé", "Salamiyah", "السلمية"],
+    ["LAT-01", "LAT", "Lattakia", "اللاذقية", "Lattaquié", "Lattakia", "اللاذقية"],
+    ["LAT-02", "LAT", "Jableh", "جبلة", "Jablé", "Jableh", "جبلة"],
+    ["LAT-03", "LAT", "Al-Haffah", "الحفة", "Al-Haffa", "Al-Haffah", "الحفة"],
+    ["LAT-04", "LAT", "Al-Qardahah", "القرداحة", "Qardaha", "Al-Qardahah", "القرداحة"],
+    ["TAR-01", "TAR", "Tartous", "طرطوس", "Tartous", "Tartous", "طرطوس"],
+    ["TAR-02", "TAR", "Baniyas", "بانياس", "Banias", "Baniyas", "بانياس"],
+    ["TAR-03", "TAR", "Safita", "صافيتا", "Safita", "Safita", "صافيتا"],
+    ["TAR-04", "TAR", "Duraykish", "الدريكيش", "Dreikiche", "Duraykish", "الدريكيش"],
+    ["TAR-05", "TAR", "Ash-Shaykh Badr", "الشيخ بدر", "Cheikh Badr", "Ash-Shaykh Badr", "الشيخ بدر"],
+    ["IDL-01", "IDL", "Idlib", "إدلب", "Idleb", "Idlib", "إدلب"],
+    ["IDL-02", "IDL", "Ariha", "أريحا", "Ariha", "Ariha", "أريحا"],
+    ["IDL-03", "IDL", "Jisr ash-Shughur", "جسر الشغور", "Jisr al-Choghour", "Jisr ash-Shughur", "جسر الشغور"],
+    ["IDL-04", "IDL", "Maarrat al-Nu'man", "معرة النعمان", "Maarrat al-Nouman", "Maarrat al-Nu'man", "معرة النعمان"],
+    ["IDL-05", "IDL", "Harem", "حارم", "Harem", "Harem", "حارم"],
+    ["DAR-01", "DAR", "Daraa", "درعا", "Deraa", "Daraa", "درعا"],
+    ["DAR-02", "DAR", "Izra", "إزرع", "Izraa", "Izra", "إزرع"],
+    ["DAR-03", "DAR", "As-Sanamayn", "الصنمين", "Sanamein", "As-Sanamayn", "الصنمين"],
+    ["SWE-01", "SWE", "As-Suwayda", "السويداء", "Soueïda", "As-Suwayda", "السويداء"],
+    ["SWE-02", "SWE", "Shahba", "شهبا", "Chahba", "Shahba", "شهبا"],
+    ["SWE-03", "SWE", "Salkhad", "صلخد", "Salkhad", "Salkhad", "صلخد"],
+    ["QUN-01", "QUN", "Quneitra", "القنيطرة", "Kuneitra", "Quneitra", "القنيطرة"],
+    ["QUN-02", "QUN", "Fiq", "فيق", "Fiq", "Fiq", "فيق"],
+    ["DEZ-01", "DEZ", "Deir ez-Zor", "دير الزور", "Deir ez-Zor", "Deir ez-Zor", "دير الزور"],
+    ["DEZ-02", "DEZ", "Al-Mayadin", "الميادين", "Mayadine", "Al-Mayadin", "الميادين"],
+    ["DEZ-03", "DEZ", "Abu Kamal", "البوكمال", "Abou Kamal", "Abu Kamal", "البوكمال"],
+    ["RAQ-01", "RAQ", "Raqqa", "الرقة", "Raqqa", "Raqqa", "الرقة"],
+    ["RAQ-02", "RAQ", "Tell Abyad", "تل أبيض", "Tall Abyad", "Tell Abyad", "تل أبيض"],
+    ["RAQ-03", "RAQ", "Ath-Thawrah", "الثورة", "Al-Thawra", "Ath-Thawrah", "الثورة"],
+    ["HAS-01", "HAS", "Al-Hasakah", "الحسكة", "Hassaké", "Al-Hasakah", "الحسكة"],
+    ["HAS-02", "HAS", "Qamishli", "القامشلي", "Qamichli", "Qamishli", "القامشلي"],
+    ["HAS-03", "HAS", "Al-Malikiyah", "المالكية", "Al-Malikiyah", "Al-Malikiyah", "المالكية"],
+    ["HAS-04", "HAS", "Ras al-Ayn", "رأس العين", "Ras al-Aïn", "Ras al-Ayn", "رأس العين"],
+  ];
+  for (const d of districts) await c.query("INSERT INTO districts (code, governorate, name_en, name_ar, name_fr, seat_en, seat_ar) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING", d);
+  await c.query("UPDATE tax_offices SET district = substr(governorate, 1, 3) || '-01' WHERE district IS NULL AND EXISTS (SELECT 1 FROM districts WHERE code = substr(tax_offices.governorate, 1, 3) || '-01')");
+  await c.query(`INSERT INTO fee_services (code, name_en, name_ar, name_fr, revenue_code, fee, document_kind, validity_months, created_by) VALUES
+    ('FS-CLEARANCE', 'Tax clearance certificate (sample)', 'شهادة براءة ذمة مالية (عينة)', 'Certificat de quitus fiscal (exemple)', '1401', 5000, 'CERTIFICATE', 3, 'seed'),
+    ('FS-PRACTICE', 'Professional practice licence (sample)', 'ترخيص مزاولة مهنة (عينة)', 'Licence d’exercice professionnel (exemple)', '1401', 50000, 'LICENCE', 12, 'seed'),
+    ('FS-SHOP', 'Shop operating licence (sample)', 'ترخيص فتح محل تجاري (عينة)', 'Licence d’exploitation de commerce (exemple)', '1501', 25000, 'LICENCE', 12, 'seed'),
+    ('FS-COPY', 'Certified copy of a financial record (sample)', 'صورة مصدقة عن قيد مالي (عينة)', 'Copie certifiée d’un enregistrement financier (exemple)', '1401', 1000, 'CERTIFICATE', NULL, 'seed')`);
+  await c.query("INSERT INTO revenue_years (year, opened_by, carried) VALUES ($1, 'seed', NULL), ($2, 'seed', NULL)", [year - 1, year]);
 }

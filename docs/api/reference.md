@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-495 operations in 30 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+510 operations in 30 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -181,6 +181,19 @@ Revenue management: codes, receipts, plans, collectors, bank payment orders, col
 | `POST` | `/api/revenue/refunds` | Request a refund | Administrator, Revenue officer (cashier) |
 | `POST` | `/api/revenue/refunds/{id}/decision` | Approve or reject a refund (Treasury HQ, not the requester) | Treasury HQ |
 | `GET` | `/api/revenue/year-end/{year}` | What still keeps the revenue year open | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `GET` | `/api/revenue/years` | Revenue years with their status, what the rollover carried and the control-account balances | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/years` | Opens the next revenue year (rollover): accounts created with balances carried forward; the previous year stays open | Administrator |
+| `POST` | `/api/revenue/years/{year}/close` | Closes a revenue year after the completeness check; its book becomes read only | Administrator |
+| `GET` | `/api/revenue/districts` | Districts, with their governorate, seat and tax offices <br><small>query: `governorate`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/districts` | Adds or changes a district | Administrator, Treasury HQ |
+| `POST` | `/api/revenue/tax-offices/{code}/district` | Places a tax office in a district of its governorate | Administrator, Treasury HQ |
+| `GET` | `/api/revenue/fee-services` | Services with an administrative fee and the document they give | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/fee-services` | Adds or changes a fee service (non-tax revenue code) | Administrator, Treasury HQ |
+| `GET` | `/api/revenue/fee-documents` | Certificates and licences issued <br><small>query: `q`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/revenue/fee-documents` | Issues the certificate or licence for a paid receipt, and sends it by email or SMS if asked | Revenue officer (cashier) |
+| `POST` | `/api/revenue/fee-documents/{id}/send` | Sends a certificate or licence again by email or SMS | Revenue officer (cashier) |
+| `POST` | `/api/revenue/fee-documents/{id}/revoke` | Revokes a certificate or licence issued in error | Administrator, Revenue officer (cashier) |
+| `GET` | `/api/revenue/fee-documents/{id}/print` | Prints a certificate or licence (PDF with verification code) <br><small>query: `lang`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
 | `GET` | `/api/revenue/reports` | The revenue reports available | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
 | `GET` | `/api/revenue/reports/{key}` | A revenue report (?date=, month=, year=, from=, to=; CSV with ?format=csv) <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), Treasury HQ |
 | `POST` | `/api/v1/revenue/payment-orders` | Payment system: send a bank's payment orders (API key, Idempotency-Key) | Anyone (no sign-in) |
@@ -644,6 +657,8 @@ Users, organisations, rules, country pack, data loading.
 | `POST` | `/api/loaders/{kind}` | Bulk-load reference data (CSV) | Administrator |
 | `GET` | `/api/rules` | Effective-dated business rules | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
 | `POST` | `/api/rules` | Add a rule value from a date (validated, audited) | Administrator |
+| `GET` | `/api/messages` | Outbound emails and SMS with their status <br><small>query: `ref`, `status`</small> | Any signed-in user |
+| `POST` | `/api/messages/{id}/retry` | An administrator sends a message again | Administrator |
 | `GET` | `/api/config` | Client configuration (demonstration mode, sandbox link) | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
 | `GET` | `/api/users` | User accounts | Administrator, Auditor |
 | `POST` | `/api/users` | Create a user account | Administrator |

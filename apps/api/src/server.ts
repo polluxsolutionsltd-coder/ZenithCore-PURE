@@ -75,6 +75,8 @@ export function createServer() {
       if (!res.headersSent) send(res, 200, out ?? { ok: true });
     } catch (e: any) {
       if (e instanceof AppError) send(res, e.status, { error: e.code, details: e.details });
+      // a rule the database itself enforces (RAISE EXCEPTION 'zc:<code>')
+      else if (e?.code === "P0001" && /^zc:[a-z_.]+$/.test(String(e.message))) send(res, 409, { error: String(e.message).slice(3) });
       else if (dbUnavailable(e)) {
         console.warn(`[${correlationId}] database unavailable: ${e.code ?? e.message}`);
         res.setHeader("retry-after", "5");

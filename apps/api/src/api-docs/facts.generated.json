@@ -2569,6 +2569,147 @@
    "query": [],
    "csv": false
   },
+  "GET /api/revenue/years": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/years": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/years/:year/close": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/districts": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "governorate"
+   ],
+   "csv": false
+  },
+  "POST /api/revenue/districts": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/tax-offices/:code/district": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/fee-services": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/fee-services": {
+   "who": [
+    "ADMIN",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/fee-documents": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "q"
+   ],
+   "csv": false
+  },
+  "POST /api/revenue/fee-documents": {
+   "who": [
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/fee-documents/:id/send": {
+   "who": [
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/revenue/fee-documents/:id/revoke": {
+   "who": [
+    "ADMIN",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/revenue/fee-documents/:id/print": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "lang"
+   ],
+   "csv": false
+  },
+  "GET /api/messages": {
+   "who": "signed-in",
+   "query": [
+    "ref",
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/messages/:id/retry": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
   "GET /api/revenue/reports": {
    "who": "scoped",
    "query": [],

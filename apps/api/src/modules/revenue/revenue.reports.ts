@@ -26,6 +26,18 @@ export const REPORTS: Record<string, { title: string; needs: ("date" | "month" |
     `SELECT k.collector_no, k.name, k.national_id, k.office_id, k.governorate, k.appointed_on::text AS appointed_on, k.ended_on::text AS ended_on, k.active FROM revenue_collectors k ORDER BY k.collector_no`, []) },
   banks: { title: "Revenue collecting banks", needs: [], run: () => q(`SELECT code, name_en, name_ar, name_fr, address, active FROM revenue_banks ORDER BY code`, []) },
   governorates: { title: "Governorates", needs: [], run: () => q(`SELECT code, name_en, name_ar, name_fr, entitled FROM governorates ORDER BY code`, []) },
+  districts: { title: "Listing of districts: governorate, seat, tax offices and collections of the year", needs: ["year"], run: p => q(
+    `SELECT d.code, d.name_en, d.name_ar, d.name_fr, d.governorate, g.name_en AS governorate_en, g.name_ar AS governorate_ar, d.seat_en, d.seat_ar, d.active,
+            (SELECT COUNT(*)::int FROM tax_offices t WHERE t.district = d.code AND t.active) AS tax_offices,
+            (SELECT string_agg(t.code, ', ' ORDER BY t.code) FROM tax_offices t WHERE t.district = d.code) AS office_codes,
+            COALESCE((SELECT SUM(e.amount) FROM revenue_entries e JOIN tax_offices t ON t.code = e.tax_office
+                       WHERE t.district = d.code AND e.share_status <> 'INCORRECT' AND e.source <> 'OFFICE_TRANSFER' AND EXTRACT(YEAR FROM e.value_date) = $1), 0)::float8 AS collected_year
+       FROM districts d JOIN governorates g ON g.code = d.governorate
+      WHERE ($2::text IS NULL OR d.governorate = $2) ORDER BY d.governorate, d.code`, [p.year, p.governorate ?? null]) },
+  fee_documents: { title: "Certificates and licences issued for administrative fees", needs: ["range"], run: p => q(
+    `SELECT d.ref, d.service_code, s.name_en, s.name_ar, s.name_fr, s.document_kind, d.holder_name, d.receipt_ref, s.fee::float8 AS fee, d.issued_on::text AS issued_on,
+            d.valid_until::text AS valid_until, d.status, d.office_id
+       FROM fee_documents d JOIN fee_services s ON s.code = d.service_code WHERE d.issued_on BETWEEN $1 AND $2 ORDER BY d.issued_on, d.ref`, [p.from, p.to]) },
   control_accounts: { title: "Revenue control accounts", needs: ["year"], run: p => q(
     `SELECT a.code, a.account, a.name_en, a.name_ar, a.name_fr,
             COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.value_date < $1), 0)::float8 AS opening,
