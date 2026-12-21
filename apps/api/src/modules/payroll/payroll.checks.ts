@@ -32,8 +32,8 @@ export async function scopeEmployees(c: Db, ministryId: string, period: string, 
   return (await c.query(
     `SELECT p.employee_no, p.monthly_gross::float8 AS basic, p.spending_unit_id, p.pay_method, p.pay_channel, p.account_no, p.disbursement_centre, p.grade, p.governorate,
             p.hire_date::text AS hire_date, p.exit_date::text AS exit_date, p.contract_end::text AS contract_end, p.employment_type, p.active, p.ministry_id,
-            m.status AS moad_status, m.ministry_id AS moad_ministry
-       FROM payroll_employees p LEFT JOIN moad_registry m ON m.national_id = p.national_id
+            m.status AS moad_status, m.ministry_id AS moad_ministry, p.status_code, COALESCE(sc.paid, TRUE) AS status_paid
+       FROM payroll_employees p LEFT JOIN moad_registry m ON m.national_id = p.national_id LEFT JOIN hr_status_codes sc ON sc.code = p.status_code
       WHERE p.paid_via_module AND p.ministry_id = $1 AND (p.active OR (p.exit_date IS NOT NULL AND p.exit_date >= $2::date))${extra}
       ORDER BY p.employee_no`, vals)).rows;
 }

@@ -179,6 +179,7 @@ export async function calculateRun(u: AuthUser, input: RunInput) {
       });
       const exclusion = !e.moad_status ? "NOT_IN_REGISTRY" : e.moad_status !== "ACTIVE" && e.active ? "NOT_ACTIVE_IN_REGISTRY" : e.moad_ministry !== m.id ? "DIFFERENT_MINISTRY"
         : dp.days <= 0 ? (e.contract_end && e.contract_end < first ? "CONTRACT_ENDED" : "NOT_EMPLOYED_IN_PERIOD")
+        : e.status_paid === false || e.status_paid === "f" ? "STATUS_NOT_PAID"   // laid off, on availability, seconded…
         : flagged.get(e.employee_no)
         ?? (holds.has(e.employee_no) ? holds.get(e.employee_no)!
         : unpaid.has(e.employee_no) ? "ON_UNPAID_LEAVE"

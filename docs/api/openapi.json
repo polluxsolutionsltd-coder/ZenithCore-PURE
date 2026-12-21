@@ -6205,6 +6205,521 @@
     }
    }
   },
+  "/api/hr/cases": {
+   "get": {
+    "operationId": "getHrCases",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Separations and movements: HR cases with their steps, deadlines and rights (?status=&employeeNo=)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "employeeNo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postHrCases",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Open an HR case: separation, cancellation, correction, lay-off, availability, secondment, assignment",
+    "description": "**Who may call it:** HR officer.",
+    "x-who": [
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "kind": "SECONDMENT",
+        "employeeNo": "EMP-00017",
+        "effectiveDate": "2027-02-01",
+        "endDate": "2028-01-31",
+        "details": {
+         "reason": "Secondment to the national drug agency",
+         "hostBody": "Syrian Pharmaceutical Agency"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/hr/cases/{id}": {
+   "get": {
+    "operationId": "getHrCasesById",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "An HR case with its steps",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/hr/cases/{id}/step": {
+   "post": {
+    "operationId": "postHrCasesByIdStep",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Move an HR case on: review (MoF HR), approve and sign (the ministry), reject, withdraw",
+    "description": "**Who may call it:** Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope.",
+    "x-who": "scoped",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "step": "REVIEW",
+        "note": "File complete"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/hr/retirements": {
+   "get": {
+    "operationId": "getHrRetirements",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Staff reaching the retirement age in the coming months (?months=12&ministry=&unit=)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "ministry",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "months",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "unit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/hr/leavers": {
+   "get": {
+    "operationId": "getHrLeavers",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Leavers on line during the retention period (?archived=1 for those archived)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "archived",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/hr/print/{doc}": {
+   "get": {
+    "operationId": "getHrPrintByDoc",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "HR documents (PDF): statement, notice, attestation, or a case's certificate, order or decree (?id=&form=)",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "doc",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/hr/positions/{id}/abolish": {
    "post": {
     "operationId": "postHrPositionsByIdAbolish",

@@ -59,6 +59,7 @@ const USERS: [string, string, string, string, string][] = [
   ["helpdesk.mof", "HELPDESK", "MOF", "Dima Haddad", "ديما حداد"],
   ["hr.mof", "HR_OFFICER", "MOF", "Fadi Sabbagh", "فادي صباغ"],
   ["hr.health", "HR_OFFICER", "MIN-0203", "Lina Kassab", "لينا قصاب"],
+  ["hr.head", "HR_OFFICER", "MOF", "Maya Shami", "مايا الشامي"],
   ["budget.mof", "BUDGET_DIRECTOR", "MOF", "Rami Atassi", "رامي الأتاسي"],
   ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Salma Hijazi", "سلمى حجازي"],
   ["proc.health", "PROCUREMENT_OFFICER", "MIN-0203", "Tarek Sayegh", "طارق صايغ"],
@@ -324,6 +325,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedDebt(c, year, demo);
   await seedHrOrganisation(c, year, demo);
   await seedPayrollStage2(c, year, demo);
+  await seedHrCases(c, year, demo);
 }
 
 /**
@@ -990,4 +992,27 @@ async function seedPayrollStage2(c: any, year: number, demo: boolean) {
   await c.query("INSERT INTO pay_model_elements (model, element, rate) VALUES ('REMOTE-SCHOOL','REMOTE',0.10)");
   await c.query("INSERT INTO pay_model_elements (model, element) VALUES ('REMOTE-SCHOOL','UNION')");
   await c.query("UPDATE payroll_employees SET chargeable_services = TRUE WHERE employee_no = (SELECT MIN(employee_no) FROM payroll_employees WHERE pay_method = 'CASH' AND ministry_id = 'MIN-0203')");
+}
+
+/**
+ * HR, stage 3: the rules of separations, deadlines and retention, the elements that pay the
+ * rights on separation, the lay-off status, and SAMPLE staff close to retirement.
+ */
+async function seedHrCases(c: any, year: number, demo: boolean) {
+  await c.query("INSERT INTO hr_status_codes (code, name_en, name_ar, name_fr, paid) VALUES ('LAID_OFF','Laid off','مسرّح مؤقتاً','Licencié(e)',FALSE) ON CONFLICT DO NOTHING");
+  const rule = (key: string, value: any, note: string) => c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ($1,$2,$3,$4,'seed')", [key, value, `${year - 1}-01-01`, note]);
+  await rule("SEPARATION", { premiumMonthsPerYear: { RETIREMENT: 1, DEATH: 1, DISABILITY: 1, END_OF_CONTRACT: 0.5, RESIGNATION: 0, DISMISSAL: 0 }, maxPremiumMonths: 12, leaveIndemnity: true },
+    "SAMPLE – separation rights to confirm with the Basic Law of State Employees");
+  await rule("HR_CASE_DEADLINES", { reviewDays: 5, approveDays: 5 }, "SAMPLE – deadlines to confirm");
+  await rule("RETENTION", { leaverYears: 3 }, "Leavers' records on line for three years (FP 8.19.16)");
+  for (const [code, en, ar, fr, taxable] of [
+    ["SEP_PREMIUM", "Separation premium", "تعويض نهاية الخدمة", "Prime de départ", false],
+    ["LEAVE_INDEMNITY", "Indemnity for leave not taken", "بدل الإجازات غير المستنفدة", "Indemnité de congés non pris", true],
+  ]) await c.query(`INSERT INTO pay_elements (code, kind, name_en, name_ar, name_fr, method, applies_to_all, taxable, pensionable, pre_tax, created_by)
+                    VALUES ($1,'EARNING',$2,$3,$4,'PER_EMPLOYEE',FALSE,$5,FALSE,FALSE,'seed')`, [code, en, ar, fr, taxable]);
+  if (!demo) return;
+  // SAMPLE: two members of staff reaching the retirement age within the year (one within six months)
+  const at = (months: number) => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - 60); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
+  await c.query("UPDATE payroll_employees SET birth_date = $2 WHERE employee_no = $1", ["EMP-00012", at(4)]);
+  await c.query("UPDATE payroll_employees SET birth_date = $2 WHERE employee_no = $1", ["EMP-00025", at(10)]);
 }

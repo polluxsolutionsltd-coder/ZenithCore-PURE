@@ -8,6 +8,7 @@ import { get, post, session } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { downloadCsv } from "./Governance";
+import { PrintButton } from "../components/PrintButton";
 
 const person = (lang: string, e: any) => (lang === "ar" ? e.full_name_ar : e.full_name_en) || e.full_name_ar || e.full_name_en || "";
 function useAct(after: () => void) {
@@ -177,7 +178,9 @@ export function StaffRecord({ no, role, onClose }: { no: string; role: string; o
   };
   return (
     <div className="panel stack" data-testid="staff-record">
-      <div className="row-between"><b><span className="mono">{e.employee_no}</span> · {person(lang, e)}</b><button className="btn" onClick={onClose}>{t("common.close")}</button></div>
+      <div className="row-between"><b><span className="mono">{e.employee_no}</span> · {person(lang, e)}</b>
+        <div className="ctrl"><PrintButton form="hr-attestation" id={e.employee_no} label={t("hrc.attestation")} path={`/api/hr/print/attestation?employee=${e.employee_no}`} compact />
+          <button className="btn" onClick={onClose}>{t("common.close")}</button></div></div>
       {notes}
       <dl className="facts">
         <dt>{t("hro.position")}</dt><dd>{e.position_id ?? "—"} · {name(e, "title_")} {e.job_code && <span className="mono small">({e.job_code})</span>} · {name({ name_en: e.unit_en, name_ar: e.unit_ar, name_fr: e.unit_fr })}</dd>

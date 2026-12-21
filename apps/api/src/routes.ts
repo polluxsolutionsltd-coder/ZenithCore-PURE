@@ -26,6 +26,8 @@ import { simulateStation } from "./modules/biometrics/station.sim.js";
 import * as pensions from "./modules/pensions/pensions.service.js";
 import * as payMore from "./modules/payroll/payroll.more.js";
 import { printPayrollReport } from "./modules/payroll/payroll.print.js";
+import * as hrCases from "./modules/hr/hr.cases.js";
+import { printHrDoc } from "./modules/hr/hr.docs.js";
 import * as hrOrg from "./modules/hr/hr.org.js";
 import * as debtReg from "./modules/debt/debt.register.js";
 import * as debt from "./modules/debt/debt.service.js";
@@ -190,6 +192,20 @@ export function buildRoutes(): Router {
   r.post("/api/hr/actions", ctx => submitAction(ctx.user!, ctx.body));
   r.post("/api/hr/actions/:id/decision", ctx => decideAction(ctx.user!, id(ctx.params.id), ctx.body));
   // HR stage 1: organisation, jobs and skills, staff record, documents, workforce
+  r.get("/api/hr/cases", ctx => hrCases.listCases(ctx.user!, { status: ctx.query.get("status") ?? undefined, employeeNo: ctx.query.get("employeeNo") ?? undefined }));
+  r.post("/api/hr/cases", ctx => hrCases.createCase(ctx.user!, ctx.body));
+  r.get("/api/hr/cases/:id", ctx => hrCases.getCase(ctx.user!, id(ctx.params.id)));
+  r.post("/api/hr/cases/:id/step", ctx => hrCases.stepCase(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/hr/retirements", ctx => hrCases.retirements(ctx.user!, { months: ctx.query.get("months") ? Number(ctx.query.get("months")) : undefined, ministry: ctx.query.get("ministry") ?? undefined, unit: ctx.query.get("unit") ?? undefined }));
+  r.get("/api/hr/leavers", ctx => hrCases.leavers(ctx.user!, { archived: ctx.query.get("archived") === "1" }));
+  r.get("/api/hr/print/:doc", async ctx => {
+    const proto = process.env.TRUST_PROXY === "1" ? String(ctx.req.headers["x-forwarded-proto"] ?? "http").split(",")[0] : "http";
+    const base = process.env.PUBLIC_URL ?? `${proto}://${ctx.req.headers.host ?? "localhost"}`;
+    const { pdf, filename, code, copyNo } = await printHrDoc(ctx.user!, ctx.params.doc, ctx.query, ctx.query.get("lang") ?? "ar", base);
+    ctx.res.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length, "content-disposition": `inline; filename="${filename}"`, "cache-control": "no-store",
+      "x-zc-verify-code": code, "x-zc-copy": String(copyNo) });
+    ctx.res.end(pdf);
+  });
   r.post("/api/hr/positions/:id/abolish", ctx => hrOrg.abolishPosition(ctx.user!, ctx.params.id, ctx.body));
   r.get("/api/hr/ceilings", ctx => hrOrg.ceilings(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
   r.post("/api/hr/ceilings", ctx => hrOrg.setCeiling(ctx.user!, ctx.body));

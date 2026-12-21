@@ -119,6 +119,8 @@ const plan = [
     ["/payroll", async function reference() { await page.getByRole("tab", { name: "Reference data" }).click(); await page.getByTestId("payroll-reference").waitFor(); }]]],
   ["budget.mof", "ar", [["/payroll", async function analysis() { await page.getByTestId("simulations").waitFor(); }], ["/payroll", async function increases() { await page.getByRole("tab", { name: "زيادات الرواتب" }).click(); await page.waitForTimeout(300); }]]],
   ["treasury.hq", "fr", [["/payroll", async function reports() { await page.getByRole("tab", { name: "Rapports" }).click(); await page.getByTestId("centres").waitFor(); }]]],
+  ["hr.health", "fr", [["/hr", async function cases() { await page.getByRole("tab", { name: "Départs et mouvements" }).click(); await page.getByTestId("new-case").waitFor(); }]]],
+  ["min.health", "ar", [["/hr", async function retirements() { await page.getByRole("tab", { name: "التقاعد والمنتهية خدمتهم" }).click(); await page.getByTestId("leavers").waitFor(); }]]],
   ["pension.mof", "ar", [["/pensions", async function pensioner() { await page.getByRole("tab", { name: "أصحاب المعاشات" }).click(); await page.getByTestId("pensioners").locator("tbody tr").first().click(); await page.waitForSelector("[data-testid=pensioner-detail]"); }]]],
   ["pension.mof", "fr", ["/pensions"]],
   ["cashier.damascus", "ar", [["/revenue", async function file() { await page.getByTestId("revenue-files").locator("tr.clickable").first().click(); await page.waitForSelector("[data-testid=revenue-file]"); }]]],

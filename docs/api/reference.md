@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-401 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+408 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -294,6 +294,13 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/actions` | Personnel actions (appointments, promotions, transfers, exits) | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/actions` | Propose a personnel action | HR officer |
 | `POST` | `/api/hr/actions/{id}/decision` | Approve or reject a personnel action | Ministry approver |
+| `GET` | `/api/hr/cases` | Separations and movements: HR cases with their steps, deadlines and rights (?status=&employeeNo=) <br><small>query: `employeeNo`, `status`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/cases` | Open an HR case: separation, cancellation, correction, lay-off, availability, secondment, assignment | HR officer |
+| `GET` | `/api/hr/cases/{id}` | An HR case with its steps | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/cases/{id}/step` | Move an HR case on: review (MoF HR), approve and sign (the ministry), reject, withdraw | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/hr/retirements` | Staff reaching the retirement age in the coming months (?months=12&ministry=&unit=) <br><small>query: `ministry`, `months`, `unit`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/leavers` | Leavers on line during the retention period (?archived=1 for those archived) <br><small>query: `archived`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/print/{doc}` | HR documents (PDF): statement, notice, attestation, or a case's certificate, order or decree (?id=&form=) <br><small>query: `lang`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/positions/{id}/abolish` | Abolish a vacant position (history kept) | HR officer |
 | `GET` | `/api/hr/ceilings` | Manpower ceilings by ministry and year, with positions held <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/ceilings` | Set a ministry's manpower ceiling for a year | HR officer |

@@ -290,40 +290,52 @@ export const RECORD_FIELDS = Object.keys(FIELDS);
 /** Changes to a staff record by HR, with a reason; each field's old and new value is kept. */
 export async function updateRecord(u: AuthUser, no: string, x: { changes?: Record<string, any>; reason?: string }) {
   mustHr(u);
-  const ch = x?.changes ?? {};
-  if (!Object.keys(ch).length) throw badRequest("hr.no_change");
-  if (!text(x.reason, 10)) throw badRequest("hr.reason_required");
+  checkChanges(x?.changes, x?.reason);
+  return tx(async c => {
+    const e = (await c.query("SELECT ministry_id FROM payroll_employees WHERE employee_no = $1", [no])).rows[0];
+    if (!e) throw notFound();
+    const m = scopeOf(u);
+    if (m && e.ministry_id !== m) throw forbidden();
+    return applyRecordChanges(c, u.username, no, x.changes!, x.reason!);
+  });
+}
+
+/** Checks the fields and values of a change to a staff record (also used by corrections). */
+export function checkChanges(ch: Record<string, any> | undefined, reason: string | undefined) {
+  if (!ch || !Object.keys(ch).length) throw badRequest("hr.no_change");
+  if (!text(reason, 10)) throw badRequest("hr.reason_required");
   for (const [k, v] of Object.entries(ch)) {
     const f = FIELDS[k];
     if (!f) throw badRequest("hr.unknown_field", { field: k });
     if (v !== null && v !== "" && f.check && !f.check(v)) throw badRequest("hr.invalid_value", { field: k });
   }
-  return tx(async c => {
-    const e = (await c.query("SELECT * FROM payroll_employees WHERE employee_no = $1 FOR UPDATE", [no])).rows[0];
-    if (!e) throw notFound();
-    const m = scopeOf(u);
-    if (m && e.ministry_id !== m) throw forbidden();
-    for (const k of ["lineManager", "operationalManager"]) {
-      if (!ch[k]) continue;
-      if (ch[k] === no) throw badRequest("hr.self_manager");
-      if (!(await c.query("SELECT 1 FROM payroll_employees WHERE employee_no = $1 AND active", [ch[k]])).rows[0]) throw badRequest("hr.unknown_employee");
-    }
-    if (ch.statusCode && !(await c.query("SELECT 1 FROM hr_status_codes WHERE code = $1", [ch.statusCode])).rows[0]) throw badRequest("hr.unknown_status");
-    if (ch.employmentType === "CONTRACT" && !ch.contractEnd && !e.contract_end) throw badRequest("hr.contract_end_required");
-    const changed: string[] = [];
-    for (const [k, v] of Object.entries(ch)) {
-      const col = FIELDS[k].col;
-      const old = e[col] instanceof Date ? e[col].toISOString().slice(0, 10) : e[col] == null ? null : String(e[col]);
-      const nv = v === "" || v === null ? null : String(v);
-      if (old === nv) continue;
-      await c.query(`UPDATE payroll_employees SET ${col} = $2 WHERE employee_no = $1`, [no, nv]);
-      await c.query("INSERT INTO hr_record_changes (employee_no, field, old_value, new_value, reason, changed_by) VALUES ($1,$2,$3,$4,$5,$6)", [no, k, old, nv, x.reason!.trim(), u.username]);
-      changed.push(k);
-    }
-    if (!changed.length) throw badRequest("hr.no_change");
-    await audit(c, { actor: u.username, action: "hr.record_change", entity: "employee", entityId: no, data: { fields: changed, reason: x.reason } });
-    return { changed };
-  });
+}
+
+/** Applies checked changes inside a transaction, keeping each old and new value with the reason. */
+export async function applyRecordChanges(c: Db, actor: string, no: string, ch: Record<string, any>, reason: string) {
+  checkChanges(ch, reason);
+  const e = (await c.query("SELECT * FROM payroll_employees WHERE employee_no = $1 FOR UPDATE", [no])).rows[0];
+  if (!e) throw notFound();
+  for (const k of ["lineManager", "operationalManager"]) {
+    if (!ch[k]) continue;
+    if (ch[k] === no) throw badRequest("hr.self_manager");
+    if (!(await c.query("SELECT 1 FROM payroll_employees WHERE employee_no = $1 AND active", [ch[k]])).rows[0]) throw badRequest("hr.unknown_employee");
+  }
+  if (ch.statusCode && !(await c.query("SELECT 1 FROM hr_status_codes WHERE code = $1", [ch.statusCode])).rows[0]) throw badRequest("hr.unknown_status");
+  if (ch.employmentType === "CONTRACT" && !ch.contractEnd && !e.contract_end) throw badRequest("hr.contract_end_required");
+  const changed: string[] = [];
+  for (const [k, v] of Object.entries(ch)) {
+    const col = FIELDS[k].col;
+    const old = e[col] instanceof Date ? e[col].toISOString().slice(0, 10) : e[col] == null ? null : String(e[col]);
+    const nv = v === "" || v === null ? null : String(v);
+    if (old === nv) continue;
+    await c.query(`UPDATE payroll_employees SET ${col} = $2 WHERE employee_no = $1`, [no, nv]);
+    await c.query("INSERT INTO hr_record_changes (employee_no, field, old_value, new_value, reason, changed_by) VALUES ($1,$2,$3,$4,$5,$6)", [no, k, old, nv, reason.trim(), actor]);
+    changed.push(k);
+  }
+  if (!changed.length) throw badRequest("hr.no_change");
+  await audit(c, { actor, action: "hr.record_change", entity: "employee", entityId: no, data: { fields: changed, reason } });
+  return { changed };
 }
 
 export async function record(u: AuthUser, no: string) {

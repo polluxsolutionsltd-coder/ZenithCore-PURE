@@ -7,8 +7,9 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { Jobs, Listings, Organisation, StaffRecord, Workforce } from "./HROrg";
+import { Cases, Retirements } from "./HRCases";
 
-const TABS = ["actions", "establishment", "employees", "leave", "organisation", "jobs", "workforce", "reports"] as const;
+const TABS = ["actions", "cases", "retirements", "establishment", "employees", "leave", "organisation", "jobs", "workforce", "reports"] as const;
 const KINDS = ["HIRE", "PROMOTION", "TRANSFER", "EXIT"] as const;
 const tone = (s: string) => s === "APPROVED" ? "ok" : s === "REJECTED" ? "bad" : "warn";
 const person = (lang: string, e: any) => (lang === "ar" ? e.full_name_ar : e.full_name_en) || e.full_name_ar || e.full_name_en || "";
@@ -27,6 +28,8 @@ export function HRPage({ role, orgId }: { role: string; orgId?: string }) {
       {tab === "establishment" && <Establishment role={role} />}
       {tab === "employees" && <Employees role={role} />}
       {tab === "leave" && <Leave role={role} />}
+      {tab === "cases" && <Cases role={role} orgId={orgId} />}
+      {tab === "retirements" && <Retirements />}
       {tab === "organisation" && <Organisation role={role} orgId={orgId} />}
       {tab === "jobs" && <Jobs role={role} orgId={orgId} />}
       {tab === "workforce" && <Workforce />}

@@ -22,6 +22,7 @@ import { consistencyCheck } from "./payroll.checks.js";
 import { computePay, round2, TaxRule } from "./payroll.engine.js";
 import { elementsOn, payrollRule } from "./payroll.service.js";
 import { paidInPeriod } from "./payroll.setup.js";
+import { runCaseAlerts } from "../hr/hr.cases.js";
 
 const VIEWERS = ["HR_OFFICER", "ADMIN", "AUDITOR", "TREASURY_HQ", "MINISTRY_APPROVER"];
 const ANALYSTS = [...VIEWERS, "BUDGET_DIRECTOR"];
@@ -201,7 +202,7 @@ export async function runHrAlerts(c: Db = db()) {
 }
 let timer: NodeJS.Timeout | null = null;
 export function startHrAlerts(log: (m: string) => void = console.warn) {
-  const run = () => runHrAlerts().catch(e => log(`hr alerts: ${e?.message ?? e}`));
+  const run = () => runHrAlerts().then(() => runCaseAlerts()).catch(e => log(`hr alerts: ${e?.message ?? e}`));
   run();
   timer = setInterval(run, 6 * 3600e3);
   timer.unref();

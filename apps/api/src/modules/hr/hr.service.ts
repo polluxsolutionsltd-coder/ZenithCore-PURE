@@ -254,7 +254,7 @@ export async function listActions(u: AuthUser) {
 
 /* ---------------- Leave ---------------- */
 
-async function leaveBalance(c: Db, no: string, year = new Date().getFullYear()) {
+export async function leaveBalance(c: Db, no: string, year = new Date().getFullYear()) {
   const rule = await leaveRule(c);
   if (!rule) return [];
   const used = (await c.query(

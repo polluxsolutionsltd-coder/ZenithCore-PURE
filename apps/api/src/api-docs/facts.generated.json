@@ -780,6 +780,79 @@
    "query": [],
    "csv": false
   },
+  "GET /api/hr/cases": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "employeeNo",
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/cases": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/cases/:id": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/cases/:id/step": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/retirements": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "ministry",
+    "months",
+    "unit"
+   ],
+   "csv": false
+  },
+  "GET /api/hr/leavers": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "archived"
+   ],
+   "csv": false
+  },
+  "GET /api/hr/print/:doc": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "lang"
+   ],
+   "csv": false
+  },
   "POST /api/hr/positions/:id/abolish": {
    "who": [
     "HR_OFFICER"
