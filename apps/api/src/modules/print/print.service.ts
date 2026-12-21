@@ -53,7 +53,7 @@ const iban = (s: string) => String(s ?? "").replace(/\s+/g, "").replace(/(.{4})/
 const st = (s: string, lang: Lang) => pick(STATUS, s, lang);
 
 /* ---------- the forms ---------- */
-interface Built {
+export interface Built {
   objectId: string; ref: string; date: string | Date; issuer: string[];
   facts: Record<string, unknown>; stamp?: string;
   body: (f: Form) => void;
@@ -291,16 +291,26 @@ export async function printForm(u: AuthUser, form: string, id: string, langIn: s
   if (!(FORMS as readonly string[]).includes(form)) throw notFound();
   const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === langIn) ?? "ar";
   const b = await builders[form as FormName](u, id, lang);
+  const other: Lang = lang === "ar" ? "en" : "ar";
+  return renderAndLog(u, form, b, lang, base, label(lang, TITLE[form as FormName]), label(other, TITLE[form as FormName]));
+}
+
+/**
+ * Renders a built form or report and logs the print: copy number, verification code and QR,
+ * printed-by footer, demonstration watermark. Used by the official forms and by the printed
+ * reports (payroll register, rejection report, consistency check…).
+ */
+export async function renderAndLog(u: AuthUser, form: string, b: Built, langIn: string, base: string, title: string, subtitle?: string) {
+  const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === langIn) ?? "ar";
   const fingerprint = sha(canonical(b.facts));
   const code = verifyCode(form, b.ref, fingerprint);
-  const other: Lang = lang === "ar" ? "en" : "ar";
   return tx(async c => {
     // one print number at a time per record
     await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`print:${form}:${b.objectId}`]);
     const copyNo = Number((await c.query("SELECT COALESCE(MAX(copy_no), 0) + 1 AS n FROM print_log WHERE form = $1 AND object_id = $2", [form, b.objectId])).rows[0].n);
     const printer = (await c.query("SELECT username, full_name_ar, full_name_en FROM users WHERE id = $1", [u.id])).rows[0];
     const meta: FormMeta = {
-      lang, title: label(lang, TITLE[form as FormName]), subtitle: label(other, TITLE[form as FormName]),
+      lang, title, subtitle,
       issuer: b.issuer.filter(Boolean), ref: b.ref, date: when(b.date, lang, false),
       copy: { no: copyNo, label: copyNo === 1 ? label(lang, "original") : label(lang, "copy", { n: copyNo }) },
       labels: { no: label(lang, "no"), date: label(lang, "date") },

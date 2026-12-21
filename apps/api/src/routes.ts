@@ -24,6 +24,8 @@ import { approveRun, calculateRun, confirmCashPaid, earningsStatement, getRun, l
 import { addStation, decideCase, employeeBiometrics, ingestEnrolment, ingestVerification, listCases, listStations, overview as biometricOverview, recentActivity as biometricActivity, recordManual, setStationActive } from "./modules/biometrics/biometrics.service.js";
 import { simulateStation } from "./modules/biometrics/station.sim.js";
 import * as pensions from "./modules/pensions/pensions.service.js";
+import * as payMore from "./modules/payroll/payroll.more.js";
+import { printPayrollReport } from "./modules/payroll/payroll.print.js";
 import * as hrOrg from "./modules/hr/hr.org.js";
 import * as debtReg from "./modules/debt/debt.register.js";
 import * as debt from "./modules/debt/debt.service.js";
@@ -188,6 +190,9 @@ export function buildRoutes(): Router {
   r.post("/api/hr/actions", ctx => submitAction(ctx.user!, ctx.body));
   r.post("/api/hr/actions/:id/decision", ctx => decideAction(ctx.user!, id(ctx.params.id), ctx.body));
   // HR stage 1: organisation, jobs and skills, staff record, documents, workforce
+  r.post("/api/hr/positions/:id/abolish", ctx => hrOrg.abolishPosition(ctx.user!, ctx.params.id, ctx.body));
+  r.get("/api/hr/ceilings", ctx => hrOrg.ceilings(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+  r.post("/api/hr/ceilings", ctx => hrOrg.setCeiling(ctx.user!, ctx.body));
   r.get("/api/hr/units", ctx => hrOrg.listUnits(ctx.user!));
   r.post("/api/hr/units", ctx => hrOrg.saveUnit(ctx.user!, ctx.body));
   r.get("/api/hr/job-families", ctx => hrOrg.listFamilies(ctx.user!));
@@ -600,6 +605,45 @@ export function buildRoutes(): Router {
   r.get("/api/payroll/calendar", ctx => payrollCalendar(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
   r.post("/api/payroll/calendar/:period", ctx => setCalendar(ctx.user!, ctx.params.period, ctx.body));
   r.get("/api/payroll/channels", ctx => payrollChannels(ctx.user!));
+  // payroll, stage 2
+  const qlist = (ctx: any, k: string) => String(ctx.query.get(k) ?? "").split(",").map((x: string) => x.trim()).filter(Boolean);
+  const csv = (ctx: any, name: string) => (rows: any[]) => maybeCsv(ctx, rows, name, rows.length ? Object.keys(rows[0]) : ["empty"]);
+  r.get("/api/payroll/reference", ctx => payMore.reference(ctx.user!));
+  r.post("/api/payroll/centres", ctx => payMore.saveCentre(ctx.user!, ctx.body));
+  r.post("/api/payroll/leave-types", ctx => payMore.saveLeaveType(ctx.user!, ctx.body));
+  r.post("/api/payroll/calendar/:period/runs", ctx => payMore.setRunsAllowed(ctx.user!, ctx.params.period, ctx.body));
+  r.get("/api/payroll/consistency", ctx => payMore.checkConsistency(ctx.user!, { ministryId: ctx.query.get("ministryId") ?? undefined, period: ctx.query.get("period") ?? undefined, units: qlist(ctx, "units"), employees: qlist(ctx, "employees") }));
+  r.get("/api/payroll/changes", async ctx => { const res = await payMore.changesSince(ctx.user!, { ministryId: ctx.query.get("ministryId") ?? undefined, since: ctx.query.get("since") ?? undefined });
+    return ctx.query.get("format") === "csv" ? csv(ctx, "payroll-changes")(res.changes) : res; });
+  r.get("/api/payroll/alerts/contract-end", ctx => payMore.contractEndAlerts(ctx.user!).then(csv(ctx, "contract-ends")));
+  r.get("/api/payroll/variation-batches", ctx => payMore.listBatches(ctx.user!));
+  r.post("/api/payroll/variation-batches", ctx => payMore.createBatch(ctx.user!, ctx.body));
+  r.post("/api/payroll/variation-batches/:id/decision", ctx => payMore.decideBatch(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/payroll/reports/pay-by-period", ctx => payMore.byPeriod(ctx.user!, "EARNING", { from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined, ministries: qlist(ctx, "ministries") }).then(csv(ctx, "pay-by-period")));
+  r.get("/api/payroll/reports/deductions-by-period", ctx => payMore.byPeriod(ctx.user!, "DEDUCTION", { from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined, ministries: qlist(ctx, "ministries") }).then(csv(ctx, "deductions-by-period")));
+  r.get("/api/payroll/reports/centres", ctx => payMore.centresListing(ctx.user!).then(csv(ctx, "disbursement-centres")));
+  r.get("/api/payroll/reports/cost-codes", ctx => payMore.costCodes(ctx.user!, { year: ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined, ministries: qlist(ctx, "ministries") }).then(csv(ctx, "cost-codes")));
+  r.get("/api/payroll/runs/:id/variance", ctx => payMore.variance(ctx.user!, id(ctx.params.id)));
+  r.get("/api/payroll/analysis/wage-bill", async ctx => { const res = await payMore.wageBill(ctx.user!, { from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined, groupBy: ctx.query.get("groupBy") ?? undefined,
+    ministry: ctx.query.get("ministry") ?? undefined, unit: ctx.query.get("unit") ?? undefined, category: ctx.query.get("category") ?? undefined, employees: qlist(ctx, "employees") });
+    return ctx.query.get("format") === "csv" ? csv(ctx, "wage-bill")(res.rows) : res; });
+  r.get("/api/payroll/models", ctx => payMore.listModels(ctx.user!));
+  r.post("/api/payroll/models", ctx => payMore.saveModel(ctx.user!, ctx.body));
+  r.post("/api/payroll/models/:code/apply", ctx => payMore.applyModel(ctx.user!, ctx.params.code, ctx.body));
+  r.get("/api/payroll/simulations", ctx => payMore.listSimulations(ctx.user!));
+  r.post("/api/payroll/simulations", ctx => payMore.simulate(ctx.user!, ctx.body));
+  r.get("/api/payroll/simulations/compare", ctx => payMore.compareSimulations(ctx.user!, qlist(ctx, "ids").map(Number)));
+  r.get("/api/payroll/increases", ctx => payMore.listIncreases(ctx.user!));
+  r.post("/api/payroll/increases", ctx => payMore.createIncrease(ctx.user!, ctx.body));
+  r.post("/api/payroll/increases/:id/step", ctx => payMore.stepIncrease(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/payroll/print/:report", async ctx => {
+    const proto = process.env.TRUST_PROXY === "1" ? String(ctx.req.headers["x-forwarded-proto"] ?? "http").split(",")[0] : "http";
+    const base = process.env.PUBLIC_URL ?? `${proto}://${ctx.req.headers.host ?? "localhost"}`;
+    const { pdf, filename, code, copyNo } = await printPayrollReport(ctx.user!, ctx.params.report, ctx.query, ctx.query.get("lang") ?? "ar", base);
+    ctx.res.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length, "content-disposition": `inline; filename="${filename}"`, "cache-control": "no-store",
+      "x-zc-verify-code": code, "x-zc-copy": String(copyNo) });
+    ctx.res.end(pdf);
+  });
 
   // D5 – operations
   r.get("/api/health/deep", async ctx => {

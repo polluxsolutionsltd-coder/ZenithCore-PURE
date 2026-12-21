@@ -40,7 +40,7 @@ await shot("pay-elements-en");
 // 2. A variation entered by Health HR, approved by the ministry
 await login("hr.health", "en");
 await go("/payroll");
-await page.getByRole("tab", { name: "Variations" }).click();
+await page.getByRole("tab", { name: "Variations", exact: true }).click();
 const form = page.getByTestId("new-variation");
 await form.getByRole("textbox", { name: "Employee", exact: true }).fill("EMP-00003");
 await form.getByLabel("Month").fill(PERIOD);

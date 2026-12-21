@@ -259,7 +259,7 @@ async function seedRevenue(c: any, demo: boolean) {
   const period = d.toISOString().slice(0, 7);
   for (const ministry of ["MIN-0203", "MIN-0410"]) {
     const emps = (await c.query(
-      `SELECT p.employee_no, p.monthly_net, (m.status = 'ACTIVE' AND m.ministry_id = p.ministry_id) AS ok,
+      `SELECT p.employee_no, p.monthly_net, p.monthly_gross, (m.status = 'ACTIVE' AND m.ministry_id = p.ministry_id) AS ok,
               CASE WHEN m.national_id IS NULL THEN 'NOT_IN_REGISTRY' WHEN m.status <> 'ACTIVE' THEN 'NOT_ACTIVE_IN_REGISTRY' WHEN m.ministry_id <> p.ministry_id THEN 'DIFFERENT_MINISTRY' END AS why
          FROM payroll_employees p LEFT JOIN moad_registry m ON m.national_id = p.national_id WHERE p.ministry_id = $1`, [ministry])).rows;
     const inc = emps.filter((e: any) => e.ok);
@@ -267,7 +267,9 @@ async function seedRevenue(c: any, demo: boolean) {
       `INSERT INTO payroll_runs (period, ministry_id, status, employees, excluded, total_net, created_by, approved_by, approved_at)
        VALUES ($1,$2,'APPROVED',$3,$4,$5,'seed','seed',now()) RETURNING id`,
       [period, ministry, inc.length, emps.length - inc.length, inc.reduce((s: number, e: any) => s + Number(e.monthly_net), 0)])).rows[0];
-    for (const e of emps) await c.query("INSERT INTO payroll_run_lines (run_id, employee_no, net, included, exclusion) VALUES ($1,$2,$3,$4,$5)", [run.id, e.employee_no, e.monthly_net, !!e.ok, e.ok ? null : e.why]);
+    // history as migrated from the old system: gross, net and the difference as deductions (no element detail)
+    for (const e of emps) await c.query("INSERT INTO payroll_run_lines (run_id, employee_no, basic, gross, deductions, tax, net, employer, included, exclusion) VALUES ($1,$2,$3,$3,$4,0,$5,0,$6,$7)",
+      [run.id, e.employee_no, e.monthly_gross, Math.max(0, Number(e.monthly_gross) - Number(e.monthly_net)), e.monthly_net, !!e.ok, e.ok ? null : e.why]);
   }
 }
 
@@ -321,6 +323,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedRevenueManagement(c, year, demo);
   await seedDebt(c, year, demo);
   await seedHrOrganisation(c, year, demo);
+  await seedPayrollStage2(c, year, demo);
 }
 
 /**
@@ -450,11 +453,16 @@ async function seedPayroll(c: any, year: number, demo: boolean) {
   }
   await c.query("UPDATE payroll_employees SET spending_unit_id = CASE ministry_id WHEN 'MIN-0203' THEN 'SU-0203-01' WHEN 'MIN-0410' THEN 'SU-0410-05' END");
   if (!demo) return;
+  // disbursement centres where paymasters pay in cash, each under a treasury office (governorates added later)
+  for (const d of [
+    ["DC-DAM-HLT", "Damascus Health Directorate – pay office", "مديرية صحة دمشق – مكتب الصرف", "Direction de la santé de Damas – bureau de paie", "Damascus, Al-Mujtahid Street (sample address)", "RTO-DAM", "Paymaster: Samir Haddad (sample)"],
+    ["DC-ALE-EDU", "Aleppo Education Directorate – pay office", "مديرية تربية حلب – مكتب الصرف", "Direction de l’éducation d’Alep – bureau de paie", "Aleppo, Al-Aziziyeh (sample address)", "RTO-ALE", "Paymaster: Rana Kayali (sample)"],
+  ]) await c.query("INSERT INTO payroll_disbursement_centres (code, name_en, name_ar, name_fr, address, treasury_office, paymaster, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'seed')", d);
   const emps = (await c.query("SELECT employee_no FROM payroll_employees ORDER BY employee_no")).rows;
   for (const [k, e] of emps.entries()) {
     const i = k + 1;
     if (i % 7 === 0) await c.query("UPDATE payroll_employees SET pay_method = 'CASH', disbursement_centre = $2 WHERE employee_no = $1",
-      [e.employee_no, i % 2 ? "Damascus Health Directorate – pay office" : "Aleppo Education Directorate – pay office"]);
+      [e.employee_no, i % 2 ? "DC-DAM-HLT" : "DC-ALE-EDU"]);
     else if (i % 5 === 0) await c.query("UPDATE payroll_employees SET pay_method = 'WALLET', pay_channel = 'SHAMCASH', account_no = $2 WHERE employee_no = $1", [e.employee_no, `0944${String(100000 + i * 37).slice(-6)}`]);
     else await c.query("UPDATE payroll_employees SET pay_method = 'BANK', pay_channel = $2, account_no = $3 WHERE employee_no = $1",
       [e.employee_no, i % 2 ? "CBOS" : "REB", makeIban("SY", `${i % 2 ? "001" : "002"}0000000${String(700000000000 + i).slice(-12)}`)]);
@@ -960,4 +968,26 @@ async function seedHrOrganisation(c: any, year: number, demo: boolean) {
     [crypto.createHash("sha256").update(jpg).digest("hex")])).rows[0];
   await c.query("SELECT setval('hr_document_seq', 1)");
   await c.query("INSERT INTO hr_document_pages (document_id, page_no, jpeg_b64) VALUES ($1,1,$2)", [d.id, jpg.toString("base64")]);
+}
+
+/**
+ * Payroll, stage 2: leave codes, disbursement centres' governorates, manpower ceilings, a
+ * sample compensation model and a sample member of staff paid from a chargeable services account.
+ */
+async function seedPayrollStage2(c: any, year: number, demo: boolean) {
+  for (const t of [
+    ["ANNUAL", "Annual leave", "إجازة سنوية", "Congé annuel", true], ["SICK", "Sick leave", "إجازة مرضية", "Congé de maladie", true],
+    ["MATERNITY", "Maternity leave", "إجازة أمومة", "Congé de maternité", true], ["UNPAID", "Unpaid leave", "إجازة بلا أجر", "Congé sans solde", false],
+  ]) await c.query("INSERT INTO hr_leave_types (code, name_en, name_ar, name_fr, paid) VALUES ($1,$2,$3,$4,$5)", t);
+  await c.query("UPDATE payroll_disbursement_centres SET governorate = CASE treasury_office WHEN 'RTO-DAM' THEN 'DAM' WHEN 'RTO-ALE' THEN 'ALE' END WHERE governorate IS NULL");
+  for (const m of (await c.query("SELECT ministry_id, COUNT(*)::int AS n FROM hr_positions WHERE active GROUP BY ministry_id")).rows)
+    await c.query("INSERT INTO hr_manpower_ceilings (ministry_id, year, ceiling, reference, set_by) VALUES ($1,$2,$3,'SAMPLE ceiling – budget law to confirm','seed')", [m.ministry_id, year, m.n + 5]);
+  if (!demo) return;
+  // SAMPLE salaries inside their grade's range, except one left above it for the consistency check to report
+  await c.query(`UPDATE payroll_employees e SET monthly_gross = LEAST(GREATEST(e.monthly_gross, g.min_gross), g.max_gross)
+                   FROM hr_grades g WHERE g.code = e.grade AND e.employee_no <> 'EMP-00020'`);
+  await c.query("INSERT INTO pay_models (code, name_en, name_ar, name_fr, description, created_by) VALUES ('REMOTE-SCHOOL','Teacher in a remote school (sample)','مدرّس في مدرسة نائية (مثال)','Enseignant en école éloignée (exemple)','Remote-area allowance and union dues','seed')");
+  await c.query("INSERT INTO pay_model_elements (model, element, rate) VALUES ('REMOTE-SCHOOL','REMOTE',0.10)");
+  await c.query("INSERT INTO pay_model_elements (model, element) VALUES ('REMOTE-SCHOOL','UNION')");
+  await c.query("UPDATE payroll_employees SET chargeable_services = TRUE WHERE employee_no = (SELECT MIN(employee_no) FROM payroll_employees WHERE pay_method = 'CASH' AND ministry_id = 'MIN-0203')");
 }

@@ -137,12 +137,18 @@ function Establishment({ role }: { role: string }) {
   const mins = useAsync(() => role === "HR_OFFICER" ? get<any[]>("/api/hr/positions").then(p => [...new Map(p.map(x => [x.ministry_id, { id: x.ministry_id, name_en: x.ministry_en, name_ar: x.ministry_ar, name_fr: x.ministry_fr }])).values()]) : Promise.resolve([]), [role]);
   const [f, setF] = useState({ ministryId: "", titleAr: "", titleEn: "", titleFr: "", grade: "" });
   const [error, setError] = useState<any>(null);
-  const add = async (e: React.FormEvent) => { e.preventDefault(); setError(null); try { await post("/api/hr/positions", f); setF({ ...f, titleAr: "", titleEn: "", titleFr: "" }); pos.reload(); } catch (err) { setError(err); } };
+  const add = async (e: React.FormEvent) => { e.preventDefault(); setError(null); try { await post("/api/hr/positions", f); setF({ ...f, titleAr: "", titleEn: "", titleFr: "" }); pos.reload(); ceil.reload(); } catch (err) { setError(err); } };
+  const ceil = useAsync(() => get<any[]>("/api/hr/ceilings"), []);
+  const [why, setWhy] = useState("");
+  const abolish = async (id: string) => { setError(null); try { await post(`/api/hr/positions/${id}/abolish`, { reason: why }); setWhy(""); pos.reload(); ceil.reload(); } catch (err) { setError(err); } };
+  const mof = role === "HR_OFFICER" && (mins.data ?? []).length > 1;
   const rows = pos.data ?? [];
   const vac = rows.filter(p => p.vacant).length;
   return (
     <div className="stack">
       {!pos.data ? <Loading /> : <div className="note small">{t("hr.establishment_summary", { total: String(rows.length), filled: String(rows.length - vac), vacant: String(vac) })}</div>}
+      {ceil.data && <div className="small" data-testid="ceilings">{ceil.data.map(c => t("hr.ceiling_line", { ministry: name(c), positions: String(c.positions), ceiling: c.ceiling ?? "—" })).join(" · ")}</div>}
+      <ErrorNote error={error} />
       {role === "HR_OFFICER" && (
         <form className="panel form" onSubmit={add}>
           <div className="eyebrow">{t("hr.new_position")}</div>
@@ -153,15 +159,16 @@ function Establishment({ role }: { role: string }) {
             <Field label={t("hr.title_en")}><input required value={f.titleEn} onChange={e => setF({ ...f, titleEn: e.target.value })} /></Field>
             <Field label={t("hr.title_fr")}><input required value={f.titleFr} onChange={e => setF({ ...f, titleFr: e.target.value })} /></Field>
           </div>
-          <ErrorNote error={error} />
           <div className="ctrl"><button className="btn primary">{t("common.save")}</button></div>
         </form>
       )}
-      <div className="tbl"><table data-testid="positions">
-        <thead><tr><th>{t("hr.position")}</th><th>{t("hr.position_title")}</th><th>{t("bp.ministry")}</th><th>{t("hr.grade")}</th><th>{t("hr.holder")}</th></tr></thead>
+      {mof && <Field label={t("hr.abolish_reason")}><input value={why} onChange={e => setWhy(e.target.value)} /></Field>}
+      <div className="tbl" tabIndex={0} role="region" aria-label={t("hr.tab_establishment")}><table data-testid="positions">
+        <thead><tr><th>{t("hr.position")}</th><th>{t("hr.position_title")}</th><th>{t("bp.ministry")}</th><th>{t("hr.grade")}</th><th>{t("hr.holder")}</th>{mof && <th>{t("hr.abolish")}</th>}</tr></thead>
         <tbody>{rows.map(p => (
           <tr key={p.id}><td className="mono">{p.id}</td><td>{name(p, "title_")}</td><td>{name({ name_en: p.ministry_en, name_ar: p.ministry_ar, name_fr: p.ministry_fr })}</td><td>{p.grade}</td>
-            <td>{p.unfunded ? <span className="chip bad">{t("hro.ps_UNFUNDED")}</span> : p.vacant ? <span className="chip warn">{t("hr.vacant")}</span> : <><span className="mono">{p.employee_no}</span> {person(lang, p)}</>}</td></tr>
+            <td>{p.unfunded ? <span className="chip bad">{t("hro.ps_UNFUNDED")}</span> : p.vacant ? <span className="chip warn">{t("hr.vacant")}</span> : <><span className="mono">{p.employee_no}</span> {person(lang, p)}</>}</td>
+            {mof && <td>{!p.employee_no && <button className="btn small" onClick={() => abolish(p.id)}>{t("hr.abolish")}</button>}</td>}</tr>
         ))}</tbody>
       </table></div>
     </div>

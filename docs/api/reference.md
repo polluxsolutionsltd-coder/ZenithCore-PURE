@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-372 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+401 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -294,6 +294,9 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/actions` | Personnel actions (appointments, promotions, transfers, exits) | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/actions` | Propose a personnel action | HR officer |
 | `POST` | `/api/hr/actions/{id}/decision` | Approve or reject a personnel action | Ministry approver |
+| `POST` | `/api/hr/positions/{id}/abolish` | Abolish a vacant position (history kept) | HR officer |
+| `GET` | `/api/hr/ceilings` | Manpower ceilings by ministry and year, with positions held <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/ceilings` | Set a ministry's manpower ceiling for a year | HR officer |
 | `GET` | `/api/hr/units` | Organisation structure: institutions, ministries, directorates, departments, sections, units | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/units` | Create or change an organisational unit (Ministry of Finance HR) | HR officer |
 | `GET` | `/api/hr/job-families` | Job families | Administrator, Auditor, HR officer, Ministry approver |
@@ -305,7 +308,7 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/skills` | Skills repository | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/skills` | Create or change a skill | HR officer |
 | `GET` | `/api/hr/skills/search` | Staff holding given skills at a level or above (?skills=A,B&level=2) | Administrator, Auditor, HR officer, Ministry approver |
-| `POST` | `/api/hr/positions/{id}` | Change a position: job, unit, category, funding, location | HR officer |
+| `POST` | `/api/hr/positions/{id}` | Change or reclassify a position: job, unit, category, grade, designation, funding, location | HR officer |
 | `GET` | `/api/hr/positions/{id}/history` | Who held a position and when | Administrator, Auditor, HR officer, Ministry approver |
 | `GET` | `/api/hr/status-codes` | Employee status codes | Administrator, Auditor, HR officer, Ministry approver |
 | `GET` | `/api/hr/employees/{no}/record` | The full staff record: personal data, managers, skills, experience, documents, positions, history | Administrator, Auditor, HR officer, Ministry approver |
@@ -330,7 +333,7 @@ Payroll runs, pay elements, variations, calendar, transfers and reports.
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
 | `GET` | `/api/payroll/runs` | Payroll runs | Administrator, Auditor, HR officer, Treasury HQ |
-| `POST` | `/api/payroll/runs` | Calculate a payroll run | Administrator, HR officer |
+| `POST` | `/api/payroll/runs` | Calculate a payroll run: run number of the month, for the whole ministry, spending units or chosen employees; the consistency check runs first | Administrator, HR officer |
 | `GET` | `/api/payroll/runs/{id}` | A payroll run with its lines, totals by element and transfers | Administrator, Auditor, HR officer, Treasury HQ |
 | `POST` | `/api/payroll/runs/{id}/approve` | Approve a payroll run: reserves the lines, posts to the ledger, prepares the transfers | Treasury HQ |
 | `GET` | `/api/payroll/employees` | Payroll employees <br><small>query: `limit`</small> | Administrator, Auditor, HR officer, Treasury HQ |
@@ -357,7 +360,33 @@ Payroll runs, pay elements, variations, calendar, transfers and reports.
 | `POST` | `/api/payroll/variations/{id}/decision` | Approve or reject a variation (the employee's ministry) | Ministry approver |
 | `GET` | `/api/payroll/calendar` | Payroll calendar of a year <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
 | `POST` | `/api/payroll/calendar/{period}` | Set a month's cut-off and pay date, or close it | Administrator, HR officer |
-| `GET` | `/api/payroll/channels` | Banks and wallets salaries are paid through | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/channels` | Banks and wallets salaries are paid through <br><small>query: `format`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/reference` | Payroll reference data: position controls, jobs, status codes, elements, payment methods, institutions, disbursement centres, treasury offices, leave codes, calendar, pay scales | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/centres` | Create or change a disbursement centre | Administrator, HR officer |
+| `POST` | `/api/payroll/leave-types` | Create or change a leave code | Administrator, HR officer |
+| `POST` | `/api/payroll/calendar/{period}/runs` | Allow more than one payroll run in a month | Administrator, HR officer |
+| `GET` | `/api/payroll/consistency` | Payroll data consistency check for a ministry and month (?ministryId=&period=) <br><small>query: `ministryId`, `period`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/changes` | Changes affecting pay since the last approved run (?ministryId=), reference level and per employee <br><small>query: `format`, `ministryId`, `since`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/alerts/contract-end` | Contracts ending before the next pay run, with the pro-rated last month | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/variation-batches` | Variations entered for groups of employees | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/variation-batches` | Enter a variation for a group of employees (approved together) | Administrator, HR officer |
+| `POST` | `/api/payroll/variation-batches/{id}/decision` | Approve or reject a group variation | Ministry approver |
+| `GET` | `/api/payroll/reports/pay-by-period` | Pay and allowances by pay period and institution (?from=&to=&ministries=) <br><small>query: `from`, `to`</small> | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/reports/deductions-by-period` | Deductions by pay period and institution (?from=&to=&ministries=) <br><small>query: `from`, `to`</small> | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/reports/centres` | Listing of disbursement centres | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/reports/cost-codes` | Listing of cost codes: budget lines payroll charges, releases and institutions <br><small>query: `year`</small> | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/runs/{id}/variance` | Month-on-month variance of a run against the previous approved month | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/analysis/wage-bill` | Wage-bill analysis by ministry, period, category, employment type, grade, job, gender or unit <br><small>query: `category`, `format`, `from`, `groupBy`, `ministry`, `to`, `unit`</small> | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/models` | Compensation models | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/models` | Create or change a compensation model | Administrator, HR officer |
+| `POST` | `/api/payroll/models/{code}/apply` | Assign a model's elements to the employees selected | Administrator, HR officer |
+| `GET` | `/api/payroll/simulations` | Saved payroll simulations | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/simulations` | Simulate the wage bill under assumptions (save to keep it) | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/simulations/compare` | Compare saved simulations (?ids=1,2) | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `GET` | `/api/payroll/increases` | Salary increase sessions with their steps and deadlines | Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ |
+| `POST` | `/api/payroll/increases` | Open a salary increase session | Administrator, HR officer |
+| `POST` | `/api/payroll/increases/{id}/step` | Move a salary increase session on: submit, cost, approve, apply or reject | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/payroll/print/{report}` | Printed payroll report (PDF): register, rejection, consistency, changes, earnings, paysheet <br><small>query: `lang`</small> | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
 
 ## Debt and aid
 

@@ -101,7 +101,7 @@ function App() {
   else if (route === "/users") page = <UsersPage canEdit={me.role === "ADMIN"} />;
   else if (route === "/receipts") page = <ReceiptsPage role={me.role} />;
   else if (route === "/helpdesk") page = <HelpdeskPage canAnswer={me.role === "HELPDESK"} />;
-  else if (route === "/payroll") page = <PayrollPage role={me.role} />;
+  else if (route === "/payroll") page = <PayrollPage role={me.role} orgId={me.org_id} />;
   else if (route === "/pensions") page = <PensionsPage role={me.role} />;
   else if (route === "/debt") page = <DebtPage role={me.role} />;
   else if (route === "/revenue") page = <RevenuePage role={me.role} />;

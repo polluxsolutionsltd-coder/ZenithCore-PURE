@@ -3,6 +3,7 @@ import { migrate } from "./db/migrate.js";
 import { waitForDb } from "./db/index.js";
 import { unsafeSettings } from "./lib/config.js";
 import { startContractAlerts } from "./modules/contracts/contracts.service.js";
+import { startHrAlerts } from "./modules/payroll/payroll.more.js";
 
 const port = Number(process.env.PORT ?? 8080);
 
@@ -15,3 +16,4 @@ await waitForDb({ log: m => console.warn(m) }); // the database may still be sta
 await migrate({ quiet: true });
 createServer().listen(port, () => console.log(`ZenithCore FMIS API on http://localhost:${port}`));
 startContractAlerts(); // guarantees about to lapse, overdue milestones and contracts: once a day per subject
+startHrAlerts(); // contract ends before the next pay run: once per employee and date

@@ -1,5 +1,6 @@
 /**
- * Payroll runs: monthly per ministry.
+ * Payroll runs: monthly per ministry, with further runs in the month when the calendar allows
+ * them, for the whole ministry, some spending units or chosen employees.
  *
  *  - Only staff whose MoAD record is active in the same ministry are paid (the
  *    ghost-worker control); whole-month unpaid leave also takes them off.
@@ -28,6 +29,7 @@ import { lineAvailability } from "../budget/budget.service.js";
 import { queryStatus, sendOnce, Outcome } from "../payments/cbs.client.js";
 import { startOutbound, updateOutbound } from "../integration/gateway.service.js";
 import { Assignment, computePay, ElementDef, round2, TaxRule, Variation } from "./payroll.engine.js";
+import { consistencyCheck, scopeEmployees } from "./payroll.checks.js";
 export { incomeTax } from "./payroll.engine.js";
 export type { TaxRule } from "./payroll.engine.js";
 
@@ -54,48 +56,106 @@ export async function elementsOn(c: Db, date: string): Promise<Map<string, Eleme
   } as ElementDef]));
 }
 
-export async function calculateRun(u: AuthUser, input: { period: string; ministryId: string }) {
+const daysIn = (period: string) => new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)).getUTCDate();
+const dayNo = (d: string) => Date.parse(d + "T00:00:00Z") / 864e5;
+/** Days of the period the employee is paid for: from joining (if in the month) to leaving or the end of the contract. */
+export function daysPaid(period: string, e: { hire_date?: string | null; exit_date?: string | null; contract_end?: string | null }) {
+  const first = `${period}-01`, dim = daysIn(period), last = `${period}-${String(dim).padStart(2, "0")}`;
+  const start = e.hire_date && e.hire_date > first ? e.hire_date : first;
+  const ends = [last, e.exit_date, e.contract_end].filter((x): x is string => !!x).sort();
+  const end = ends[0];
+  const n = end < start ? 0 : dayNo(end) - dayNo(start) + 1;
+  return { days: Math.min(dim, n), dim, start, end };
+}
+
+export interface RunInput { period: string; ministryId: string; runNo?: number; scope?: "MINISTRY" | "UNITS" | "EMPLOYEES"; units?: string[]; employees?: string[] }
+
+/**
+ * Calculates (or recalculates) a payroll run. The run number is the month's run: 1 is the
+ * regular run; further runs need the calendar to allow them and pay only the staff not yet paid
+ * that month. A run covers the whole ministry, some of its spending units, or chosen employees.
+ */
+export async function calculateRun(u: AuthUser, input: RunInput) {
   if (!PREPARERS.includes(u.role)) throw forbidden();
-  if (!isPeriod(input.period)) throw badRequest("payroll.invalid_period");
+  if (!isPeriod(input?.period)) throw badRequest("payroll.invalid_period");
   if (u.role === "HR_OFFICER" && u.orgId !== "MOF" && u.orgId !== input.ministryId) throw forbidden();
+  const scopeKind = input.scope ?? "MINISTRY";
+  if (!["MINISTRY", "UNITS", "EMPLOYEES"].includes(scopeKind)) throw badRequest("payroll.invalid_scope");
+  const scopeList = scopeKind === "UNITS" ? input.units : scopeKind === "EMPLOYEES" ? input.employees : null;
+  if (scopeKind !== "MINISTRY" && (!Array.isArray(scopeList) || !scopeList.length || scopeList.length > 50000 || scopeList.some(x => typeof x !== "string"))) throw badRequest("payroll.invalid_scope");
+  if (input.runNo !== undefined && !(Number.isInteger(input.runNo) && input.runNo >= 1 && input.runNo <= 9)) throw badRequest("payroll.invalid_run_no");
   return tx(async c => {
     const m = (await c.query("SELECT id FROM orgs WHERE id = $1 AND kind = 'MINISTRY'", [input.ministryId])).rows[0];
     if (!m) throw badRequest("payroll.unknown_ministry");
-    const cal = (await c.query("SELECT status FROM payroll_calendar WHERE period = $1", [input.period])).rows[0];
+    const cal = (await c.query("SELECT status, runs_allowed FROM payroll_calendar WHERE period = $1", [input.period])).rows[0];
     if (cal?.status === "CLOSED") throw conflict("payroll.period_closed");
-    const prev = (await c.query("SELECT * FROM payroll_runs WHERE period = $1 AND ministry_id = $2 FOR UPDATE", [input.period, m.id])).rows[0];
-    if (prev?.status === "APPROVED") throw conflict("payroll.already_approved");
+    await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`payroll:${input.period}:${m.id}`]);
+    const existing = (await c.query("SELECT * FROM payroll_runs WHERE period = $1 AND ministry_id = $2 ORDER BY run_no", [input.period, m.id])).rows;
+    let runNo: number;
+    if (input.runNo !== undefined) {
+      runNo = input.runNo;
+      const same = existing.find((r: any) => r.run_no === runNo);
+      if (same?.status === "APPROVED") throw conflict("payroll.already_approved");
+      if (!same) {
+        if (runNo > Number(cal?.runs_allowed ?? 1)) throw conflict("payroll.run_not_in_calendar", { runNo, allowed: Number(cal?.runs_allowed ?? 1) });
+        for (let k = 1; k < runNo; k++) if (existing.find((r: any) => r.run_no === k)?.status !== "APPROVED") throw conflict("payroll.previous_run_pending", { runNo: k });
+      }
+    } else {
+      const pending = existing.find((r: any) => r.status === "CALCULATED");
+      if (pending) runNo = pending.run_no;
+      else if (!existing.length) runNo = 1;
+      else throw conflict("payroll.already_approved");
+    }
+    const prev = existing.find((r: any) => r.run_no === runNo);
     if (prev) {
       await c.query("DELETE FROM payroll_run_items WHERE run_id = $1", [prev.id]);
       await c.query("DELETE FROM payroll_run_lines WHERE run_id = $1", [prev.id]);
       await c.query("DELETE FROM payroll_runs WHERE id = $1", [prev.id]);
     }
+    if (scopeKind === "UNITS") {
+      const ok = (await c.query("SELECT id FROM orgs WHERE id = ANY($1::text[]) AND parent_id = $2 AND kind = 'SPENDING_UNIT'", [scopeList, m.id])).rows.length;
+      if (ok !== new Set(scopeList).size) throw badRequest("payroll.unit_not_in_ministry");
+    }
+    if (scopeKind === "EMPLOYEES") {
+      const ok = (await c.query("SELECT employee_no FROM payroll_employees WHERE employee_no = ANY($1::text[]) AND ministry_id = $2", [scopeList, m.id])).rows.length;
+      if (ok !== new Set(scopeList).size) throw badRequest("payroll.employee_not_in_ministry");
+    }
+    const scope = { kind: scopeKind, list: scopeList ?? null };
+    const consistency = await consistencyCheck(c, m.id, input.period, scope);
+    if (!consistency.ok) throw conflict("payroll.consistency_failed", { blocking: consistency.blocking, checks: [...new Set(consistency.findings.filter(f => f.severity === "BLOCKING").map(f => f.check))].join(", ") });
+    const flagged = new Map<string, string>();
+    for (const f of consistency.findings) if (f.employee_no && !flagged.has(f.employee_no)) {
+      if (f.check === "ORGANISATION_INVALID") flagged.set(f.employee_no, "INVALID_ORGANISATION");
+      if (f.check === "CENTRE_INVALID") flagged.set(f.employee_no, "INVALID_DISBURSEMENT_CENTRE");
+    }
+
     const first = `${input.period}-01`, year = Number(input.period.slice(0, 4));
     const taxRule = (await getRule("INCOME_TAX", [], first, c)) as TaxRule | null;
     const rule = await payrollRule(c, first);
     const defs = await elementsOn(c, first);
 
-    const emps = (await c.query(
-      `SELECT p.employee_no, p.monthly_gross::float8 AS basic, p.spending_unit_id, p.pay_method, p.pay_channel, p.account_no,
-              m.status AS moad_status, m.ministry_id AS moad_ministry
-         FROM payroll_employees p LEFT JOIN moad_registry m ON m.national_id = p.national_id
-        WHERE p.active AND p.paid_via_module AND p.ministry_id = $1 ORDER BY p.employee_no`, [m.id])).rows;
+    // staff already paid this month in another run are not paid again
+    const paid = new Set((await c.query(
+      `SELECT l.employee_no FROM payroll_run_lines l JOIN payroll_runs r ON r.id = l.run_id WHERE r.period = $1 AND r.ministry_id = $2 AND r.status = 'APPROVED' AND l.included`,
+      [input.period, m.id])).rows.map((r: any) => r.employee_no));
+    const emps = (await scopeEmployees(c, m.id, input.period, scope)).filter((e: any) => !paid.has(e.employee_no));
+    const nos = emps.map((e: any) => e.employee_no);
     const assigned = new Map<string, Assignment[]>();
     for (const a of (await c.query(
       `SELECT a.employee_no, a.element, a.amount::float8 AS amount, a.rate::float8 AS rate, a.total_limit::float8 AS total_limit,
               COALESCE((SELECT SUM(i.amount) FROM payroll_run_items i JOIN payroll_runs r ON r.id = i.run_id AND r.status = 'APPROVED'
                          JOIN payroll_run_lines l ON l.run_id = i.run_id AND l.employee_no = i.employee_no AND l.included
                         WHERE i.employee_no = a.employee_no AND i.element = a.element AND r.period >= a.from_period), 0)::float8 AS recovered
-         FROM employee_pay_elements a JOIN payroll_employees p ON p.employee_no = a.employee_no
-        WHERE p.ministry_id = $1 AND a.from_period <= $2 AND (a.to_period IS NULL OR a.to_period >= $2)`, [m.id, input.period])).rows) {
+         FROM employee_pay_elements a
+        WHERE a.employee_no = ANY($1::text[]) AND a.from_period <= $2 AND (a.to_period IS NULL OR a.to_period >= $2)`, [nos, input.period])).rows) {
       const list = assigned.get(a.employee_no) ?? [];
       list.push({ element: a.element, amount: a.amount, rate: a.rate, totalLimit: a.total_limit, recovered: a.recovered });
       assigned.set(a.employee_no, list);
     }
     const vars = new Map<string, Variation[]>();
     for (const v of (await c.query(
-      `SELECT v.id, v.employee_no, v.element, v.amount::float8 AS amount FROM payroll_variations v JOIN payroll_employees p ON p.employee_no = v.employee_no
-        WHERE v.period = $1 AND v.status = 'APPROVED' AND p.ministry_id = $2`, [input.period, m.id])).rows) {
+      `SELECT v.id, v.employee_no, v.element, v.amount::float8 AS amount FROM payroll_variations v
+        WHERE v.period = $1 AND v.status = 'APPROVED' AND v.employee_no = ANY($2::text[])`, [input.period, nos])).rows) {
       const list = vars.get(v.employee_no) ?? [];
       list.push({ id: v.id, element: v.element, amount: v.amount });
       vars.set(v.employee_no, list);
@@ -110,19 +170,22 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
 
     const unpaid = await onUnpaidLeave(c, input.period);
     const holds = await payHolds(c, m.id, input.period); // biometrics: duplicates, enrolment and proof of life when required
-    const lines = emps.map(e => {
-      const pay = computePay(Number(e.basic), defs, assigned.get(e.employee_no) ?? [], vars.get(e.employee_no) ?? [], taxRule);
+    const lines = emps.map((e: any) => {
+      const dp = daysPaid(input.period, e);
+      const pay = computePay(Number(e.basic), defs, assigned.get(e.employee_no) ?? [], vars.get(e.employee_no) ?? [], taxRule, dp.dim ? dp.days / dp.dim : 1);
       const charges = pay.items.filter(i => i.kind !== "DEDUCTION").map(i => {
         const economic = i.element === "BASIC" ? rule.salaryEconomic : defs.get(i.element)?.economic ?? rule.salaryEconomic;
         return { ...i, budgetLineId: lineFor(e.spending_unit_id, economic) ?? null };
       });
-      const exclusion = !e.moad_status ? "NOT_IN_REGISTRY" : e.moad_status !== "ACTIVE" ? "NOT_ACTIVE_IN_REGISTRY" : e.moad_ministry !== m.id ? "DIFFERENT_MINISTRY"
-        : holds.has(e.employee_no) ? holds.get(e.employee_no)!
+      const exclusion = !e.moad_status ? "NOT_IN_REGISTRY" : e.moad_status !== "ACTIVE" && e.active ? "NOT_ACTIVE_IN_REGISTRY" : e.moad_ministry !== m.id ? "DIFFERENT_MINISTRY"
+        : dp.days <= 0 ? (e.contract_end && e.contract_end < first ? "CONTRACT_ENDED" : "NOT_EMPLOYED_IN_PERIOD")
+        : flagged.get(e.employee_no)
+        ?? (holds.has(e.employee_no) ? holds.get(e.employee_no)!
         : unpaid.has(e.employee_no) ? "ON_UNPAID_LEAVE"
         : charges.some(ch => !ch.budgetLineId) ? "NO_BUDGET_LINE"
         : pay.net < 0 ? "NET_BELOW_ZERO"
-        : e.pay_method !== "CASH" && (!e.pay_channel || !e.account_no) ? "NO_PAY_ACCOUNT" : null;
-      return { no: e.employee_no, pay, charges, exclusion: exclusion as string | null, mainLine: charges[0]?.budgetLineId ?? null };
+        : e.pay_method !== "CASH" && (!e.pay_channel || !e.account_no) ? "NO_PAY_ACCOUNT" : null);
+      return { no: e.employee_no, pay, charges, exclusion: exclusion as string | null, mainLine: charges[0]?.budgetLineId ?? null, days: dp.days, dim: dp.dim };
     });
 
     // funds, line by line: leave out the staff of a line that cannot pay them, until every line can
@@ -149,18 +212,18 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
     };
     const fundsCheck = [...check.values()];
     const run = (await c.query(
-      `INSERT INTO payroll_runs (period, ministry_id, status, employees, excluded, total_net, total_gross, total_tax, total_earnings, total_deductions, total_employer, funds_check, tax_rule, created_by)
-       VALUES ($1,$2,'CALCULATED',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-      [input.period, m.id, included.length, lines.length - included.length, totals.total, totals.totalGross, totals.totalTax, totals.totalEarnings, totals.totalDeductions, totals.totalEmployer,
-       JSON.stringify(fundsCheck), taxRule ? JSON.stringify(taxRule) : null, u.username])).rows[0];
+      `INSERT INTO payroll_runs (period, ministry_id, run_no, scope, scope_list, consistency, status, employees, excluded, total_net, total_gross, total_tax, total_earnings, total_deductions, total_employer, funds_check, tax_rule, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'CALCULATED',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+      [input.period, m.id, runNo, scopeKind, scopeList ?? null, JSON.stringify(consistency), included.length, lines.length - included.length, totals.total, totals.totalGross, totals.totalTax,
+       totals.totalEarnings, totals.totalDeductions, totals.totalEmployer, JSON.stringify(fundsCheck), taxRule ? JSON.stringify(taxRule) : null, u.username])).rows[0];
     // in blocks: a ministry of 450,000 civil servants is a few statements per block, not one per person
     for (let i = 0; i < lines.length; i += 5000) {
       const b = lines.slice(i, i + 5000);
       await c.query(
-        `INSERT INTO payroll_run_lines (run_id, employee_no, basic, gross, taxable, tax, deductions, net, employer, included, exclusion, budget_line_id)
-         SELECT $1, * FROM unnest($2::text[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[], $8::numeric[], $9::numeric[], $10::boolean[], $11::text[], $12::text[])`,
+        `INSERT INTO payroll_run_lines (run_id, employee_no, basic, gross, taxable, tax, deductions, net, employer, included, exclusion, budget_line_id, days_paid, days_in_period)
+         SELECT $1, * FROM unnest($2::text[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[], $8::numeric[], $9::numeric[], $10::boolean[], $11::text[], $12::text[], $13::int[], $14::int[])`,
         [run.id, b.map(l => l.no), b.map(l => l.pay.basic), b.map(l => l.pay.gross), b.map(l => l.pay.taxable), b.map(l => l.pay.tax), b.map(l => l.pay.deductions),
-         b.map(l => l.pay.net), b.map(l => l.pay.employer), b.map(l => !l.exclusion), b.map(l => l.exclusion), b.map(l => l.mainLine)]);
+         b.map(l => l.pay.net), b.map(l => l.pay.employer), b.map(l => !l.exclusion), b.map(l => l.exclusion), b.map(l => l.mainLine), b.map(l => l.days), b.map(l => l.dim)]);
       const items = b.flatMap(l => l.pay.items.map(it => ({ no: l.no, ...it, line: l.charges.find(ch => ch.element === it.element && ch.kind === it.kind)?.budgetLineId ?? null })));
       await c.query(
         `INSERT INTO payroll_run_items (run_id, employee_no, element, kind, amount, budget_line_id, variation_id)
@@ -168,8 +231,9 @@ export async function calculateRun(u: AuthUser, input: { period: string; ministr
         [run.id, items.map(x => x.no), items.map(x => x.element), items.map(x => x.kind), items.map(x => x.amount), items.map(x => x.line), items.map(x => x.variationId ?? null)]);
     }
     await audit(c, { actor: u.username, action: "payroll.calculate", entity: "payroll_run", entityId: run.id,
-      data: { period: input.period, ministry: m.id, employees: included.length, excluded: lines.length - included.length, ...totals, shortLines: fundsCheck.filter(f => !f.ok).map(f => f.line) } });
-    return { id: run.id, employees: included.length, excluded: lines.length - included.length, ...totals, fundsCheck, taxRule };
+      data: { period: input.period, ministry: m.id, runNo, scope: scopeKind, scopeList, employees: included.length, excluded: lines.length - included.length, ...totals,
+              shortLines: fundsCheck.filter(f => !f.ok).map(f => f.line), consistency: { blocking: consistency.blocking, warnings: consistency.warnings } } });
+    return { id: run.id, runNo, employees: included.length, excluded: lines.length - included.length, ...totals, fundsCheck, taxRule, consistency: { ok: consistency.ok, warnings: consistency.warnings } };
   });
 }
 
@@ -191,12 +255,12 @@ export async function approveRun(u: AuthUser, id: number) {
       const a = await lineAvailability(c, n.line);
       if (round2(n.amount) > a.available) throw conflict("payroll.funds_changed", { line: n.line, required: round2(n.amount), available: a.available });
     }
-    const journal = `PRL-${r.period}-${r.ministry_id}`;
+    const journal = `PRL-${r.period}-${r.ministry_id}${r.run_no > 1 ? `-R${r.run_no}` : ""}`;
     await c.query("UPDATE payroll_runs SET status = 'APPROVED', approved_by = $2, approved_at = now(), journal = $3 WHERE id = $1", [id, u.username, journal]);
     await postRun(c, r, journal);
     const transfers = await prepareTransfers(c, r);
     await audit(c, { actor: u.username, action: "payroll.approve", entity: "payroll_run", entityId: id,
-      data: { period: r.period, ministry: r.ministry_id, total: Number(r.total_net), journal, transfers: transfers.length } });
+      data: { period: r.period, ministry: r.ministry_id, runNo: r.run_no, total: Number(r.total_net), journal, transfers: transfers.length } });
     await notify(c, { role: "TREASURY_HQ", key: "payroll.transfers_ready", params: { period: r.period, ministry: r.ministry_id, n: transfers.length } });
     return { ok: true, journal, transfers };
   });
@@ -206,7 +270,7 @@ export async function approveRun(u: AuthUser, id: number) {
 async function postRun(c: Db, r: any, journal: string) {
   const first = `${r.period}-01`;
   const rule = await payrollRule(c, first);
-  const ref = String(r.id), memo = `Payroll ${r.period} ${r.ministry_id}`;
+  const ref = String(r.id), memo = `Payroll ${r.period} ${r.ministry_id}${r.run_no > 1 ? ` run ${r.run_no}` : ""}`;
   const q = (sql: string) => c.query(sql, [r.id]);
   const debits = (await q(
     `SELECT i.budget_line_id AS line, b.economic, SUM(i.amount)::numeric AS amount
@@ -365,8 +429,9 @@ export async function transferDetail(u: AuthUser, id: number, book: Book = "payr
       WHERE l.run_id = $1 AND l.included AND l.net > 0 AND ${t.kind === "CASH" ? "p.pay_method = 'CASH'" : "p.pay_method <> 'CASH' AND p.pay_channel = $2"}
       ORDER BY p.disbursement_centre NULLS FIRST, p.pension_no`, t.kind === "CASH" ? [t.run_id] : [t.run_id, t.channel])).rows;
   if (t.kind === "NET_PAY" || t.kind === "CASH") return (await db().query(
-    `SELECT p.disbursement_centre, l.employee_no, p.full_name_ar, p.account_no, l.net::float8 AS amount, '' AS signature
-       FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no
+    `SELECT p.disbursement_centre, dc.name_ar AS centre_name, CASE WHEN p.chargeable_services THEN l.employee_no || ' *' ELSE l.employee_no END AS employee_no,
+            p.full_name_ar, p.account_no, l.net::float8 AS amount, '' AS signature
+       FROM payroll_run_lines l JOIN payroll_employees p ON p.employee_no = l.employee_no LEFT JOIN payroll_disbursement_centres dc ON dc.code = p.disbursement_centre
       WHERE l.run_id = $1 AND l.included AND l.net > 0 AND ${t.kind === "CASH" ? "p.pay_method = 'CASH'" : "p.pay_method <> 'CASH' AND p.pay_channel = $2"}
       ORDER BY p.disbursement_centre NULLS FIRST, l.employee_no`, t.kind === "CASH" ? [t.run_id] : [t.run_id, t.channel])).rows;
   return (await db().query(
@@ -378,14 +443,14 @@ export async function transferDetail(u: AuthUser, id: number, book: Book = "payr
 export async function listRuns(u: AuthUser) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   return (await db().query(
-    `SELECT r.id, r.period, r.ministry_id, r.status, r.employees, r.excluded, r.total_net::float8 AS total_net, r.total_gross::float8 AS total_gross, r.total_tax::float8 AS total_tax,
+    `SELECT r.id, r.period, r.ministry_id, r.run_no, r.scope, r.scope_list, r.status, r.employees, r.excluded, r.total_net::float8 AS total_net, r.total_gross::float8 AS total_gross, r.total_tax::float8 AS total_tax,
             r.total_deductions::float8 AS total_deductions, r.total_employer::float8 AS total_employer, r.created_by, r.created_at, r.approved_by, r.approved_at,
-            o.name_en, o.name_ar, o.name_fr FROM payroll_runs r JOIN orgs o ON o.id = r.ministry_id ORDER BY r.period DESC, r.ministry_id`)).rows;
+            o.name_en, o.name_ar, o.name_fr FROM payroll_runs r JOIN orgs o ON o.id = r.ministry_id ORDER BY r.period DESC, r.ministry_id, r.run_no DESC`)).rows;
 }
 
 const RUN_LINES_SHOWN = 500;
 const LINE_COLS = `l.employee_no, l.basic::float8 AS basic, l.gross::float8 AS gross, l.taxable::float8 AS taxable, l.tax::float8 AS tax, l.deductions::float8 AS deductions,
-  l.net::float8 AS net, l.employer::float8 AS employer, l.included, l.exclusion, l.budget_line_id, p.full_name_ar, p.biometric_enrolled`;
+  l.net::float8 AS net, l.employer::float8 AS employer, l.included, l.exclusion, l.budget_line_id, l.days_paid, l.days_in_period, p.full_name_ar, p.biometric_enrolled`;
 
 export async function getRun(u: AuthUser, id: number) {
   if (!VIEWERS.includes(u.role)) throw forbidden();

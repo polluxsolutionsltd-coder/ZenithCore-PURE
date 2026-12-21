@@ -4,6 +4,10 @@
  *
  * Order: basic salary → earnings → gross; pensionable pay; deductions (those marked
  * pre-tax reduce taxable pay) → income tax on taxable pay → net; employer contributions.
+ *
+ * `factor` pro-rates a part month (days worked ÷ days in the month: joining, leaving, end of
+ * contract): it scales the basic salary and every fixed amount; percentages follow the
+ * scaled pay. One-off variations are paid as entered.
  */
 export type Kind = "EARNING" | "DEDUCTION" | "EMPLOYER";
 export type Method = "FIXED" | "PCT_BASIC" | "PCT_GROSS" | "PCT_PENSIONABLE" | "PER_EMPLOYEE";
@@ -35,7 +39,9 @@ export function incomeTax(taxable: number, rule: TaxRule | null): number {
   return round2(tax);
 }
 
-export function computePay(basic: number, defs: Map<string, ElementDef>, assigned: Assignment[], variations: Variation[], taxRule: TaxRule | null): Pay {
+export function computePay(fullBasic: number, defs: Map<string, ElementDef>, assigned: Assignment[], variations: Variation[], taxRule: TaxRule | null, factor = 1): Pay {
+  const f = Math.min(1, Math.max(0, factor));
+  const basic = round2(fullBasic * f);
   const mine = new Map<string, Assignment>();
   for (const a of assigned) if (defs.has(a.element)) mine.set(a.element, a);
   const applicable = [...defs.values()].filter(d => d.appliesToAll || mine.has(d.code));
@@ -51,10 +57,11 @@ export function computePay(basic: number, defs: Map<string, ElementDef>, assigne
   const amountOf = (d: ElementDef) => {
     const a = mine.get(d.code);
     const rate = a?.rate ?? d.rate, fixed = a?.amount ?? d.amount;
+    const f2 = d.kind === "DEDUCTION" && a?.totalLimit ? 1 : f; // a loan instalment is recovered in full
     let v = 0;
     switch (d.method) {
-      case "FIXED": v = fixed ?? 0; break;
-      case "PER_EMPLOYEE": v = a?.amount ?? 0; break;
+      case "FIXED": v = (fixed ?? 0) * f2; break;
+      case "PER_EMPLOYEE": v = (a?.amount ?? 0) * f2; break;
       case "PCT_BASIC": v = base.basic * (rate ?? 0); break;
       case "PCT_GROSS": v = base.gross * (rate ?? 0); break;
       case "PCT_PENSIONABLE": v = base.pensionable * (rate ?? 0); break;

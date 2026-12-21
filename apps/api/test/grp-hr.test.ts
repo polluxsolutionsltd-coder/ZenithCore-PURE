@@ -7,6 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startApp } from "./helpers.js";
 import { workingDays } from "../src/modules/hr/hr.service.js";
+import { daysPaid } from "../src/modules/payroll/payroll.service.js";
 
 let app: Awaited<ReturnType<typeof startApp>>;
 before(async () => { app = await startApp(); });
@@ -47,7 +48,9 @@ test("a hire fills a vacancy only once the ministry approves; the new employee w
   const pos = (await hr.get("/api/hr/positions")).body.find((p: any) => p.id === "POS-0203-V01");
   assert.equal(pos.employee_no, d.body.employeeNo);
   const line = (await run("MIN-0203")).find((l: any) => l.employee_no === d.body.employeeNo);
-  assert.deepEqual([line.basic, line.included, line.exclusion], [1_000_000, false, "NOT_IN_REGISTRY"]);
+  // hired today: paid from today to the end of the month (pro-rated)
+  const dp = daysPaid(PERIOD, { hire_date: today });
+  assert.deepEqual([line.basic, line.days_paid, line.included, line.exclusion], [Math.round(1_000_000 * dp.days / dp.dim * 100) / 100, dp.days, false, "NOT_IN_REGISTRY"]);
 });
 
 test("promotion, transfer (approved by the receiving ministry) and exit change the record and payroll", async () => {
@@ -66,7 +69,9 @@ test("promotion, transfer (approved by the receiving ministry) and exit change t
   const x = await hr.post("/api/hr/actions", { kind: "EXIT", effectiveDate: today, employeeNo: "EMP-00003", reason: "Retirement at the statutory age" });
   await (await app.as("min.health")).post(`/api/hr/actions/${x.body.id}/decision`, { decision: "approve" });
   assert.equal((await hr.get("/api/hr/employees")).body.some((x: any) => x.employee_no === "EMP-00003"), false);
-  assert.equal((await run("MIN-0203")).some((l: any) => l.employee_no === "EMP-00003"), false);
+  // the leaver is paid this month up to the day of leaving, then no more
+  const last = (await run("MIN-0203")).find((l: any) => l.employee_no === "EMP-00003");
+  assert.equal(last.days_paid, daysPaid(PERIOD, { exit_date: today }).days);
   assert.ok((await hr.get("/api/hr/positions")).body.find((q: any) => q.id === "POS-0203-003").vacant, "the position is free again");
 });
 

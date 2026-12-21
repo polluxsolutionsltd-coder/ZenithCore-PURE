@@ -162,6 +162,12 @@ export async function endElement(u: AuthUser, employeeNo: string, id: number, in
 
 /* ---------------- variations ---------------- */
 
+/** Whether the employee has been paid in an approved run of the period (a variation can no longer reach that month). */
+export async function paidInPeriod(c: any, employeeNo: string, period: string) {
+  return (await c.query(`SELECT 1 FROM payroll_run_lines l JOIN payroll_runs r ON r.id = l.run_id
+                          WHERE l.employee_no = $1 AND r.period = $2 AND r.status = 'APPROVED' AND l.included LIMIT 1`, [employeeNo, period])).rows.length > 0;
+}
+
 export async function listVariations(u: AuthUser, q: { period?: string; status?: string } = {}) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   const where: string[] = [], vals: any[] = [];
@@ -184,7 +190,7 @@ export async function createVariation(u: AuthUser, input: any) {
     if (!e) throw badRequest("payroll.unknown_element");
     if (!(isMoney(i.amount) && i.amount > 0)) throw badRequest("payroll.amount_required");
     if (typeof i.reason !== "string" || i.reason.trim().length < 10) throw badRequest("payroll.reason_required");
-    if ((await c.query("SELECT 1 FROM payroll_runs WHERE period = $1 AND ministry_id = $2 AND status = 'APPROVED'", [i.period, emp.ministry_id])).rows.length) throw conflict("payroll.already_approved");
+    if (await paidInPeriod(c, i.employeeNo, i.period)) throw conflict("payroll.already_approved");
     const n = (await c.query("SELECT nextval('payroll_variation_seq') AS n")).rows[0].n;
     const ref = `PV-${i.period.replace("-", "")}-${String(n).padStart(5, "0")}`;
     const r = (await c.query("INSERT INTO payroll_variations (ref, period, employee_no, element, amount, reason, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
@@ -206,7 +212,7 @@ export async function decideVariation(u: AuthUser, id: number, input: { decision
     if (v.created_by === u.username) throw forbidden("document.segregation_of_duties");
     if (v.status !== "PENDING") throw conflict("payroll.variation_decided");
     if (input.decision === "reject" && (!input.reason || input.reason.trim().length < 10)) throw badRequest("document.reason_required");
-    if ((await c.query("SELECT 1 FROM payroll_runs WHERE period = $1 AND ministry_id = $2 AND status = 'APPROVED'", [v.period, v.ministry_id])).rows.length) throw conflict("payroll.already_approved");
+    if (await paidInPeriod(c, v.employee_no, v.period)) throw conflict("payroll.already_approved");
     const status = input.decision === "approve" ? "APPROVED" : "REJECTED";
     await c.query("UPDATE payroll_variations SET status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 WHERE id = $1", [id, status, u.username, input.reason ?? null]);
     await audit(c, { actor: u.username, action: `payroll_variation.${input.decision}`, entity: "payroll_variation", entityId: id, data: { ref: v.ref, reason: input.reason } });
@@ -220,7 +226,7 @@ export async function calendar(u: AuthUser, year?: number) {
   if (!VIEWERS.includes(u.role)) throw forbidden();
   const y = Number.isInteger(year) ? year! : new Date().getFullYear();
   return (await db().query(
-    `SELECT c.period, c.cutoff_date::text AS cutoff_date, c.pay_date::text AS pay_date, c.status, c.updated_by,
+    `SELECT c.period, c.cutoff_date::text AS cutoff_date, c.pay_date::text AS pay_date, c.status, c.runs_allowed, c.updated_by,
             (SELECT COUNT(*)::int FROM payroll_runs r WHERE r.period = c.period AND r.status = 'APPROVED') AS approved_runs
        FROM payroll_calendar c WHERE c.period LIKE $1 ORDER BY c.period`, [`${y}-%`])).rows;
 }
@@ -252,7 +258,7 @@ export async function setPayDetails(u: AuthUser, employeeNo: string, input: any)
     const emp = await hrFor(u, employeeNo, c);
     if (!["BANK", "WALLET", "CASH"].includes(i.payMethod)) throw badRequest("payroll.invalid_pay_method");
     if (i.payMethod === "CASH") {
-      if (typeof i.disbursementCentre !== "string" || i.disbursementCentre.trim().length < 3) throw badRequest("payroll.centre_required");
+      if (typeof i.disbursementCentre !== "string" || !(await c.query("SELECT 1 FROM payroll_disbursement_centres WHERE code = $1 AND active", [i.disbursementCentre.trim()])).rows[0]) throw badRequest("payroll.centre_required");
     } else {
       const ch = (await c.query("SELECT * FROM payroll_channels WHERE code = $1 AND active", [i.payChannel])).rows[0];
       if (!ch || ch.kind !== i.payMethod) throw badRequest("payroll.invalid_channel");
@@ -264,8 +270,10 @@ export async function setPayDetails(u: AuthUser, employeeNo: string, input: any)
       if (!su) throw badRequest("payroll.unit_not_in_ministry");
     }
     await c.query(
-      `UPDATE payroll_employees SET pay_method = $2, pay_channel = $3, account_no = $4, disbursement_centre = $5, spending_unit_id = COALESCE($6, spending_unit_id) WHERE employee_no = $1`,
-      [employeeNo, i.payMethod, i.payMethod === "CASH" ? null : i.payChannel, i.payMethod === "CASH" ? null : i.accountNo, i.payMethod === "CASH" ? i.disbursementCentre.trim() : null, i.spendingUnitId ?? null]);
+      `UPDATE payroll_employees SET pay_method = $2, pay_channel = $3, account_no = $4, disbursement_centre = $5, spending_unit_id = COALESCE($6, spending_unit_id),
+              chargeable_services = COALESCE($7, chargeable_services) WHERE employee_no = $1`,
+      [employeeNo, i.payMethod, i.payMethod === "CASH" ? null : i.payChannel, i.payMethod === "CASH" ? null : i.accountNo, i.payMethod === "CASH" ? i.disbursementCentre.trim() : null, i.spendingUnitId ?? null,
+       typeof i.chargeableServices === "boolean" ? i.chargeableServices : null]);
     await audit(c, { actor: u.username, action: "employee.pay_details", entity: "employee", entityId: employeeNo, data: i });
     return { ok: true };
   });

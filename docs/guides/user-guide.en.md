@@ -245,6 +245,11 @@ You run budget preparation and the three-year framework, release allotments, dec
 1. “GFS reports” shows the statement of sources and uses of cash, the economic and functional (COFOG) reports and the function × economic table, each with a CSV download.
 2. On the classification bridge, change how a national code is reported from a given date, with a reason; earlier years keep their mapping.
 
+### Wage bill, simulations and salary increases
+
+1. In “Payroll” › “Analysis”, read the wage bill by ministry, category or grade, and simulate increases, staff changes or allowances; save simulations to compare them.
+2. In “Salary increases”, cost each session submitted by MoF HR against the budget before Treasury HQ approves it.
+
 ## Accountant (Treasury accounting)
 
 You keep the general ledger: manual vouchers, trial balance, depreciation, and the statements and GFS reports drawn from it.

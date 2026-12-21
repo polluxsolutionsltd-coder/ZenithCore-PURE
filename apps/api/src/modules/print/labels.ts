@@ -161,5 +161,9 @@ export const EXCLUSION: Record<string, [string, string, string]> = {
   DUPLICATE_SUSPECTED: ["تكرار محتمل قيد التحقيق", "possible duplicate under investigation", "doublon possible en examen"],
   DUPLICATE_CONFIRMED: ["سجل مكرر مؤكد", "confirmed duplicate record", "doublon confirmé"],
   PROOF_OF_LIFE_DUE: ["إثبات الحياة متأخر", "proof of life overdue", "preuve de vie en retard"],
+  CONTRACT_ENDED: ["انتهى العقد", "contract ended", "contrat terminé"],
+  NOT_EMPLOYED_IN_PERIOD: ["غير معيّن في هذا الشهر", "not employed in this month", "pas en poste ce mois"],
+  INVALID_ORGANISATION: ["رمز الجهة غير صالح", "invalid organisation code", "code d’organisation non valide"],
+  INVALID_DISBURSEMENT_CENTRE: ["مركز الصرف غير صالح", "invalid disbursement centre", "centre de paiement non valide"],
 };
 export const pick = (m: Record<string, [string, string, string]>, k: string, lang: Lang) => m[k]?.[IDX[lang]] ?? k;

@@ -6205,6 +6205,218 @@
     }
    }
   },
+  "/api/hr/positions/{id}/abolish": {
+   "post": {
+    "operationId": "postHrPositionsByIdAbolish",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Abolish a vacant position (history kept)",
+    "description": "**Who may call it:** HR officer.",
+    "x-who": [
+     "HR_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Merged with the radiology section"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/hr/ceilings": {
+   "get": {
+    "operationId": "getHrCeilings",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Manpower ceilings by ministry and year, with positions held",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "year",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postHrCeilings",
+    "tags": [
+     "Human resources"
+    ],
+    "summary": "Set a ministry's manpower ceiling for a year",
+    "description": "**Who may call it:** HR officer.",
+    "x-who": [
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "ministryId": "MIN-0203",
+        "year": 2027,
+        "ceiling": 30,
+        "reference": "Budget law 2027, annex 4"
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/hr/units": {
    "get": {
     "operationId": "getHrUnits",
@@ -6921,7 +7133,7 @@
     "tags": [
      "Human resources"
     ],
-    "summary": "Change a position: job, unit, category, funding, location",
+    "summary": "Change or reclassify a position: job, unit, category, grade, designation, funding, location",
     "description": "**Who may call it:** HR officer.",
     "x-who": [
      "HR_OFFICER"
@@ -6987,6 +7199,7 @@
        "example": {
         "jobCode": "NURSE-ICU",
         "hrUnit": "U-0203-DH-ICU",
+        "grade": "3A",
         "funded": true
        }
       }
@@ -23272,7 +23485,7 @@
     "tags": [
      "Payroll"
     ],
-    "summary": "Calculate a payroll run",
+    "summary": "Calculate a payroll run: run number of the month, for the whole ministry, spending units or chosen employees; the consistency check runs first",
     "description": "**Who may call it:** Administrator, HR officer.",
     "x-who": [
      "ADMIN",
@@ -23325,6 +23538,15 @@
       "application/json": {
        "schema": {
         "type": "object"
+       },
+       "example": {
+        "period": "2027-01",
+        "ministryId": "MIN-0203",
+        "runNo": 2,
+        "scope": "UNITS",
+        "units": [
+         "SU-0203-01"
+        ]
        }
       }
      }
@@ -25264,6 +25486,360 @@
      "Payroll"
     ],
     "summary": "Banks and wallets salaries are paid through",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/reference": {
+   "get": {
+    "operationId": "getPayrollReference",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Payroll reference data: position controls, jobs, status codes, elements, payment methods, institutions, disbursement centres, treasury offices, leave codes, calendar, pay scales",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/centres": {
+   "post": {
+    "operationId": "postPayrollCentres",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Create or change a disbursement centre",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "code": "DC-HOM-HLT",
+        "nameEn": "Homs Health Directorate – pay office",
+        "nameAr": "مديرية صحة حمص – مكتب الصرف",
+        "nameFr": "Direction de la santé de Homs – bureau de paie",
+        "address": "Homs (sample address)",
+        "treasuryOffice": "RTO-DAM"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/leave-types": {
+   "post": {
+    "operationId": "postPayrollLeaveTypes",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Create or change a leave code",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "code": "STUDY",
+        "nameEn": "Study leave",
+        "nameAr": "إجازة دراسية",
+        "nameFr": "Congé d’études",
+        "paid": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/calendar/{period}/runs": {
+   "post": {
+    "operationId": "postPayrollCalendarByPeriodRuns",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Allow more than one payroll run in a month",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "period",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "runsAllowed": 2,
+        "reason": "Supplementary run for new hires"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/consistency": {
+   "get": {
+    "operationId": "getPayrollConsistency",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Payroll data consistency check for a ministry and month (?ministryId=&period=)",
     "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
     "x-who": [
      "ADMIN",
@@ -25271,6 +25847,1550 @@
      "HR_OFFICER",
      "MINISTRY_APPROVER",
      "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "ministryId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/changes": {
+   "get": {
+    "operationId": "getPayrollChanges",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Changes affecting pay since the last approved run (?ministryId=), reference level and per employee",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     },
+     {
+      "name": "ministryId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/alerts/contract-end": {
+   "get": {
+    "operationId": "getPayrollAlertsContractEnd",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Contracts ending before the next pay run, with the pro-rated last month",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/variation-batches": {
+   "get": {
+    "operationId": "getPayrollVariationBatches",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Variations entered for groups of employees",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPayrollVariationBatches",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Enter a variation for a group of employees (approved together)",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "period": "2027-01",
+        "ministryId": "MIN-0203",
+        "element": "COLA",
+        "method": "AMOUNT",
+        "value": 10000,
+        "criteria": {
+         "units": [
+          "SU-0203-01"
+         ]
+        },
+        "reason": "Winter heating allowance, decision 12/2027"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/variation-batches/{id}/decision": {
+   "post": {
+    "operationId": "postPayrollVariationBatchesByIdDecision",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Approve or reject a group variation",
+    "description": "**Who may call it:** Ministry approver.",
+    "x-who": [
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "decision": "approve"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/reports/pay-by-period": {
+   "get": {
+    "operationId": "getPayrollReportsPayByPeriod",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Pay and allowances by pay period and institution (?from=&to=&ministries=)",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/reports/deductions-by-period": {
+   "get": {
+    "operationId": "getPayrollReportsDeductionsByPeriod",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Deductions by pay period and institution (?from=&to=&ministries=)",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/reports/centres": {
+   "get": {
+    "operationId": "getPayrollReportsCentres",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Listing of disbursement centres",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/reports/cost-codes": {
+   "get": {
+    "operationId": "getPayrollReportsCostCodes",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Listing of cost codes: budget lines payroll charges, releases and institutions",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "year",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/runs/{id}/variance": {
+   "get": {
+    "operationId": "getPayrollRunsByIdVariance",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Month-on-month variance of a run against the previous approved month",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/analysis/wage-bill": {
+   "get": {
+    "operationId": "getPayrollAnalysisWageBill",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Wage-bill analysis by ministry, period, category, employment type, grade, job, gender or unit",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "category",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "groupBy",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ministry",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "unit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/models": {
+   "get": {
+    "operationId": "getPayrollModels",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Compensation models",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPayrollModels",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Create or change a compensation model",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "code": "RURAL-NURSE",
+        "nameEn": "Rural nurse",
+        "nameAr": "ممرض في الريف",
+        "nameFr": "Infirmier rural",
+        "elements": [
+         {
+          "element": "REMOTE",
+          "rate": 0.1
+         },
+         {
+          "element": "UNION"
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/models/{code}/apply": {
+   "post": {
+    "operationId": "postPayrollModelsByCodeApply",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Assign a model's elements to the employees selected",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "fromPeriod": "2027-01",
+        "criteria": {
+         "employees": [
+          "EMP-00004"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/simulations": {
+   "get": {
+    "operationId": "getPayrollSimulations",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Saved payroll simulations",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPayrollSimulations",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Simulate the wage bill under assumptions (save to keep it)",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "name": "5% for all, 10 more nurses",
+        "basePeriod": "2027-01",
+        "assumptions": {
+         "globalPct": 0.05,
+         "headcount": [
+          {
+           "category": "B",
+           "count": 10
+          }
+         ]
+        },
+        "save": true
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/simulations/compare": {
+   "get": {
+    "operationId": "getPayrollSimulationsCompare",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Compare saved simulations (?ids=1,2)",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/increases": {
+   "get": {
+    "operationId": "getPayrollIncreases",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Salary increase sessions with their steps and deadlines",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPayrollIncreases",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Open a salary increase session",
+    "description": "**Who may call it:** Administrator, HR officer.",
+    "x-who": [
+     "ADMIN",
+     "HR_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "title": "Cost-of-living increase 2027",
+        "effectivePeriod": "2027-02",
+        "rule": {
+         "pct": 0.05,
+         "raiseScales": true
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/increases/{id}/step": {
+   "post": {
+    "operationId": "postPayrollIncreasesByIdStep",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Move a salary increase session on: submit, cost, approve, apply or reject",
+    "description": "**Who may call it:** Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope.",
+    "x-who": "scoped",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "step": "SUBMIT"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payroll/print/{report}": {
+   "get": {
+    "operationId": "getPayrollPrintByReport",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Printed payroll report (PDF): register, rejection, consistency, changes, earnings, paysheet",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "report",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
     ],
     "responses": {
      "200": {

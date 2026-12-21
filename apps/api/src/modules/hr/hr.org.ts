@@ -197,12 +197,56 @@ export async function updatePosition(u: AuthUser, id: string, x: any) {
     if (x.hrUnit && !(await c.query("SELECT 1 FROM hr_units WHERE id = $1", [x.hrUnit])).rows[0]) throw badRequest("hr.unknown_unit");
     if (x.category && !["A", "B", "C", "D", "E"].includes(x.category)) throw badRequest("hr.invalid_category");
     if (x.funded === false && (await c.query("SELECT 1 FROM payroll_employees WHERE position_id = $1 AND active", [id])).rows[0]) throw conflict("hr.position_filled", { position: id });
+    if (!p.active) throw conflict("hr.position_abolished", { position: id });
+    if (x.grade && !(await c.query("SELECT 1 FROM hr_grades WHERE code = $1", [x.grade])).rows[0]) throw badRequest("hr.unknown_grade");
+    for (const k of ["titleEn", "titleAr", "titleFr"]) if (x[k] !== undefined && !text(x[k])) throw badRequest("hr.titles_required");
     await c.query(`UPDATE hr_positions SET job_code = COALESCE($2, job_code), hr_unit = COALESCE($3, hr_unit), category = COALESCE($4, category), funded = COALESCE($5, funded),
-                          governorate = COALESCE($6, governorate) WHERE id = $1`, [id, x.jobCode ?? null, x.hrUnit ?? null, x.category ?? null, typeof x.funded === "boolean" ? x.funded : null, x.governorate ?? null]);
+                          governorate = COALESCE($6, governorate), grade = COALESCE($7, grade), title_en = COALESCE($8, title_en), title_ar = COALESCE($9, title_ar), title_fr = COALESCE($10, title_fr)
+                    WHERE id = $1`, [id, x.jobCode ?? null, x.hrUnit ?? null, x.category ?? null, typeof x.funded === "boolean" ? x.funded : null, x.governorate ?? null,
+                                     x.grade ?? null, x.titleEn?.trim() ?? null, x.titleAr?.trim() ?? null, x.titleFr?.trim() ?? null]);
     await audit(c, { actor: u.username, action: "hr.position_change", entity: "hr_position", entityId: id, data: x });
     return { ok: true };
   });
 }
+/** Abolishes a vacant position (FP 8.6.1); its history is kept. */
+export async function abolishPosition(u: AuthUser, id: string, x: { reason?: string }) {
+  mustMofHr(u);
+  if (!text(x?.reason, 10)) throw badRequest("hr.reason_required");
+  return tx(async c => {
+    const p = (await c.query("SELECT * FROM hr_positions WHERE id = $1 FOR UPDATE", [id])).rows[0];
+    if (!p) throw notFound();
+    if (!p.active) throw conflict("hr.position_abolished", { position: id });
+    if ((await c.query("SELECT 1 FROM payroll_employees WHERE position_id = $1 AND active", [id])).rows[0]) throw conflict("hr.position_filled", { position: id });
+    await c.query("UPDATE hr_positions SET active = FALSE, abolished_on = CURRENT_DATE, abolished_reason = $2 WHERE id = $1", [id, x.reason!.trim()]);
+    await audit(c, { actor: u.username, action: "hr.position_abolish", entity: "hr_position", entityId: id, data: { reason: x.reason } });
+    return { ok: true };
+  });
+}
+
+/** Manpower ceilings: positions each ministry may hold in a year, and where it stands. */
+export async function ceilings(u: AuthUser, year?: number) {
+  mustRead(u);
+  const y = Number.isInteger(year) ? year! : new Date().getUTCFullYear(), m = scopeOf(u);
+  return (await db().query(
+    `SELECT o.id AS ministry_id, o.name_en, o.name_ar, o.name_fr, c.ceiling, c.reference, c.set_by,
+            (SELECT COUNT(*)::int FROM hr_positions p WHERE p.ministry_id = o.id AND p.active) AS positions,
+            (SELECT COUNT(*)::int FROM hr_positions p JOIN payroll_employees e ON e.position_id = p.id AND e.active WHERE p.ministry_id = o.id AND p.active) AS occupied
+       FROM orgs o LEFT JOIN hr_manpower_ceilings c ON c.ministry_id = o.id AND c.year = $1
+      WHERE o.kind = 'MINISTRY' ${m ? "AND o.id = $2" : ""} ORDER BY o.id`, m ? [y, m] : [y])).rows;
+}
+export async function setCeiling(u: AuthUser, x: { ministryId: string; year: number; ceiling: number; reference?: string }) {
+  mustMofHr(u);
+  if (!Number.isInteger(x?.year) || !Number.isInteger(x.ceiling) || x.ceiling < 0) throw badRequest("hr.invalid_ceiling");
+  return tx(async c => {
+    if (!(await c.query("SELECT 1 FROM orgs WHERE id = $1 AND kind = 'MINISTRY'", [x.ministryId])).rows[0]) throw badRequest("hr.unknown_ministry");
+    await c.query(`INSERT INTO hr_manpower_ceilings (ministry_id, year, ceiling, reference, set_by) VALUES ($1,$2,$3,$4,$5)
+                   ON CONFLICT (ministry_id, year) DO UPDATE SET ceiling = EXCLUDED.ceiling, reference = EXCLUDED.reference, set_by = EXCLUDED.set_by, set_at = now()`,
+      [x.ministryId, x.year, x.ceiling, x.reference ?? null, u.username]);
+    await audit(c, { actor: u.username, action: "hr.ceiling_set", entity: "org", entityId: x.ministryId, data: x });
+    return { ok: true };
+  });
+}
+
 export async function positionHistory(u: AuthUser, id: string) {
   mustRead(u);
   return (await db().query(

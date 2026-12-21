@@ -61,6 +61,10 @@ export async function createPosition(u: AuthUser, input: { ministryId: string; u
     if (!(await c.query("SELECT 1 FROM orgs WHERE id = $1 AND kind = 'MINISTRY'", [input.ministryId])).rows[0]) throw badRequest("hr.unknown_ministry");
     if (!(await c.query("SELECT 1 FROM hr_grades WHERE code = $1", [input.grade])).rows[0]) throw badRequest("hr.unknown_grade");
     if (input.unitId && !(await c.query("SELECT 1 FROM orgs WHERE id = $1 AND parent_id = $2", [input.unitId, input.ministryId])).rows[0]) throw badRequest("hr.unit_not_in_ministry");
+    // the approved manpower ceiling of the year, when one is set
+    const ceil = (await c.query("SELECT ceiling FROM hr_manpower_ceilings WHERE ministry_id = $1 AND year = $2", [input.ministryId, new Date().getUTCFullYear()])).rows[0];
+    const held = (await c.query("SELECT count(*)::int AS n FROM hr_positions WHERE ministry_id = $1 AND active", [input.ministryId])).rows[0].n;
+    if (ceil && held >= Number(ceil.ceiling)) throw conflict("hr.ceiling_reached", { ceiling: Number(ceil.ceiling), held });
     const n = (await c.query("SELECT count(*)::int AS n FROM hr_positions WHERE ministry_id = $1", [input.ministryId])).rows[0].n;
     let id = "";
     for (let k = n + 1; ; k++) { id = `POS-${input.ministryId.replace(/^MIN-/, "")}-N${String(k).padStart(3, "0")}`; if (!(await c.query("SELECT 1 FROM hr_positions WHERE id = $1", [id])).rows[0]) break; }

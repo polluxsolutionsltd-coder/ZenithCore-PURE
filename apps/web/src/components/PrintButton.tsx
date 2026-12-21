@@ -2,6 +2,7 @@
  * "Print (PDF)": asks the server for the official form and opens it in a new tab. The
  * language of the form is chosen next to it (Arabic, the official language, by default).
  * Every print is logged by the server: the first is the original, later ones are copies.
+ * `path` prints a report from another endpoint (payroll register, consistency check…).
  */
 import React, { useState } from "react";
 import { session } from "../api";
@@ -10,7 +11,7 @@ import { useI18n } from "../i18n";
 type FormLang = "ar" | "en" | "fr";
 let lastLang: FormLang = "ar";
 
-export function PrintButton({ form, id, label, compact }: { form: string; id: string | number; label?: string; compact?: boolean }) {
+export function PrintButton({ form, id, label, compact, path }: { form: string; id: string | number; label?: string; compact?: boolean; path?: string }) {
   const { t } = useI18n();
   const [lang, setLang] = useState<FormLang>(lastLang);
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,8 @@ export function PrintButton({ form, id, label, compact }: { form: string; id: st
     // open the tab first (a tab opened after a wait is often blocked), then fill it
     const tab = window.open("", "_blank");
     try {
-      const r = await fetch(`/api/print/${form}/${encodeURIComponent(String(id))}?lang=${lang}`, { headers: { authorization: `Bearer ${session.token}` } });
+      const url0 = path ? `${path}${path.includes("?") ? "&" : "?"}lang=${lang}` : `/api/print/${form}/${encodeURIComponent(String(id))}?lang=${lang}`;
+      const r = await fetch(url0, { headers: { authorization: `Bearer ${session.token}` } });
       if (!r.ok) throw new Error(String(r.status));
       const url = URL.createObjectURL(await r.blob());
       if (tab) tab.location.href = url;

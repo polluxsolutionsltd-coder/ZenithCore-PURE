@@ -245,6 +245,11 @@ Vous conduisez la préparation du budget et le cadre triennal, mettez les dotati
 1. « Rapports SFP » présente le tableau des sources et emplois de trésorerie, les rapports économiques et fonctionnels (CFAP) et le tableau fonction × nature, chacun téléchargeable en CSV.
 2. Dans la table de passage, modifiez à partir d’une date le classement d’un code national, avec un motif ; les années antérieures gardent leur classement.
 
+### Masse salariale, simulations et augmentations
+
+1. Dans « Paie » › « Analyse », consultez la masse salariale par ministère, catégorie ou grade, et simulez hausses, effectifs ou indemnités ; enregistrez les simulations pour les comparer.
+2. Dans « Augmentations », chiffrez chaque session soumise par la DRH du MdF avant l’approbation du Trésor central.
+
 ## Comptable (comptabilité du Trésor)
 
 Vous tenez le grand livre : écritures manuelles, balance, amortissements, et les états financiers et rapports SFP qui en découlent.

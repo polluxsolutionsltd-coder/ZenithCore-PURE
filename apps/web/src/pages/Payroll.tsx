@@ -8,26 +8,40 @@ import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
 import { PrintButton } from "../components/PrintButton";
 import { downloadCsv } from "./Governance";
+import { Analysis, Checks, Groups, Increases, Reference, Reports } from "./PayrollMore";
 
-const TABS = ["runs", "elements", "variations", "calendar", "enrolment"] as const;
+const TABS = ["runs", "checks", "elements", "variations", "groups", "calendar", "reports", "analysis", "increases", "reference", "enrolment"] as const;
+type Tab = typeof TABS[number];
+/** Which tabs a role sees (each screen's data is also checked by the server). */
+const tabsFor = (role: string): Tab[] => role === "BUDGET_DIRECTOR" ? ["analysis", "increases", "reports", "reference"]
+  : role === "MINISTRY_APPROVER" ? ["variations", "groups", "checks", "reports", "reference"]
+  : role === "TREASURY_HQ" ? ["runs", "checks", "reports", "analysis", "increases", "reference", "calendar"]
+  : [...TABS];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const tone = (s: string) => ["APPROVED", "SETTLED", "PAID_IN_CASH"].includes(s) ? "ok" : ["REJECTED", "SEND_FAILED"].includes(s) ? "bad" : "warn";
 
-export function PayrollPage({ role }: { role: string }) {
+export function PayrollPage({ role, orgId }: { role: string; orgId?: string }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<typeof TABS[number]>("runs");
+  const tabs = tabsFor(role);
+  const [tab, setTab] = useState<Tab>(tabs[0]);
   return (
     <section className="view">
       <h1>{t("pr.title")}</h1>
       <p className="muted">{t("prl.help")}</p>
       <div className="seg" role="tablist">
-        {TABS.map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t(`prl.tab_${k}`)}</button>)}
+        {tabs.map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t(`prl.tab_${k}`)}</button>)}
       </div>
       {tab === "runs" && <Runs role={role} />}
       {tab === "elements" && <Elements role={role} />}
       {tab === "variations" && <Variations role={role} />}
       {tab === "calendar" && <Calendar role={role} />}
       {tab === "enrolment" && <Enrolment role={role} />}
+      {tab === "checks" && <Checks role={role} />}
+      {tab === "groups" && <Groups role={role} />}
+      {tab === "reports" && <Reports />}
+      {tab === "analysis" && <Analysis role={role} />}
+      {tab === "increases" && <Increases role={role} orgId={orgId} />}
+      {tab === "reference" && <Reference role={role} orgId={orgId} />}
     </section>
   );
 }
@@ -37,7 +51,7 @@ function Runs({ role }: { role: string }) {
   const runs = useAsync(() => get<any[]>("/api/payroll/runs"), []);
   const [sel, setSel] = useState<number | null>(null);
   const run = useAsync(() => (sel ? get(`/api/payroll/runs/${sel}`) : Promise.resolve(null)), [sel]);
-  const [f, setF] = useState({ period: thisMonth(), ministryId: "MIN-0203" });
+  const [f, setF] = useState<Record<string, string>>({ period: thisMonth(), ministryId: "MIN-0203", scope: "MINISTRY", runNo: "", list: "" });
   const [error, setError] = useState<any>(null);
   const act = async (fn: () => Promise<any>) => { setError(null); try { await fn(); runs.reload(); run.reload(); } catch (err) { setError(err); } };
   return (
@@ -46,15 +60,22 @@ function Runs({ role }: { role: string }) {
         <div className="ctrl">
           <input type="month" aria-label={t("pr.period")} value={f.period} onChange={e => setF({ ...f, period: e.target.value })} />
           <select aria-label={t("field.ministry")} value={f.ministryId} onChange={e => setF({ ...f, ministryId: e.target.value })}><option>MIN-0203</option><option>MIN-0410</option></select>
-          <button className="btn primary" onClick={() => act(async () => setSel((await post("/api/payroll/runs", f)).id))}>{t("pr.calculate")}</button>
+          <select aria-label={t("prm.run_no")} value={f.runNo} onChange={e => setF({ ...f, runNo: e.target.value })}><option value="">{t("prm.run_auto")}</option>{[1, 2, 3, 4].map(n => <option key={n} value={n}>{t("prm.run_n", { n })}</option>)}</select>
+          <select aria-label={t("prm.scope")} value={f.scope} onChange={e => setF({ ...f, scope: e.target.value })}>{["MINISTRY", "UNITS", "EMPLOYEES"].map(k => <option key={k} value={k}>{t(`prm.sc_${k}`)}</option>)}</select>
+          {f.scope !== "MINISTRY" && <input dir="ltr" aria-label={t(`prm.sc_${f.scope}`)} placeholder={f.scope === "UNITS" ? "SU-0203-01" : "EMP-00003,EMP-00005"} value={f.list} onChange={e => setF({ ...f, list: e.target.value })} />}
+          <button className="btn primary" onClick={() => act(async () => {
+            const items = f.list.split(",").map(x => x.trim()).filter(Boolean);
+            const body: any = { period: f.period, ministryId: f.ministryId, scope: f.scope, ...(f.runNo ? { runNo: Number(f.runNo) } : {}), ...(f.scope === "UNITS" ? { units: items } : f.scope === "EMPLOYEES" ? { employees: items } : {}) };
+            setSel((await post("/api/payroll/runs", body)).id);
+          })}>{t("pr.calculate")}</button>
         </div>
       )}
       <ErrorNote error={error || runs.error} />
       <div className="tbl"><table>
-        <thead><tr><th>{t("pr.period")}</th><th>{t("field.ministry")}</th><th className="n">{t("pr.employees")}</th><th className="n">{t("pr.excluded")}</th><th className="n">{t("pr.gross")}</th><th className="n">{t("pr.total")}</th><th>{t("pay.status")}</th></tr></thead>
+        <thead><tr><th>{t("pr.period")}</th><th>{t("prm.run_no")}</th><th>{t("field.ministry")}</th><th className="n">{t("pr.employees")}</th><th className="n">{t("pr.excluded")}</th><th className="n">{t("pr.gross")}</th><th className="n">{t("pr.total")}</th><th>{t("pay.status")}</th></tr></thead>
         <tbody>{(runs.data ?? []).map(r => (
           <tr key={r.id} className={`clickable ${sel === r.id ? "selected" : ""}`} onClick={() => setSel(r.id)} tabIndex={0} onKeyDown={e => e.key === "Enter" && setSel(r.id)}>
-            <td className="mono">{r.period}</td><td>{name(r)}</td><td className="n">{r.employees}</td><td className="n">{r.excluded}</td><td className="n">{money(r.total_gross)}</td><td className="n">{money(r.total_net)}</td>
+            <td className="mono">{r.period}</td><td>{r.run_no ?? 1}{r.scope && r.scope !== "MINISTRY" && <div className="small muted">{t(`prm.sc_${r.scope}`)}</div>}</td><td>{name(r)}</td><td className="n">{r.employees}</td><td className="n">{r.excluded}</td><td className="n">{money(r.total_gross)}</td><td className="n">{money(r.total_net)}</td>
             <td><span className={`chip ${tone(r.status)}`}>{t(`pr.status_${r.status}`)}</span></td>
           </tr>
         ))}</tbody>
@@ -71,7 +92,7 @@ function RunDetail({ run, role, act }: { run: any; role: string; act: (fn: () =>
   const report = (kind: string) => downloadCsv(`/api/payroll/runs/${run.id}/reports/${kind}`, `payroll-${run.period}-${run.ministry_id}-${kind}`);
   return (
     <div className="panel stack" data-testid="payroll-run">
-      <div className="row-between"><b className="mono">{run.period} · {run.ministry_id}</b>
+      <div className="row-between"><b className="mono">{run.period} · {run.ministry_id} · {t("prm.run_n", { n: run.run_no ?? 1 })}</b>
         {run.status === "CALCULATED" && role === "TREASURY_HQ" && <button className="btn primary" onClick={() => act(() => post(`/api/payroll/runs/${run.id}/approve`))}>{t("pr.approve")}</button>}</div>
       <div className="small muted">{t("pr.prepared", { who: run.created_by })}{run.approved_by && ` · ${t("pr.approved_by", { who: run.approved_by })}`}{run.journal && ` · ${t("prl.journal", { j: run.journal })}`}</div>
       <dl className="facts">
@@ -86,7 +107,10 @@ function RunDetail({ run, role, act }: { run: any; role: string; act: (fn: () =>
         <ul>{short.map((f: any) => <li key={f.line}><span className="mono">{f.line}</span>: {t("prl.funds_line", { required: money(f.required), available: money(f.available) })}</li>)}</ul>
       </div>}
       {run.tax_rule && <div className="note syria small" data-testid="tax-rule"><span className="chip syria">{t("sy.badge")}</span> {t("pr.tax_rule", { exemption: run.tax_rule.exemption, bands: run.tax_rule.brackets.map((b: any) => `${b.upTo === null ? "∞" : num(b.upTo)} @ ${pct(b.rate)}`).join(" · ") })}</div>}
+      {run.consistency && <div className={`note small ${run.consistency.warnings ? "warn" : "ok"}`} data-testid="run-consistency">{t("prm.run_checked", { w: run.consistency.warnings })}</div>}
       <div className="row-end ctrl">
+        <PrintButton form="payroll-register" id={run.id} label={t("prm.print_register")} path={`/api/payroll/print/register?run=${run.id}`} compact />
+        {short.length > 0 && <PrintButton form="payroll-rejection" id={run.id} label={t("prm.print_rejection")} path={`/api/payroll/print/rejection?run=${run.id}`} compact />}
         {["register", "cost", "rejection", "exceptions"].map(k => <button key={k} className="btn" onClick={() => report(k).catch(() => undefined)}>{t(`prl.report_${k}`)}</button>)}
       </div>
       <div className="eyebrow">{t("prl.by_element")}</div>
@@ -96,6 +120,7 @@ function RunDetail({ run, role, act }: { run: any; role: string; act: (fn: () =>
           <tr key={`${e.kind}${e.element}`}><td>{e.element === "BASIC" ? t("prl.basic") : e.element === "TAX" ? t("pr.tax") : name(e)}</td><td>{t(`prl.kind_${e.kind}`)}</td><td className="n">{e.employees}</td><td className="n">{money(e.amount)}</td></tr>
         ))}</tbody>
       </table></div>
+      <Variance runId={run.id} />
       {run.transfers.length > 0 && <Transfers transfers={run.transfers} role={role} act={act} />}
       <div className="eyebrow">{t("prl.lines")}</div>
       <div className="tbl"><table>
@@ -103,13 +128,33 @@ function RunDetail({ run, role, act }: { run: any; role: string; act: (fn: () =>
         <tbody>{run.lines.map((l: any) => (
           <tr key={l.employee_no}><td><button className="link mono" onClick={() => setSlip(slip === l.employee_no ? null : l.employee_no)}>{l.employee_no}</button> · <span lang="ar">{l.full_name_ar}</span></td>
             <td className="n">{money(l.basic ?? l.gross)}</td><td className="n">{money(l.gross)}</td><td className="n">{money(l.deductions)}</td><td className="n">{money(l.tax)}</td><td className="n">{money(l.net)}</td>
-            <td>{l.included ? <span className="chip ok">{t("pr.included")}</span> : <span className="chip bad">{t(`moad.${l.exclusion}`)}</span>}</td>
+            <td>{l.included ? <span className="chip ok">{t("pr.included")}</span> : <span className="chip bad">{t(`moad.${l.exclusion}`)}</span>}
+              {l.days_paid !== null && l.days_paid !== undefined && l.days_paid < l.days_in_period && <div className="small muted">{t("prm.days_paid", { d: l.days_paid, of: l.days_in_period })}</div>}</td>
             <td><PrintButton form="payslip" id={`${run.id}:${l.employee_no}`} label={t("print.payslip")} compact /></td></tr>
         ))}</tbody>
       </table></div>
       {run.linesShown < run.linesTotal && <div className="small muted" data-testid="run-lines-shown">{t("pr.lines_shown", { n: num(run.linesShown), total: num(run.linesTotal) })}</div>}
       {slip && <Payslip runId={run.id} employeeNo={slip} />}
     </div>
+  );
+}
+
+function Variance({ runId }: { runId: number }) {
+  const { t, money, num } = useI18n();
+  const [open, setOpen] = useState(false);
+  const v = useAsync(() => open ? get<any>(`/api/payroll/runs/${runId}/variance`) : Promise.resolve(null), [open, runId]);
+  return (
+    <details onToggle={e => setOpen((e.target as HTMLDetailsElement).open)} data-testid="run-variance">
+      <summary>{t("prm.variance")}</summary>
+      {open && !v.data ? <Loading /> : v.data && <div className="stack">
+        <div className="small">{t("prm.variance_summary", { prev: v.data.previousPeriod ?? "—", n: num(v.data.employees), pn: num(v.data.previousEmployees), net: money(v.data.net), pnet: money(v.data.previousNet), pct: v.data.netChangePct ?? "—" })}</div>
+        <div className="tbl" tabIndex={0} role="region" aria-label={t("prm.variance")}><table>
+          <thead><tr><th>{t("int.employee")}</th><th>{t("prm.change")}</th><th className="n">{t("prm.previous_net")}</th><th className="n">{t("pr.net")}</th><th className="n">{t("prm.difference")}</th></tr></thead>
+          <tbody>{v.data.lines.slice(0, 200).map((l: any) => <tr key={l.employee_no}><td><span className="mono">{l.employee_no}</span> · <span lang="ar">{l.full_name_ar}</span></td><td><span className={`chip ${l.change === "CHANGED" ? "warn" : "quiet"}`}>{t(`prm.vc_${l.change}`)}</span></td>
+            <td className="n">{money(l.previous_net)}</td><td className="n">{money(l.net)}</td><td className="n">{money(l.difference)}</td></tr>)}</tbody>
+        </table></div>
+      </div>}
+    </details>
   );
 }
 
@@ -145,6 +190,7 @@ function Transfers({ transfers, role, act }: { transfers: any[]; role: string; a
             <td><span className={`chip ${tone(x.status)}`}>{t(`prl.ts_${x.status}`)}</span>{x.cbs_reason && <div className="small">{x.cbs_reason}</div>}</td>
             <td className="ctrl">
               <button className="btn" onClick={() => downloadCsv(`/api/payroll/transfers/${x.id}/detail`, x.ref).catch(() => undefined)}>{t(x.kind === "CASH" ? "prl.pay_sheet" : x.kind === "NET_PAY" ? "prl.bank_file" : "prl.contributors")}</button>
+              {x.kind === "CASH" && <PrintButton form="payroll-paysheet" id={x.id} label={t("prm.print_paysheet")} path={`/api/payroll/print/paysheet?transfer=${x.id}`} compact />}
               {role === "TREASURY_HQ" && x.kind !== "CASH" && ["READY", "SEND_FAILED"].includes(x.status) && <button className="btn primary" onClick={() => act(() => post(`/api/payroll/transfers/${x.id}/send`))}>{t("prl.send")}</button>}
               {["TREASURY_HQ", "REGIONAL_TREASURY"].includes(role) && x.kind === "CASH" && x.status === "READY" && <>
                 <input aria-label={t("prl.cash_note")} placeholder={t("prl.cash_note")} value={note} onChange={e => setNote(e.target.value)} />
@@ -239,16 +285,22 @@ function Calendar({ role }: { role: string }) {
   const cal = useAsync(() => get<any[]>("/api/payroll/calendar"), []);
   const [error, setError] = useState<any>(null);
   const can = role === "ADMIN" || role === "HR_OFFICER";
+  const [runs, setRuns] = useState<Record<string, string>>({});
+  const allow = async (c: any) => { setError(null); try { await post(`/api/payroll/calendar/${c.period}/runs`, { runsAllowed: Number(runs[c.period] ?? c.runs_allowed), reason: runs[`${c.period}:why`] ?? "" }); setRuns({}); cal.reload(); } catch (e) { setError(e); } };
   const toggle = async (c: any) => { setError(null); try { await post(`/api/payroll/calendar/${c.period}`, { cutoffDate: c.cutoff_date, payDate: c.pay_date, status: c.status === "OPEN" ? "CLOSED" : "OPEN" }); cal.reload(); } catch (e) { setError(e); } };
   return (
     <div className="stack">
       <ErrorNote error={error || cal.error} />
       <div className="tbl"><table>
-        <thead><tr><th>{t("pr.period")}</th><th>{t("prl.cutoff")}</th><th>{t("prl.pay_date")}</th><th className="n">{t("prl.approved_runs")}</th><th>{t("pay.status")}</th>{can && <th></th>}</tr></thead>
+        <thead><tr><th>{t("pr.period")}</th><th>{t("prl.cutoff")}</th><th>{t("prl.pay_date")}</th><th className="n">{t("prl.approved_runs")}</th><th className="n">{t("prm.runs_allowed")}</th><th>{t("pay.status")}</th>{can && <th></th>}</tr></thead>
         <tbody>{(cal.data ?? []).map(c => (
           <tr key={c.period}><td className="mono">{c.period}</td><td className="mono">{c.cutoff_date}</td><td className="mono">{c.pay_date}</td><td className="n">{c.approved_runs}</td>
+            <td className="n">{c.runs_allowed ?? 1}</td>
             <td><span className={`chip ${c.status === "OPEN" ? "ok" : "quiet"}`}>{t(`prl.cal_${c.status}`)}</span></td>
-            {can && <td><button className="btn" onClick={() => toggle(c)}>{t(c.status === "OPEN" ? "prl.close" : "prl.reopen")}</button></td>}</tr>
+            {can && <td><div className="ctrl"><button className="btn" onClick={() => toggle(c)}>{t(c.status === "OPEN" ? "prl.close" : "prl.reopen")}</button>
+              <select aria-label={t("prm.runs_allowed")} value={runs[c.period] ?? String(c.runs_allowed ?? 1)} onChange={e => setRuns({ ...runs, [c.period]: e.target.value })}>{[1, 2, 3, 4].map(n => <option key={n}>{n}</option>)}</select>
+              <input aria-label={t("prl.reason")} placeholder={t("prl.reason")} value={runs[`${c.period}:why`] ?? ""} onChange={e => setRuns({ ...runs, [`${c.period}:why`]: e.target.value })} />
+              <button className="btn" onClick={() => allow(c)}>{t("prl.set")}</button></div></td>}</tr>
         ))}</tbody>
       </table></div>
     </div>
