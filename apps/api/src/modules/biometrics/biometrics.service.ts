@@ -71,6 +71,7 @@ export async function ingestEnrolment(clientId: string, correlationId: string, b
       cases.push(ref);
     }
     await syncEmployee(c, b.employeeNo);
+    if (status === "ENROLLED") await c.query("UPDATE bio_appointments SET status = 'DONE', handled_by = 'ABIS' WHERE employee_no = $1 AND status IN ('REQUESTED','SCHEDULED')", [b.employeeNo]);
     await audit(c, { actor: clientId, action: `biometric.enrolment.${status.toLowerCase()}`, entity: "employee", entityId: b.employeeNo,
       data: { enrolmentRef: b.enrolmentRef, station: st.id, modalities: b.modalities, quality: b.quality, cases, correlationId } });
     if (cases.length) await notify(c, { role: "HR_OFFICER", orgId: "MOF", key: "biometric.case_opened", params: { employee: b.employeeNo, n: cases.length } });

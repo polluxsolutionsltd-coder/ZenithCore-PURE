@@ -13,9 +13,9 @@ function Outbox() {
   return <button className="btn outbox" onClick={() => syncOutbox()} title={t("offline.sync_now")}>⇅ {t("offline.waiting", { n })}</button>;
 }
 
-export interface Me { id: number; username: string; role: string; org_id?: string; full_name_en: string; full_name_ar: string; org_en: string; org_ar: string; org_fr: string }
+export interface Me { id: number; username: string; role: string; org_id?: string; employee_no?: string | null; is_manager?: boolean; full_name_en: string; full_name_ar: string; org_en: string; org_ar: string; org_fr: string }
 
-function Notifications() {
+function Notifications({ role }: { role: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<any[]>([]);
@@ -30,6 +30,7 @@ function Notifications() {
     else if (String(n.key).startsWith("budgetprep.") || String(n.key).startsWith("mtef.")) window.location.hash = "/budget-prep";
     else if (String(n.key).startsWith("ledger.")) window.location.hash = "/ledger";
     else if (String(n.key).startsWith("release.")) window.location.hash = "/releases";
+    else if (String(n.key).startsWith("portal.") || (String(n.key).startsWith("hr.") && role === "EMPLOYEE")) window.location.hash = "/portal";
     else if (String(n.key).startsWith("hr.")) window.location.hash = "/hr";
     else if (String(n.key).startsWith("proc.")) window.location.hash = "/procurement";
     else if (String(n.key).startsWith("asset.")) window.location.hash = "/assets";
@@ -84,8 +85,9 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/debt", "nav.debt", ["DEBT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ACCOUNTANT", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/pensions", "nav.pensions", ["PENSION_OFFICER", "HR_OFFICER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/helpdesk", "nav.helpdesk", ["HELPDESK", "ADMIN", "AUDITOR"].includes(me.role)],
-    ["/reports", "nav.reports", !["HELPDESK", "REVENUE_OFFICER", "HR_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER"].includes(me.role)],
-    ["/dashboard", "nav.dashboard", true],
+    ["/reports", "nav.reports", !["HELPDESK", "REVENUE_OFFICER", "HR_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "EMPLOYEE"].includes(me.role)],
+    ["/portal", "nav.portal", me.role === "EMPLOYEE"],
+    ["/dashboard", "nav.dashboard", me.role !== "EMPLOYEE"],
     ["/help", "nav.help", true],
     ["/audit", "nav.audit", ["AUDITOR", "ADMIN"].includes(me.role)],
     ["/delegations", "nav.delegations", ["MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
@@ -105,7 +107,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
       <a className="skip" href="#main">{t("a11y.skip")}</a>
       <header className="top">
         <div className="wrap bar">
-          <a className="brand" href="#/inbox">
+          <a className="brand" href={me.role === "EMPLOYEE" ? "#/portal" : "#/inbox"}>
             <Brand sub={t("app.edition")} />
           </a>
           <nav className="nav" aria-label="main">
@@ -120,7 +122,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
               ))}
             </div>
             <Outbox />
-            <Notifications />
+            <Notifications role={me.role} />
             <div className="who">
               <b>{lang === "ar" ? me.full_name_ar : me.full_name_en}</b>
               <small>{t(`role.${me.role}`)} · {name(me, "org_")}</small>

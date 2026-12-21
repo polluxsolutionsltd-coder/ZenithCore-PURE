@@ -29,6 +29,9 @@ import { printPayrollReport } from "./modules/payroll/payroll.print.js";
 import * as hrCases from "./modules/hr/hr.cases.js";
 import { printHrDoc } from "./modules/hr/hr.docs.js";
 import * as hrTalent from "./modules/hr/hr.talent.js";
+import * as portal from "./modules/hr/hr.portal.js";
+import * as att from "./modules/hr/hr.attendance.js";
+import * as bioAppt from "./modules/biometrics/appointments.js";
 import * as hrOrg from "./modules/hr/hr.org.js";
 import * as debtReg from "./modules/debt/debt.register.js";
 import * as debt from "./modules/debt/debt.service.js";
@@ -246,6 +249,66 @@ export function buildRoutes(): Router {
   r.get("/api/hr/training/enrolments", ctx => hrTalent.enrolments(ctx.user!, { courseId: ctx.query.get("courseId") ? Number(ctx.query.get("courseId")) : undefined, employeeNo: ctx.query.get("employeeNo") ?? undefined, year: ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined }));
   r.post("/api/hr/training/enrolments/:id/result", ctx => hrTalent.recordResult(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/hr/leave/monitor", ctx => hrTalent.leaveMonitor(ctx.user!));
+
+  // HR stage 5 – the self-service portal (FP 8.27, 8.25.8)
+  const pdfOut = (ctx: any, out: { pdf: Buffer; filename: string; code: string; copyNo: number }) => {
+    ctx.res.writeHead(200, { "content-type": "application/pdf", "content-length": out.pdf.length, "content-disposition": `inline; filename="${out.filename}"`, "cache-control": "no-store",
+      "x-zc-verify-code": out.code, "x-zc-copy": String(out.copyNo) });
+    ctx.res.end(out.pdf);
+  };
+  const baseOf = (ctx: any) => process.env.PUBLIC_URL ?? `${process.env.TRUST_PROXY === "1" ? String(ctx.req.headers["x-forwarded-proto"] ?? "http").split(",")[0] : "http"}://${ctx.req.headers.host ?? "localhost"}`;
+  r.get("/api/portal/home", ctx => portal.home(ctx.user!));
+  r.get("/api/portal/record", ctx => portal.record(ctx.user!));
+  r.post("/api/portal/appraisals/:id/comment", ctx => portal.commentAppraisal(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/portal/paths/:code/agree", ctx => portal.agreePath(ctx.user!, ctx.params.code));
+  r.get("/api/portal/leave", ctx => portal.myLeave(ctx.user!));
+  r.post("/api/portal/leave", ctx => portal.requestLeave(ctx.user!, ctx.body));
+  r.post("/api/portal/leave/:id/withdraw", ctx => portal.withdrawLeave(ctx.user!, id(ctx.params.id)));
+  r.get("/api/portal/payslips", ctx => portal.payslips(ctx.user!));
+  r.get("/api/portal/payslips/:run/print", async ctx => pdfOut(ctx, await printForm(ctx.user!, "payslip", await portal.ownPayslip(ctx.user!, id(ctx.params.run)), ctx.query.get("lang") ?? "ar", baseOf(ctx))));
+  r.get("/api/portal/pay-rules", ctx => portal.payRules(ctx.user!));
+  r.get("/api/portal/opportunities", ctx => portal.opportunities(ctx.user!));
+  r.get("/api/portal/requests", ctx => portal.myRequests(ctx.user!));
+  r.post("/api/portal/requests", ctx => portal.fileRequest(ctx.user!, ctx.body));
+  r.post("/api/portal/requests/:id/withdraw", ctx => portal.withdrawRequest(ctx.user!, id(ctx.params.id)));
+  r.get("/api/portal/requests/:id/print", async ctx => pdfOut(ctx, await portal.printRequestDoc(ctx.user!, id(ctx.params.id), ctx.query.get("lang") ?? "ar", baseOf(ctx))));
+  r.get("/api/portal/news", ctx => portal.news(ctx.user!));
+  r.get("/api/portal/attendance", ctx => portal.myAttendance(ctx.user!, ctx.query.get("period") ?? undefined));
+  r.get("/api/portal/enrolment", ctx => bioAppt.myEnrolment(ctx.user!));
+  r.post("/api/portal/enrolment/appointments", ctx => bioAppt.bookOwn(ctx.user!, ctx.body));
+  r.post("/api/portal/enrolment/appointments/:id/cancel", ctx => bioAppt.cancelOwn(ctx.user!, id(ctx.params.id)));
+  r.get("/api/portal/team", ctx => portal.team(ctx.user!));
+  r.get("/api/portal/team/schedule", ctx => portal.teamSchedule(ctx.user!, ctx.query.get("period") ?? undefined));
+  r.get("/api/portal/team/requests", ctx => portal.teamRequests(ctx.user!));
+  r.post("/api/portal/team/leave/:id/endorse", ctx => portal.endorseLeave(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/portal/team/requests/:id/decide", ctx => portal.managerDecide(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/portal/team/interviews", ctx => portal.interview(ctx.user!, ctx.body));
+  r.get("/api/portal/team/evaluations", ctx => portal.teamEvaluations(ctx.user!));
+  r.get("/api/portal/team/development", ctx => portal.teamDevelopment(ctx.user!));
+  r.post("/api/portal/team/memos", ctx => portal.publishMemo(ctx.user!, ctx.body));
+  r.post("/api/portal/team/attendance", ctx => portal.teamSheet(ctx.user!, ctx.body));
+  r.get("/api/hr/portal/requests", ctx => portal.hrRequests(ctx.user!, ctx.query.get("status") ?? undefined));
+  r.post("/api/hr/portal/requests/:id/decide", ctx => portal.hrDecide(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/hr/portal/news", ctx => portal.hrNews(ctx.user!));
+  r.post("/api/hr/portal/news", ctx => portal.publishNews(ctx.user!, ctx.body));
+  r.post("/api/hr/portal/news/:id/withdraw", ctx => portal.withdrawNews(ctx.user!, id(ctx.params.id)));
+  r.get("/api/hr/portal/accounts", ctx => portal.accounts(ctx.user!, ctx.query.get("ministry") ?? undefined));
+  r.post("/api/hr/portal/accounts", ctx => portal.openAccounts(ctx.user!, ctx.body));
+  // attendance (FP 8.3)
+  r.get("/api/hr/attendance/months", ctx => att.months(ctx.user!, { period: ctx.query.get("period") ?? undefined, ministryId: ctx.query.get("ministry") ?? undefined }));
+  r.post("/api/hr/attendance/months/compute", ctx => att.computeMonth(ctx.user!, ctx.body));
+  r.post("/api/hr/attendance/months/validate", ctx => att.validateMonth(ctx.user!, ctx.body));
+  r.get("/api/hr/attendance/employees/:no", ctx => att.employeeMonth(ctx.user!, ctx.params.no, ctx.query.get("period") ?? new Date().toISOString().slice(0, 7)));
+  r.get("/api/hr/attendance/clockings", ctx => att.clockings(ctx.user!, { employeeNo: ctx.query.get("employee") ?? undefined, period: ctx.query.get("period") ?? undefined }));
+  r.post("/api/hr/attendance/import", ctx => att.importClockings(ctx.user!, ctx.body));
+  r.post("/api/hr/attendance/manual", ctx => att.manualClocking(ctx.user!, ctx.body));
+  // remote enrolment (FP 8.2.1)
+  r.get("/api/biometrics/appointments", ctx => bioAppt.appointments(ctx.user!, ctx.query.get("status") ?? undefined));
+  r.post("/api/biometrics/appointments", ctx => bioAppt.bookFor(ctx.user!, ctx.body));
+  r.post("/api/biometrics/appointments/:id/schedule", ctx => bioAppt.schedule(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/biometrics/appointments/:id/cancel", ctx => bioAppt.cancel(ctx.user!, id(ctx.params.id)));
+  r.get("/api/biometrics/startup", ctx => bioAppt.startup(ctx.user!));
+  r.post("/api/biometrics/startup/validate", ctx => bioAppt.validateStartup(ctx.user!, ctx.body));
   r.post("/api/hr/positions/:id/abolish", ctx => hrOrg.abolishPosition(ctx.user!, ctx.params.id, ctx.body));
   r.get("/api/hr/ceilings", ctx => hrOrg.ceilings(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
   r.post("/api/hr/ceilings", ctx => hrOrg.setCeiling(ctx.user!, ctx.body));
@@ -375,6 +438,15 @@ export function buildRoutes(): Router {
   r.get("/api/rules", async () => ({ keys: Object.fromEntries(Object.entries(RULE_KEYS).map(([k, v]) => [k, v.describe])), rules: await listRules() }));
   r.post("/api/rules", ctx => tx(c => setRule(c, ctx.user!.username, ctx.body)), { roles: ["ADMIN"] });
 
+  // clockings from the attendance terminals (partner API)
+  r.post("/api/v1/attendance/clockings", async ctx => {
+    const client = await clientFromKey(ctx.req, "attendance.write");
+    const out = await idempotentInbound({
+      client, msgType: "attendance.clockings", key: ctx.req.headers["idempotency-key"] as string | undefined, body: ctx.body,
+      correlationId: ctx.correlationId, res: ctx.res, run: () => att.ingestClockings(client.id, ctx.correlationId, ctx.body),
+    });
+    send(ctx.res, out.status, out.body);
+  }, { auth: false });
   // D2 – inbound partner API (API key + Idempotency-Key + correlation ID; no user session)
   r.post("/api/v1/moad/personnel", async ctx => {
     const client = await clientFromKey(ctx.req, "moad.personnel.write");

@@ -24,8 +24,9 @@ export function userFromToken(header?: string): AuthUser | undefined {
 
 export async function profile(id: number) {
   const r = await db().query(
-    `SELECT u.id, u.username, u.full_name_en, u.full_name_ar, u.role, u.lang, u.org_id,
-            o.name_en AS org_en, o.name_ar AS org_ar, o.name_fr AS org_fr, o.kind AS org_kind
+    `SELECT u.id, u.username, u.full_name_en, u.full_name_ar, u.role, u.lang, u.org_id, u.employee_no,
+            o.name_en AS org_en, o.name_ar AS org_ar, o.name_fr AS org_fr, o.kind AS org_kind,
+            (u.employee_no IS NOT NULL AND EXISTS (SELECT 1 FROM payroll_employees x WHERE x.line_manager = u.employee_no AND x.active)) AS is_manager
        FROM users u JOIN orgs o ON o.id = u.org_id WHERE u.id = $1`, [id]);
   return r.rows[0];
 }

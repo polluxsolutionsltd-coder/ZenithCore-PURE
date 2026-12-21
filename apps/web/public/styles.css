@@ -236,3 +236,23 @@ ul.codes { list-style: none; padding: 0; margin: 0; display: grid; grid-template
 .help-task > summary { cursor: pointer; }
 .help-task ol { margin: 10px 0 0; padding-inline-start: 22px; }
 .help-task li { margin: 4px 0; }
+
+/* HR self-service portal (stage 5): cards, team schedule, phone layout */
+.cards4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.cards4 .card { text-align: start; background: var(--surface); color: var(--ink); font: inherit; }
+button.card { cursor: pointer; } button.card:hover { border-color: var(--accent); }
+.card .big { font-size: 1.5rem; font-weight: 700; margin-top: 2px; }
+.btn.link { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; min-height: 0; }
+table.sched td.dc { text-align: center; padding: 4px 2px; font-family: var(--mono); min-width: 1.6em; }
+table.sched th.n { padding: 4px 2px; }
+td.dc-P { background: var(--ok-soft); color: var(--ok); }
+td.dc-A { background: var(--bad-soft); color: var(--bad); font-weight: 700; }
+td.dc-L, td.dc-T, td.dc-S { background: var(--warn-soft); color: var(--warn); }
+td.dc-W, td.dc-H { background: var(--sunk); color: var(--muted); }
+@media (max-width: 760px) {
+  .cards4 { grid-template-columns: 1fr 1fr; }
+  .seg.scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .seg.scroll button { white-space: nowrap; flex: 0 0 auto; }
+  .portal .grid4 { grid-template-columns: 1fr; }
+  .portal .ctrl { flex-wrap: wrap; }
+}

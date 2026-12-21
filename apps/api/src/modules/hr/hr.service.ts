@@ -17,6 +17,7 @@ import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { signDecision, verifyDecision } from "../esign/esign.service.js";
 import { getRule } from "../rules/rules.service.js";
+import { bookRecruit } from "../biometrics/appointments.js";
 
 const READERS = ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"];
 const money = (n: any) => Math.round(Number(n) * 100) / 100;
@@ -216,6 +217,8 @@ export async function decideAction(u: AuthUser, id: number, input: { decision: "
                                              h.qualification ?? null, h.phone ?? null, h.email ?? null]);
       if (h.candidateId) await c.query("UPDATE hr_candidates SET status = 'HIRED', employee_no = $2 WHERE id = $1", [h.candidateId, employeeNo]);
       await c.query("INSERT INTO hr_position_occupancy (position_id, employee_no, start_date, action_ref) VALUES ($1,$2,$3,$4)", [pos.id, employeeNo, a.ed, a.ref]);
+      // the recruit's biometrics are collected at the MoAD before the first pay (FP 8.2.1)
+      await bookRecruit(c, u.username, employeeNo!);
     } else if (a.kind === "PROMOTION") {
       await c.query("UPDATE payroll_employees SET grade = $2, monthly_gross = $3 WHERE employee_no = $1", [employeeNo, p.grade, p.monthlyGross]);
     } else if (a.kind === "TRANSFER") {
@@ -273,30 +276,44 @@ export async function leaveBalance(c: Db, no: string, year = new Date().getFullY
 
 export async function requestLeave(u: AuthUser, input: { employeeNo: string; kind: string; from: string; to: string; note?: string }) {
   if (u.role !== "HR_OFFICER") throw forbidden();
-  if (!isDate(input.from) || !isDate(input.to) || input.to < input.from) throw badRequest("hr.invalid_dates");
-  if (input.from.slice(0, 4) !== input.to.slice(0, 4)) throw badRequest("hr.leave_crosses_year");
   return tx(async c => {
     const e = (await c.query("SELECT * FROM payroll_employees WHERE employee_no = $1 AND active", [input.employeeNo])).rows[0];
     if (!e) throw badRequest("hr.unknown_employee");
     const scope = ministryScope(u);
     if (scope && e.ministry_id !== scope) throw forbidden();
-    const rule = await leaveRule(c, input.from);
-    if (!rule) throw badRequest("hr.no_leave_rule");
-    if (!(input.kind in rule.entitlements)) throw badRequest("hr.unknown_leave_kind");
-    const overlap = (await c.query("SELECT ref FROM leave_requests WHERE employee_no = $1 AND status IN ('SUBMITTED','APPROVED') AND from_date <= $3 AND to_date >= $2", [e.employee_no, input.from, input.to])).rows[0];
-    if (overlap) throw conflict("hr.leave_overlaps", { ref: overlap.ref });
-    const days = workingDays(input.from, input.to, rule.weekend);
-    if (!days) throw badRequest("hr.no_working_days");
-    const bal = (await leaveBalance(c, e.employee_no, Number(input.from.slice(0, 4)))).find(b => b.kind === input.kind)!;
-    if (days > bal.remaining) throw badRequest("hr.leave_exceeds_balance", { days, remaining: bal.remaining });
-    const seq = (await c.query("SELECT nextval('leave_ref_seq') AS n")).rows[0].n;
-    const ref = `LV-${input.from.slice(0, 4)}-${String(seq).padStart(5, "0")}`;
-    const r = (await c.query("INSERT INTO leave_requests (ref, employee_no, kind, from_date, to_date, days, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
-      [ref, e.employee_no, input.kind, input.from, input.to, days, input.note?.trim() || null, u.id])).rows[0];
-    await audit(c, { actor: u.username, action: "hr.leave_request", entity: "leave_request", entityId: r.id, data: { ref, employeeNo: e.employee_no, kind: input.kind, from: input.from, to: input.to, days } });
-    await notify(c, { role: "MINISTRY_APPROVER", orgId: e.ministry_id, key: "hr.leave_awaiting", params: { ref } });
-    return { id: r.id, ref, days, status: "SUBMITTED" };
+    return fileLeave(c, u, e, input, "HR");
   });
+}
+
+/**
+ * Files a leave request (FP 8.25.8): by HR, by the official in the portal, or by their manager.
+ * A request the official files goes to their line manager first; then the ministry decides.
+ */
+export async function fileLeave(c: Db, u: AuthUser, e: any, input: { kind: string; from: string; to: string; note?: string }, via: "HR" | "SELF" | "MANAGER") {
+  if (!isDate(input.from) || !isDate(input.to) || input.to < input.from) throw badRequest("hr.invalid_dates");
+  if (input.from.slice(0, 4) !== input.to.slice(0, 4)) throw badRequest("hr.leave_crosses_year");
+  const rule = await leaveRule(c, input.from);
+  if (!rule) throw badRequest("hr.no_leave_rule");
+  if (!(input.kind in rule.entitlements)) throw badRequest("hr.unknown_leave_kind");
+  const overlap = (await c.query("SELECT ref FROM leave_requests WHERE employee_no = $1 AND status IN ('SUBMITTED','APPROVED') AND from_date <= $3 AND to_date >= $2", [e.employee_no, input.from, input.to])).rows[0];
+  if (overlap) throw conflict("hr.leave_overlaps", { ref: overlap.ref });
+  const days = workingDays(input.from, input.to, rule.weekend);
+  if (!days) throw badRequest("hr.no_working_days");
+  const bal = (await leaveBalance(c, e.employee_no, Number(input.from.slice(0, 4)))).find(b => b.kind === input.kind)!;
+  if (days > bal.remaining) throw badRequest("hr.leave_exceeds_balance", { days, remaining: bal.remaining });
+  const seq = (await c.query("SELECT nextval('leave_ref_seq') AS n")).rows[0].n;
+  const ref = `LV-${input.from.slice(0, 4)}-${String(seq).padStart(5, "0")}`;
+  const manager = via === "SELF" && e.line_manager ? "PENDING" : via === "MANAGER" ? "ENDORSED" : null;
+  const r = (await c.query(
+    `INSERT INTO leave_requests (ref, employee_no, kind, from_date, to_date, days, note, created_by, filed_via, manager_status, manager_by, manager_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [ref, e.employee_no, input.kind, input.from, input.to, days, input.note?.trim() || null, u.id, via, manager, via === "MANAGER" ? u.username : null, via === "MANAGER" ? new Date() : null])).rows[0];
+  await audit(c, { actor: u.username, action: "hr.leave_request", entity: "leave_request", entityId: r.id, data: { ref, employeeNo: e.employee_no, kind: input.kind, from: input.from, to: input.to, days, via } });
+  if (manager === "PENDING") {
+    const m = (await c.query("SELECT id FROM users WHERE employee_no = $1 AND active", [e.line_manager])).rows[0];
+    if (m) await notify(c, { userId: m.id, key: "portal.leave_to_endorse", params: { ref, employee: e.employee_no } });
+  } else await notify(c, { role: "MINISTRY_APPROVER", orgId: e.ministry_id, key: "hr.leave_awaiting", params: { ref } });
+  return { id: r.id, ref, days, status: "SUBMITTED", withManager: manager === "PENDING" };
 }
 
 export async function decideLeave(u: AuthUser, id: number, input: { decision: "approve" | "reject"; reason?: string }) {
@@ -308,6 +325,7 @@ export async function decideLeave(u: AuthUser, id: number, input: { decision: "a
     if (!r) throw notFound();
     if (r.ministry_id !== u.orgId) throw forbidden();
     if (r.status !== "SUBMITTED") throw conflict("hr.already_decided");
+    if (r.manager_status === "PENDING") throw conflict("hr.leave_with_manager");
     if (input.decision === "reject" && reason.length < 10) throw badRequest("hr.reason_required");
     const status = input.decision === "approve" ? "APPROVED" : "REJECTED";
     await c.query("UPDATE leave_requests SET status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 WHERE id = $1", [id, status, u.id, reason || null]);
@@ -321,11 +339,11 @@ export async function listLeave(u: AuthUser) {
   if (!READERS.includes(u.role)) throw forbidden();
   const m = ministryScope(u);
   return (await db().query(
-    `SELECT l.id, l.ref, l.employee_no, l.kind, l.from_date::text AS from_date, l.to_date::text AS to_date, l.days, l.note, l.status, l.decision_reason,
+    `SELECT l.id, l.ref, l.employee_no, l.kind, l.from_date::text AS from_date, l.to_date::text AS to_date, l.days, l.note, l.status, l.decision_reason, l.filed_via, l.manager_status, l.manager_by, l.manager_note,
             e.full_name_ar, e.full_name_en, e.ministry_id, cu.username AS created_by_name, du.username AS decided_by_name
        FROM leave_requests l JOIN payroll_employees e ON e.employee_no = l.employee_no JOIN users cu ON cu.id = l.created_by LEFT JOIN users du ON du.id = l.decided_by
       ${m ? "WHERE e.ministry_id = $1" : ""} ORDER BY l.id DESC`, m ? [m] : [])).rows
-    .map((r: any) => ({ ...r, actions: r.status === "SUBMITTED" && u.role === "MINISTRY_APPROVER" && u.orgId === r.ministry_id ? ["approve", "reject"] : [] }));
+    .map((r: any) => ({ ...r, actions: r.status === "SUBMITTED" && r.manager_status !== "PENDING" && u.role === "MINISTRY_APPROVER" && u.orgId === r.ministry_id ? ["approve", "reject"] : [] }));
 }
 
 /** Employees on approved unpaid leave for the whole of a payroll month (YYYY-MM). */

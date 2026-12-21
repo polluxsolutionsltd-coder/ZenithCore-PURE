@@ -3,6 +3,7 @@
  * their dated rates, variations (four eyes), the payroll calendar and biometric enrolment.
  */
 import React, { useState } from "react";
+import { EnrolmentDesk } from "./HRPortal";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
@@ -35,7 +36,7 @@ export function PayrollPage({ role, orgId }: { role: string; orgId?: string }) {
       {tab === "elements" && <Elements role={role} />}
       {tab === "variations" && <Variations role={role} />}
       {tab === "calendar" && <Calendar role={role} />}
-      {tab === "enrolment" && <Enrolment role={role} />}
+      {tab === "enrolment" && <><Enrolment role={role} /><EnrolmentDesk role={role} orgId={orgId} /></>}
       {tab === "checks" && <Checks role={role} />}
       {tab === "groups" && <Groups role={role} />}
       {tab === "reports" && <Reports />}

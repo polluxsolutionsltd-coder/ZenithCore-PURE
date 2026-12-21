@@ -13,7 +13,7 @@ import { afterPassword, failAttempt } from "../security/security.service.js";
 export const ROLE_ORG: Record<string, string[]> = {
   SPENDING_UNIT: ["SPENDING_UNIT"], MINISTRY_APPROVER: ["MINISTRY"], FIN_CONTROLLER: ["CONTROLLER"],
   REGIONAL_TREASURY: ["REGIONAL_TREASURY"], TREASURY_HQ: ["TREASURY_HQ"], ADMIN: ["MOF"], AUDITOR: ["AUDIT"],
-  REVENUE_OFFICER: ["REGIONAL_TREASURY", "TREASURY_HQ"], HELPDESK: ["MOF"], HR_OFFICER: ["MINISTRY", "MOF"], BUDGET_DIRECTOR: ["MOF"], ACCOUNTANT: ["TREASURY_HQ", "MOF"], PROCUREMENT_OFFICER: ["MINISTRY"], STORES_OFFICER: ["MINISTRY"], PENSION_OFFICER: ["MOF"], DEBT_OFFICER: ["MOF"],
+  REVENUE_OFFICER: ["REGIONAL_TREASURY", "TREASURY_HQ"], HELPDESK: ["MOF"], HR_OFFICER: ["MINISTRY", "MOF"], BUDGET_DIRECTOR: ["MOF"], ACCOUNTANT: ["TREASURY_HQ", "MOF"], PROCUREMENT_OFFICER: ["MINISTRY"], STORES_OFFICER: ["MINISTRY"], PENSION_OFFICER: ["MOF"], DEBT_OFFICER: ["MOF"], EMPLOYEE: ["MINISTRY", "MOF"],
 };
 
 const MAX_FAILED = () => Number(process.env.LOGIN_MAX_FAILED ?? 5);
@@ -60,6 +60,8 @@ export async function createUser(admin: AuthUser, input: { username: string; rol
   const username = String(input.username ?? "").trim().toLowerCase();
   if (!/^[a-z][a-z0-9._-]{2,39}$/.test(username)) throw badRequest("users.invalid_username");
   if (!ROLE_ORG[input.role]) throw badRequest("users.invalid_role");
+  // an official's portal account is tied to their staff record and opened by HR
+  if (input.role === "EMPLOYEE") throw badRequest("users.employee_via_hr");
   if (!input.fullNameEn?.trim() || !/[؀-ۿ]/.test(input.fullNameAr ?? "")) throw badRequest("users.names_required");
   return tx(async c => {
     const org = (await c.query("SELECT kind FROM orgs WHERE id = $1", [input.orgId])).rows[0];
@@ -82,6 +84,7 @@ export async function updateUser(admin: AuthUser, id: number, input: { active?: 
     const changes: Record<string, any> = {};
     if (input.role || input.orgId) {
       const role = input.role ?? u.role, orgId = input.orgId ?? u.org_id;
+      if ((role === "EMPLOYEE") !== (u.role === "EMPLOYEE")) throw badRequest("users.employee_via_hr");
       const org = (await c.query("SELECT kind FROM orgs WHERE id = $1", [orgId])).rows[0];
       if (!ROLE_ORG[role] || !org || !ROLE_ORG[role].includes(org.kind)) throw badRequest("users.role_org_mismatch");
       await c.query("UPDATE users SET role = $2, org_id = $3 WHERE id = $1", [id, role, orgId]);

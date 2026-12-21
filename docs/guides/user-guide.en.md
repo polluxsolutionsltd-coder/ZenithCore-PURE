@@ -15,12 +15,13 @@ What each role does in ZenithCore, step by step. This guide is generated from th
 9. Accountant (Treasury accounting)
 10. Stores and assets officer (ministry)
 11. HR and payroll officer
-12. Pension officer (Ministry of Finance)
-13. Debt officer (Debt Management Department)
-14. Revenue officer (cashier)
-15. Citizen's Budget Helpdesk
-16. System administrator
-17. Auditor
+12. Public employee
+13. Pension officer (Ministry of Finance)
+14. Debt officer (Debt Management Department)
+15. Revenue officer (cashier)
+16. Citizen's Budget Helpdesk
+17. System administrator
+18. Auditor
 
 ## For everyone
 
@@ -300,6 +301,30 @@ You keep positions and employee records, propose personnel actions and leave, an
 
 1. In “HR management” › “Staff”, open an employee to see the full record; update personal data with a reason (every change is kept), record skills and experience, and add documents (scanned pages or an address in the document system). Every view and print is logged.
 2. Ministry of Finance HR keeps the organisation structure, the job catalogue and the skills repository; “Workforce” and “Listings” give the dashboard, the forecast and the employee and position listings (CSV).
+
+## Public employee
+
+Public employees use the self-service portal, on a computer or a phone: their record, leave, payslips, requests, attendance and biometric enrolment. Line managers also manage their team.
+
+### Ask for leave or an exit authorisation
+
+1. Open My portal, then Leave.
+2. Check your balance, choose the kind of leave and the dates, and send.
+3. Your line manager endorses it, then the ministry decides; you are notified at each step.
+4. For a few hours away, use Exit authorisation on the same page.
+
+### Print a payslip or a certificate
+
+1. Pay lists your payslips; choose the language and print.
+2. For a work or salary certificate, open Requests, choose Administrative document and send.
+3. When HR has issued it, print it from Requests; it carries a verification code.
+
+### Manage my team (line managers)
+
+1. My team shows who is in today and what waits for you.
+2. Endorse or refuse leave and requests (a refusal needs a reason).
+3. Read the month's schedule, absences and lateness; record the attendance sheet where there is no terminal.
+4. Record the annual interview; the ministry validates it.
 
 ## Pension officer (Ministry of Finance)
 

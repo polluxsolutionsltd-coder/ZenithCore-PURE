@@ -3,6 +3,7 @@
  * HR officers prepare; the ministry approves (signed); payroll follows the record.
  */
 import React, { useState } from "react";
+import { AttendanceAdmin, PortalAdmin } from "./HRPortal";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
@@ -10,7 +11,7 @@ import { Jobs, Listings, Organisation, StaffRecord, Workforce } from "./HROrg";
 import { Cases, Retirements } from "./HRCases";
 import { Careers, HireDocs, LeaveMonitor, Recruitment, Training } from "./HRTalent";
 
-const TABS = ["actions", "recruitment", "cases", "retirements", "careers", "training", "establishment", "employees", "leave", "organisation", "jobs", "workforce", "reports"] as const;
+const TABS = ["actions", "portal", "recruitment", "cases", "retirements", "careers", "training", "establishment", "employees", "leave", "attendance", "organisation", "jobs", "workforce", "reports"] as const;
 const KINDS = ["HIRE", "PROMOTION", "TRANSFER", "EXIT"] as const;
 const tone = (s: string) => s === "APPROVED" ? "ok" : s === "REJECTED" ? "bad" : "warn";
 const person = (lang: string, e: any) => (lang === "ar" ? e.full_name_ar : e.full_name_en) || e.full_name_ar || e.full_name_en || "";
@@ -38,6 +39,8 @@ export function HRPage({ role, orgId }: { role: string; orgId?: string }) {
       {tab === "jobs" && <Jobs role={role} orgId={orgId} />}
       {tab === "workforce" && <Workforce />}
       {tab === "reports" && <Listings />}
+      {tab === "portal" && <PortalAdmin role={role} orgId={orgId} />}
+      {tab === "attendance" && <AttendanceAdmin role={role} />}
     </section>
   );
 }
@@ -236,6 +239,7 @@ function Leave({ role }: { role: string }) {
             <span className={`chip ${tone(l.status)}`}>{t(`hr.status_${l.status}`)}</span>
           </div>
           {l.note && <div className="small">{l.note}</div>}
+          {l.filed_via && l.filed_via !== "HR" && <div className="small muted" data-testid="leave-via">{t(`pt.via_${l.filed_via}`)}{l.manager_status && <> · <span className={`chip ${l.manager_status === "ENDORSED" ? "ok" : l.manager_status === "REFUSED" ? "bad" : "warn"}`}>{t(`pt.ms_${l.manager_status}`)}</span></>}{l.manager_note && <> · {l.manager_note}</>}</div>}
           {l.actions.length > 0 && <Decide url={`/api/hr/leave/${l.id}/decision`} onDone={e => { setError(e ?? null); if (!e) list.reload(); }} />}
         </article>
       ))}

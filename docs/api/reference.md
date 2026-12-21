@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-444 operations in 29 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+495 operations in 30 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -89,7 +89,7 @@ Suppliers and procurements: request, tender, bids, award.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
-| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/suppliers` | Supplier register with status, open commitments and performance rating | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, Treasury HQ |
 | `POST` | `/api/suppliers` | Register a supplier (IBAN checked) | Procurement officer |
 | `POST` | `/api/suppliers/{id}/status` | Suspend or reinstate a supplier (reason required) | Procurement officer |
 | `GET` | `/api/procurements` | Procurements in your scope | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, Treasury HQ |
@@ -337,6 +337,20 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/training/enrolments` | Registrations and results (?courseId=&employeeNo=&year=) <br><small>query: `courseId`, `employeeNo`, `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/training/enrolments/{id}/result` | Record attendance, test, evaluation and feedback | HR officer |
 | `GET` | `/api/hr/leave/monitor` | Individual leave monitoring: balances, permissions, on leave now, alerts | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/portal/requests` | Portal requests for HR to handle <br><small>query: `status`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/portal/requests/{id}/decide` | HR approves (and carries out) or rejects a portal request | HR officer |
+| `GET` | `/api/hr/portal/news` | News, memos and events published by HR | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/portal/news` | HR publishes news, a memo or an event | HR officer |
+| `POST` | `/api/hr/portal/news/{id}/withdraw` | HR withdraws a news item | HR officer |
+| `GET` | `/api/hr/portal/accounts` | Staff and their portal accounts <br><small>query: `ministry`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/portal/accounts` | Opens portal accounts with one-time passwords (one official, or a ministry) | HR officer |
+| `GET` | `/api/hr/attendance/months` | The month's attendance tally per employee and its pay effect <br><small>query: `ministry`, `period`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/attendance/months/compute` | Computes the month's attendance tally | HR officer |
+| `POST` | `/api/hr/attendance/months/validate` | Validates the month: deductions and overtime become approved variations of the next payroll month | HR officer |
+| `GET` | `/api/hr/attendance/employees/{no}` | One employee's month, day by day <br><small>query: `period`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `GET` | `/api/hr/attendance/clockings` | Clockings received <br><small>query: `employee`, `period`</small> | Administrator, Auditor, HR officer, Ministry approver |
+| `POST` | `/api/hr/attendance/import` | Loads a file of clockings from a terminal that is not connected (all or nothing) | HR officer |
+| `POST` | `/api/hr/attendance/manual` | HR records the attendance sheet of an employee | HR officer |
 | `POST` | `/api/hr/positions/{id}/abolish` | Abolish a vacant position (history kept) | HR officer |
 | `GET` | `/api/hr/ceilings` | Manpower ceilings by ministry and year, with positions held <br><small>query: `year`</small> | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/ceilings` | Set a ministry's manpower ceiling for a year | HR officer |
@@ -368,6 +382,43 @@ Grades, positions, employees, personnel actions, leave.
 | `GET` | `/api/hr/leave` | Leave requests | Administrator, Auditor, HR officer, Ministry approver |
 | `POST` | `/api/hr/leave` | Request leave | HR officer |
 | `POST` | `/api/hr/leave/{id}/decision` | Approve or reject leave | Ministry approver |
+
+## HR self-service portal
+
+What a public employee does in the portal (own data, leave, payslips, requests, attendance, enrolment) and what a line manager does for the team.
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/portal/home` | The official's home: leave left, last pay, requests in progress, news; for a manager, what waits for them | EMPLOYEE |
+| `GET` | `/api/portal/record` | The official's own record: personal data, employment, skills, training, appraisals, career path, changes | EMPLOYEE |
+| `POST` | `/api/portal/appraisals/{id}/comment` | The official's comment on their appraisal | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/portal/paths/{code}/agree` | The official agrees to their career path | EMPLOYEE |
+| `GET` | `/api/portal/leave` | The official's leave balance and requests | EMPLOYEE |
+| `POST` | `/api/portal/leave` | Leave filed by the official (to their line manager first), or by a manager for a member of the team | EMPLOYEE |
+| `POST` | `/api/portal/leave/{id}/withdraw` | The official withdraws a leave request not yet decided | EMPLOYEE |
+| `GET` | `/api/portal/payslips` | The official's payslips of approved runs | EMPLOYEE |
+| `GET` | `/api/portal/payslips/{run}/print` | Prints the official's payslip (PDF with a verification code) <br><small>query: `lang`</small> | EMPLOYEE |
+| `GET` | `/api/portal/pay-rules` | What each line of the payslip is, how it is calculated, and the income-tax bands | EMPLOYEE |
+| `GET` | `/api/portal/opportunities` | Open courses, calls for applications, vacant posts, next step of the career path | EMPLOYEE |
+| `GET` | `/api/portal/requests` | The official's requests | EMPLOYEE |
+| `POST` | `/api/portal/requests` | A request: exit authorisation, training, loan, advance on premium, administrative document, change of personal data | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/portal/requests/{id}/withdraw` | The official withdraws a request still with the manager or HR | EMPLOYEE |
+| `GET` | `/api/portal/requests/{id}/print` | Prints a document HR has issued (work or salary certificate, service record) <br><small>query: `lang`</small> | EMPLOYEE |
+| `GET` | `/api/portal/news` | News, memos and events for the official | EMPLOYEE |
+| `GET` | `/api/portal/attendance` | The official's attendance for a month, day by day <br><small>query: `period`</small> | EMPLOYEE |
+| `GET` | `/api/portal/enrolment` | The official's biometric enrolment, appointments and the stations | EMPLOYEE |
+| `POST` | `/api/portal/enrolment/appointments` | The official books an enrolment appointment | EMPLOYEE |
+| `POST` | `/api/portal/enrolment/appointments/{id}/cancel` | The official cancels their appointment | EMPLOYEE |
+| `GET` | `/api/portal/team` | Line manager: the team today | EMPLOYEE |
+| `GET` | `/api/portal/team/schedule` | Line manager: the team's month day by day, absences and lateness <br><small>query: `period`</small> | EMPLOYEE |
+| `GET` | `/api/portal/team/requests` | Line manager: the team's leave and requests | EMPLOYEE |
+| `POST` | `/api/portal/team/leave/{id}/endorse` | Line manager endorses or refuses (with a reason) a leave request | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/portal/team/requests/{id}/decide` | Line manager endorses or refuses a request; an exit authorisation is decided here | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/portal/team/interviews` | Line manager records the annual interview; the ministry validates it | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `GET` | `/api/portal/team/evaluations` | Line manager: the team's evaluations | EMPLOYEE |
+| `GET` | `/api/portal/team/development` | Line manager: the team's next career steps and the vacant posts | EMPLOYEE |
+| `POST` | `/api/portal/team/memos` | Line manager publishes a memo to the team | Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope |
+| `POST` | `/api/portal/team/attendance` | Line manager records the attendance sheet of a team member (office without a terminal) |  |
 
 ## Payroll
 
@@ -532,6 +583,12 @@ Results from the biometric identification system, duplicate cases, proof of life
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/biometrics/appointments` | Enrolment appointments <br><small>query: `status`</small> | Administrator, Auditor, HR officer |
+| `POST` | `/api/biometrics/appointments` | HR books an enrolment appointment for an employee | HR officer |
+| `POST` | `/api/biometrics/appointments/{id}/schedule` | HR sets the time of an appointment | HR officer |
+| `POST` | `/api/biometrics/appointments/{id}/cancel` | HR cancels an appointment | HR officer |
+| `GET` | `/api/biometrics/startup` | Start-up enrolments still to validate, with their checks | Administrator, Auditor, HR officer |
+| `POST` | `/api/biometrics/startup/validate` | MoF HR validates start-up enrolments | HR officer |
 | `POST` | `/api/v1/biometrics/enrolments` | Identification system: report an enrolment and any match with other employees (API key, Idempotency-Key) | Anyone (no sign-in) |
 | `POST` | `/api/v1/biometrics/verifications` | Identification system: report a proof of life (API key, Idempotency-Key) | Anyone (no sign-in) |
 | `GET` | `/api/biometrics/overview` | Enrolment, duplicate cases, proof of life and the rule in force | Administrator, Auditor, HR officer, Ministry approver, Treasury HQ |
@@ -611,6 +668,7 @@ Inbound interfaces and the message log.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `POST` | `/api/v1/attendance/clockings` | Inbound clockings from the attendance terminals (API key; Idempotency-Key header) | Anyone (no sign-in) |
 | `POST` | `/api/v1/moad/personnel` | Inbound personnel records from the civil service system (API key; Idempotency-Key header) | Interface client with an API key |
 | `GET` | `/api/integration/messages` | Interface message log <br><small>query: `correlationId`, `direction`, `partner`, `status`</small> | Administrator, Auditor, Treasury HQ |
 | `GET` | `/api/integration/messages/{id}` | One message with its payload and attempts | Administrator, Auditor, Treasury HQ |

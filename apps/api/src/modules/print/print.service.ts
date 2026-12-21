@@ -221,7 +221,13 @@ const builders: Record<FormName, Builder> = {
 
   async payslip(u, id, lang) {
     const [runId, employeeNo] = id.split(":");
-    const run = await getRun(u, Number(runId)); // permission and the run itself
+    // an official prints their own payslip of an approved run from the portal; others need payroll access
+    let run: any;
+    if (u.role === "EMPLOYEE") {
+      const own = (await db().query("SELECT employee_no FROM users WHERE id = $1", [u.id])).rows[0]?.employee_no;
+      run = (await db().query("SELECT * FROM payroll_runs WHERE id = $1 AND status = 'APPROVED'", [Number(runId)])).rows[0];
+      if (!own || own !== employeeNo || !run) throw notFound();
+    } else run = await getRun(u, Number(runId)); // permission and the run itself
     const e = (await db().query(
       `SELECT l.employee_no, l.gross::float8 AS gross, l.tax::float8 AS tax, l.net::float8 AS net, l.included, l.exclusion,
               p.full_name_ar, p.position_id, p.national_id, m.name_en, m.name_ar, m.name_fr

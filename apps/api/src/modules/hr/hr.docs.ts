@@ -49,6 +49,15 @@ const T: Record<string, Tri> = {
   history: ["المناصب المشغولة", "Positions held", "Postes occupés"],
   in_service: ["ما زال على رأس عمله", "still in service", "toujours en service"],
   left_on: ["انتهت خدمته في {date} ({kind})", "left the service on {date} ({kind})", "a quitté le service le {date} ({kind})"],
+  work: ["شهادة عمل", "Work certificate", "Certificat de travail"],
+  salary: ["شهادة راتب", "Salary certificate", "Attestation de salaire"],
+  work_body: ["يعمل لدى {ministry} منذ {hired} بوظيفة {designation} بالدرجة {grade}، بصفة {type}، وما زال على رأس عمله بتاريخ هذه الشهادة.",
+    "has been employed by {ministry} since {hired} as {designation}, grade {grade}, as {type} staff, and is in service on the date of this certificate.",
+    "est employé(e) par {ministry} depuis le {hired} en qualité de {designation}, grade {grade}, agent {type}, et est en activité à la date de la présente attestation."],
+  salary_body: ["يعمل لدى {ministry} بوظيفة {designation} ويتقاضى راتباً أساسياً شهرياً قدره {basic} ليرة سورية. وفي آخر راتب صُرف له ({period}): الإجمالي {gross}، والحسميات {ded}، والصافي {net} ليرة سورية.",
+    "is employed by {ministry} as {designation} and receives a monthly basic salary of SYP {basic}. Last pay ({period}): gross SYP {gross}, deductions SYP {ded}, net SYP {net}.",
+    "est employé(e) par {ministry} en qualité de {designation} et perçoit un traitement de base mensuel de {basic} SYP. Dernière paie ({period}) : brut {gross} SYP, retenues {ded} SYP, net {net} SYP."],
+  no_pay_yet: ["لم يُصرف له أي راتب بعد في النظام.", "No pay has yet been made through the system.", "Aucune paie n’a encore été versée par le système."],
   attestation_body: ["يعمل لدى {ministry} منذ {hired}، وهو {state}. وفيما يلي المناصب التي شغلها:", "has been employed by {ministry} since {hired} and {state}. The positions held are:", "est employé(e) par {ministry} depuis le {hired} et {state}. Les postes occupés sont :"],
 };
 const P: Record<string, Tri> = {
@@ -100,7 +109,7 @@ async function employeeFacts(no: string) {
   return e;
 }
 
-export const DOCS = ["statement", "notice", "attestation", "case", "hire", "successful"] as const;
+export const DOCS = ["statement", "notice", "attestation", "case", "hire", "successful", "work", "salary"] as const;
 /** Documents of a hire, by the type of employment: integration (tenured) or commitment (non-tenured). */
 const HIRE_DOCS: Record<string, Tri> = {
   integration_order: ["قرار تعيين وتثبيت", "Integration order", "Arrêté d’intégration"], commitment_order: ["قرار تعاقد", "Commitment order", "Arrêté d’engagement"],
@@ -126,6 +135,34 @@ async function build(u: AuthUser, doc: string, q: URLSearchParams, lang: Lang): 
         f.table([{ title: L(lang, "no"), w: 0.13 }, { title: L(lang, "employee"), w: 0.27 }, { title: L(lang, "ministry"), w: 0.12 }, { title: L(lang, "designation"), w: 0.2 },
           { title: L(lang, "born"), w: 0.1 }, { title: L(lang, "retires"), w: 0.1 }, { title: L(lang, "days"), w: 0.08, align: "end" }],
           rows.map(r => [r.employee_no, person(r, lang), r.ministry_id, nm(r, lang, "title_"), r.birth_date, r.retires_on, String(r.days_left)]), { size: 7.5 });
+        f.signatures([{ title: L(lang, "hr_director") }]);
+      } } };
+  }
+  if (doc === "work" || doc === "salary") {
+    const no = q.get("employee") ?? "";
+    const e = await employeeFacts(no);
+    if (scope && e.ministry_id !== scope) throw forbidden();
+    if (!e.active) throw conflict("hr.not_in_service");
+    const fmt = (n: any) => Number(n ?? 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const pay = doc === "salary" ? (await db().query(
+      `SELECT r.period, l.gross::float8 AS gross, l.net::float8 AS net FROM payroll_run_lines l JOIN payroll_runs r ON r.id = l.run_id
+        WHERE l.employee_no = $1 AND l.included AND r.status = 'APPROVED' ORDER BY r.period DESC, r.id DESC LIMIT 1`, [no])).rows[0] : null;
+    const today = new Date().toISOString().slice(0, 10);
+    const facts: Record<string, any> = { employee: no, hired: e.hire_date, position: e.position_id, grade: e.grade, date: today };
+    if (doc === "salary") Object.assign(facts, { basic: Number(e.monthly_gross), lastPeriod: pay?.period ?? null, net: pay?.net ?? null });
+    return { title: L(lang, doc), other: L(other, doc), b: {
+      objectId: `${no}:${today}`, ref: `${doc === "work" ? "WC" : "SC"}-${no}-${today}`, date: new Date(), issuer: issuer(e), facts,
+      body: f => {
+        f.fields([[{ label: L(lang, "employee"), value: person(e, lang), strong: true, w: 0.5 }, { label: L(lang, "no"), value: no, w: 0.25 }, { label: L(lang, "hired"), value: e.hire_date ?? "—", w: 0.25 }],
+          [{ label: L(lang, "designation"), value: nm(e, lang, "title_") || "—", w: 0.5 }, { label: L(lang, "position"), value: e.position_id ?? "—", w: 0.25 }, { label: L(lang, "grade"), value: e.grade ?? "—", w: 0.25 }]]);
+        const base = { ministry: nm(e, lang), hired: e.hire_date ?? "—", designation: nm(e, lang, "title_") || "—", grade: e.grade ?? "—", type: TYPE_NAME[e.employment_type ?? "TENURED"]?.[ix(lang)] ?? "" };
+        if (doc === "work") f.note(`${L(lang, "certify")} ${person(e, lang)} ${L(lang, "work_body", base)}`, { size: 10 });
+        else {
+          f.note(`${L(lang, "certify")} ${person(e, lang)} ${pay ? L(lang, "salary_body", { ...base, basic: fmt(e.monthly_gross), period: pay.period, gross: fmt(pay.gross), ded: fmt(pay.gross - pay.net), net: fmt(pay.net) })
+            : L(lang, "salary_body", { ...base, basic: fmt(e.monthly_gross), period: "—", gross: "—", ded: "—", net: "—" })}`, { size: 10 });
+          if (!pay) f.note(L(lang, "no_pay_yet"), { size: 9 });
+        }
+        f.note(L(lang, "issued_request"), { size: 9 });
         f.signatures([{ title: L(lang, "hr_director") }]);
       } } };
   }
@@ -259,8 +296,9 @@ async function build(u: AuthUser, doc: string, q: URLSearchParams, lang: Lang): 
   throw notFound();
 }
 
-export async function printHrDoc(u: AuthUser, doc: string, q: URLSearchParams, langIn: string, base: string) {
-  if (!["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(u.role)) throw forbidden();
+export async function printHrDoc(u: AuthUser, doc: string, q: URLSearchParams, langIn: string, base: string, portal = false) {
+  // the portal prints an official's own documents once HR has issued them (checked by the caller)
+  if (!portal && !["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(u.role)) throw forbidden();
   if (!(DOCS as readonly string[]).includes(doc)) throw notFound();
   const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === langIn) ?? "ar";
   const { b, title, other } = await build(u, doc, q, lang);

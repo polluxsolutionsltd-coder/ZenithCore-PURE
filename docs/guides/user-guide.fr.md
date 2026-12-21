@@ -15,12 +15,13 @@ Ce que fait chaque rôle dans ZenithCore, pas à pas. Ce guide est produit à pa
 9. Comptable (comptabilité du Trésor)
 10. Responsable des magasins et immobilisations (ministère)
 11. Agent RH et paie
-12. Agent des pensions (ministère des Finances)
-13. Agent de la dette (Direction de la gestion de la dette)
-14. Agent de recettes (caissier)
-15. Assistance budget citoyen
-16. Administrateur
-17. Auditeur
+12. Agent public
+13. Agent des pensions (ministère des Finances)
+14. Agent de la dette (Direction de la gestion de la dette)
+15. Agent de recettes (caissier)
+16. Assistance budget citoyen
+17. Administrateur
+18. Auditeur
 
 ## Pour tous
 
@@ -300,6 +301,30 @@ Vous tenez les postes et dossiers du personnel, proposez actes et congés, et ca
 
 1. Dans « Ressources humaines » › « Personnel », ouvrez le dossier complet d’un agent ; mettez à jour les données personnelles avec un motif (chaque modification est conservée), enregistrez compétences et expériences, et ajoutez des documents (pages numérisées ou adresse dans la GED). Chaque consultation et impression est journalisée.
 2. La DRH du ministère des Finances tient l’organisation, le répertoire des emplois et le référentiel des compétences ; « Effectifs » et « Listes » donnent le tableau de bord, la prévision et les listes d’agents et de postes (CSV).
+
+## Agent public
+
+Les agents publics utilisent le portail libre-service, sur ordinateur ou téléphone : dossier, congés, bulletins, demandes, présence et enrôlement biométrique. Les supérieurs y gèrent aussi leur équipe.
+
+### Demander un congé ou une autorisation de sortie
+
+1. Ouvrez Mon portail, puis Congés.
+2. Vérifiez votre solde, choisissez le type de congé et les dates, puis envoyez.
+3. Votre supérieur donne son avis, puis le ministère décide ; vous êtes notifié(e) à chaque étape.
+4. Pour quelques heures d’absence, utilisez l’autorisation de sortie sur la même page.
+
+### Imprimer un bulletin ou une attestation
+
+1. Paie liste vos bulletins ; choisissez la langue et imprimez.
+2. Pour un certificat de travail ou de salaire, ouvrez Demandes, choisissez Document administratif et envoyez.
+3. Une fois délivré par les RH, imprimez-le depuis Demandes ; il porte un code de vérification.
+
+### Gérer mon équipe (supérieurs)
+
+1. Mon équipe montre qui est présent et ce qui vous attend.
+2. Donnez votre avis sur les congés et demandes (un refus doit être motivé).
+3. Consultez le planning du mois, les absences et retards ; saisissez la feuille de présence sans pointeuse.
+4. Enregistrez l’entretien annuel ; le ministère le valide.
 
 ## Agent des pensions (ministère des Finances)
 

@@ -249,6 +249,7 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
+    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HR_OFFICER",
     "MINISTRY_APPROVER",
@@ -1165,6 +1166,386 @@
    "query": [],
    "csv": false
   },
+  "GET /api/portal/home": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/record": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/appraisals/:id/comment": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/paths/:code/agree": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/leave": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/leave": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/leave/:id/withdraw": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/payslips": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/payslips/:run/print": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [
+    "lang"
+   ],
+   "csv": false
+  },
+  "GET /api/portal/pay-rules": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/opportunities": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/requests": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/requests": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/requests/:id/withdraw": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/requests/:id/print": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [
+    "lang"
+   ],
+   "csv": false
+  },
+  "GET /api/portal/news": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/attendance": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [
+    "period"
+   ],
+   "csv": false
+  },
+  "GET /api/portal/enrolment": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/enrolment/appointments": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/enrolment/appointments/:id/cancel": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/team": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/team/schedule": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [
+    "period"
+   ],
+   "csv": false
+  },
+  "GET /api/portal/team/requests": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/team/leave/:id/endorse": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/team/requests/:id/decide": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/team/interviews": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/team/evaluations": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/team/development": {
+   "who": [
+    "EMPLOYEE"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/team/memos": {
+   "who": "scoped",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/team/attendance": {
+   "who": [],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/portal/requests": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/portal/requests/:id/decide": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/portal/news": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/portal/news": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/portal/news/:id/withdraw": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/portal/accounts": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "ministry"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/portal/accounts": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/attendance/months": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "ministry",
+    "period"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/attendance/months/compute": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/attendance/months/validate": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/hr/attendance/employees/:no": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "period"
+   ],
+   "csv": false
+  },
+  "GET /api/hr/attendance/clockings": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER"
+   ],
+   "query": [
+    "employee",
+    "period"
+   ],
+   "csv": false
+  },
+  "POST /api/hr/attendance/import": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/hr/attendance/manual": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/appointments": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER"
+   ],
+   "query": [
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/biometrics/appointments": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/biometrics/appointments/:id/schedule": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/biometrics/appointments/:id/cancel": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/biometrics/startup": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/biometrics/startup/validate": {
+   "who": [
+    "HR_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
   "POST /api/hr/positions/:id/abolish": {
    "who": [
     "HR_OFFICER"
@@ -1805,6 +2186,11 @@
    "who": [
     "ADMIN"
    ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/v1/attendance/clockings": {
+   "who": "public",
    "query": [],
    "csv": false
   },

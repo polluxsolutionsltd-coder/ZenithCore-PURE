@@ -140,6 +140,7 @@ export const syria: CountryPack = {
     // SAMPLE: capital spending on medical equipment is under quarterly release control; 40% released so far
     await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
     await seedSyrianRules(c, year, ctx.demo);
+    if (ctx.demo) await seedPortalUsers(c, pw);
     // SAMPLE bridge from the national chart to GFSM 2014, to confirm with the Ministry and the IMF.
     // Functional codes already follow COFOG classes (0731 = 07.3.1), so they need no entries.
     const gfs: [string, string, string, string][] = [
@@ -327,6 +328,7 @@ async function seedSyrianRules(c: any, year: number, demo: boolean) {
   await seedPayrollStage2(c, year, demo);
   await seedHrCases(c, year, demo);
   await seedHrTalent(c, year, demo);
+  await seedHrPortal(c, year, demo);
 }
 
 /**
@@ -1050,4 +1052,84 @@ async function seedHrTalent(c: any, year: number, demo: boolean) {
   const key = (await c.query(`SELECT p.id FROM hr_positions p WHERE p.job_code = 'NURSE-ICU' AND p.ministry_id = 'MIN-0203' AND p.active ORDER BY p.id LIMIT 1`)).rows[0];
   const next = (await c.query(`SELECT e.employee_no FROM payroll_employees e JOIN hr_positions p ON p.id = e.position_id WHERE e.active AND p.job_code = 'HLT-OFF' AND e.ministry_id = 'MIN-0203' ORDER BY e.employee_no LIMIT 1`)).rows[0];
   if (key && next) await c.query("INSERT INTO hr_successors (position_id, employee_no, readiness, note, added_by) VALUES ($1,$2,'ONE_TWO_YEARS','SAMPLE – after the ICU course','seed')", [key.id, next.employee_no]);
+}
+
+/**
+ * HR stage 5: the ATTENDANCE and STAFF_CREDIT rules (SAMPLE values), the payroll elements for
+ * attendance, advances and loans, the terminals' scope, and in the demo the MoAD enrolment desk,
+ * a month and a half of clockings for the Ministry of Health, news, and requests in the portal.
+ */
+async function seedHrPortal(c: any, year: number, demo: boolean) {
+  const from = `${year - 1}-01-01`;
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('ATTENDANCE', $1, $2, 'SAMPLE – working hours, tolerances and overtime to confirm with the civil service regulations; covered: Ministry of Health', 'seed')",
+    [{ ministries: ["MIN-0203"], start: "08:00", end: "15:30", graceMinutes: 10, utcOffsetMinutes: 180, lateToleranceMinutes: 60, overtimeMinMinutes: 30, overtimeRate: 1.5, overtimeMaxHours: 40,
+       holidays: [`${year}-01-01`, `${year}-04-17`, `${year}-05-01`, `${year}-12-25`] }, from]);
+  await c.query("INSERT INTO rules (key, value, effective_from, note, created_by) VALUES ('STAFF_CREDIT', $1, $2, 'SAMPLE – advance and loan limits to confirm', 'seed')",
+    [{ advanceMaxMonths: 1, advanceRecoveryMonths: 3, loanMaxMonths: 60, loanMaxShare: 0.4, exitAuthMaxHours: 3 }, from]);
+  for (const [code, kind, en, ar, fr, taxable, payee] of [
+    ["ATT_ABSENCE", "DEDUCTION", "Unjustified absence", "حسم الغياب غير المبرر", "Retenue pour absence injustifiée", false, null],
+    ["ATT_LATE", "DEDUCTION", "Lateness above the tolerance", "حسم التأخير", "Retenue pour retards", false, null],
+    ["ATT_OVERTIME", "EARNING", "Overtime", "أجر الساعات الإضافية", "Heures supplémentaires", true, null],
+    ["ADVANCE_PAY", "EARNING", "Advance on premium", "سلفة على المكافأة", "Avance sur prime", false, null],
+    ["LOAN", "DEDUCTION", "Staff loan repayment", "قسط القرض", "Remboursement de prêt", false, "Staff loan fund (sample)"],
+  ] as [string, string, string, string, string, boolean, string | null][])
+    await c.query(`INSERT INTO pay_elements (code, kind, name_en, name_ar, name_fr, method, applies_to_all, taxable, pensionable, pre_tax, payee_name, created_by)
+                   VALUES ($1,$2,$3,$4,$5,'PER_EMPLOYEE',FALSE,$6,FALSE,FALSE,$7,'seed')`, [code, kind, en, ar, fr, taxable, payee]);
+  // the biometric terminals also send clockings
+  await c.query("UPDATE api_clients SET scopes = array_append(scopes, 'attendance.write') WHERE id = 'ABIS' AND NOT ('attendance.write' = ANY(scopes))");
+  if (!demo) return;
+  await c.query(`INSERT INTO biometric_stations (id, name, org_id, location, created_by) VALUES
+    ('ST-DAM-MOAD-01', 'Enrolment desk – new recruits (MoAD)', 'MOF', 'Damascus, Ministry of Administrative Development (sample)', 'seed')`);
+  // SAMPLE clockings at the Damascus Health Directorate terminal, last month and this month to yesterday
+  const staff = (await c.query("SELECT employee_no FROM payroll_employees WHERE active AND ministry_id = 'MIN-0203' ORDER BY employee_no")).rows.map((r: any) => r.employee_no);
+  const t0 = new Date(); t0.setUTCDate(1); t0.setUTCMonth(t0.getUTCMonth() - 1);
+  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const at = (day: string, m: number) => new Date(Date.parse(`${day}T00:00:00Z`) + (m - 180) * 60_000).toISOString();
+  let k = 0;
+  for (let t = t0.getTime(); new Date(t).toISOString().slice(0, 10) <= yesterday; t += 864e5) {
+    const day = new Date(t).toISOString().slice(0, 10), dow = new Date(t).getUTCDay();
+    if (dow === 5 || dow === 6) continue;
+    for (const [i, no] of staff.entries()) {
+      const dn = new Date(t).getUTCDate();
+      if ((i + dn) % 23 === 0) continue;                       // an unjustified absence now and then
+      const late = (i + dn) % 9 === 0 ? 25 + (i % 4) * 10 : (i * 7 + dn) % 11;   // mostly on time, sometimes late
+      const extra = i % 5 === 0 && dn % 3 === 0 ? 90 : (i * 3 + dn) % 15;        // some stay on (overtime)
+      k++;
+      await c.query(`INSERT INTO att_clockings (ref, employee_no, station_id, clocked_at, direction, source, recorded_by) VALUES ($1,$2,'ST-DAM-HLT-01',$3,'IN','TERMINAL','ABIS'),($4,$2,'ST-DAM-HLT-01',$5,'OUT','TERMINAL','ABIS')`,
+        [`T-${day}-${no}-I`, no, at(day, 470 + late), `T-${day}-${no}-O`, at(day, 930 + extra)]);
+    }
+  }
+  // SAMPLE: two health officers on the health-care career path (step 1)
+  await c.query(`INSERT INTO hr_employee_paths (employee_no, path, step, since, agreed_by_employee)
+                 SELECT e.employee_no, 'HEALTH-CARE', 1, (now() - interval '3 years')::date, e.employee_no = 'EMP-00007' FROM payroll_employees e
+                  WHERE e.employee_no IN ('EMP-00003','EMP-00007') AND EXISTS (SELECT 1 FROM hr_career_paths WHERE code = 'HEALTH-CARE') ON CONFLICT DO NOTHING`);
+  // SAMPLE news, memos and events
+  await c.query(`INSERT INTO hr_news (kind, title, body, ministry_id, team_of, event_on, expires_on, published_by) VALUES
+    ('NEWS', 'بوابة الخدمة الذاتية متاحة لجميع العاملين (عينة)', 'يمكنكم الآن الاطلاع على قسائم الرواتب ورصيد الإجازات والسجل الوظيفي وتقديم طلباتكم إلكترونياً. راجعوا مكتب الموارد البشرية للحصول على حسابكم.', NULL, NULL, NULL, NULL, 'hr.mof'),
+    ('MEMO', 'التقييم السنوي – المقابلات قبل نهاية الشهر (عينة)', 'يجري الرؤساء المباشرون المقابلات السنوية مع كل عضو في فرقهم ويسجلونها في البوابة، ثم تصادق عليها الوزارة.', 'MIN-0203', NULL, NULL, NULL, 'hr.health'),
+    ('EVENT', 'يوم الصحة والسلامة المهنية في مديرية صحة دمشق (عينة)', 'تدريب على السلامة من الحرائق والإسعافات الأولية لجميع العاملين في المديرية، في القاعة الرئيسية.', 'MIN-0203', NULL, $1, NULL, 'hr.health')`,
+    [new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10)]);
+}
+
+/** Demo portal accounts: an official of the Ministry of Health and their line manager. */
+async function seedPortalUsers(c: any, pw: string) {
+  for (const [username, no] of [["emp.00001", "EMP-00001"], ["emp.00003", "EMP-00003"]]) {
+    const e = (await c.query("SELECT full_name_ar, full_name_en, ministry_id FROM payroll_employees WHERE employee_no = $1", [no])).rows[0];
+    if (!e) continue;
+    await c.query("INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, employee_no) VALUES ($1,'EMPLOYEE',$2,$3,$4,$5,$6)",
+      [username, e.ministry_id, e.full_name_en || e.full_name_ar, e.full_name_ar, pw, no]);
+  }
+  // SAMPLE requests: a leave request waiting for the manager, a salary certificate issued
+  const emp = (await c.query("SELECT id FROM users WHERE username = 'emp.00003'")).rows[0];
+  if (emp) {
+    const lf = new Date(Date.now() + 14 * 864e5), lt = new Date(Date.now() + 18 * 864e5);
+    if (lf.getUTCFullYear() === lt.getUTCFullYear())
+      await c.query(`INSERT INTO leave_requests (ref, employee_no, kind, from_date, to_date, days, note, created_by, filed_via, manager_status)
+                     VALUES ('LV-' || $1 || '-' || lpad(nextval('leave_ref_seq')::text, 5, '0'), 'EMP-00003', 'ANNUAL', $2, $3, $5, 'Family visit (sample)', $4, 'SELF', 'PENDING')`,
+        [lf.getUTCFullYear(), lf.toISOString().slice(0, 10), lt.toISOString().slice(0, 10), emp.id,
+         [0, 1, 2, 3, 4].filter(i => ![5, 6].includes(new Date(lf.getTime() + i * 864e5).getUTCDay())).length]);
+    await c.query(`INSERT INTO hr_requests (ref, employee_no, kind, details, status, filed_by, decided_by, decided_at, result)
+                   VALUES ('RQ-' || $1 || '-' || lpad(nextval('hr_request_seq')::text, 5, '0'), 'EMP-00003', 'DOCUMENT', $2, 'DONE', 'emp.00003', 'hr.health', now(), $3)`,
+      [new Date().getUTCFullYear(), { document: "SALARY", purpose: "Bank loan application (sample)" }, { issued: new Date().toISOString().slice(0, 10) }]);
+  }
 }

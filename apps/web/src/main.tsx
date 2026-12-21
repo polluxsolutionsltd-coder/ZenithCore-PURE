@@ -29,6 +29,7 @@ import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
 import { EnrolMfa, SecurityPage } from "./pages/Security";
+import { PortalPage } from "./pages/Portal";
 import { registerServiceWorker, syncOutbox } from "./offline";
 
 function useRoute() {
@@ -75,7 +76,8 @@ function App() {
   const contractMatch = /^\/contracts\/(\d+)$/.exec(route);
   const procMatch = /^\/procurement(?:\/(procurements|commitments|suppliers))?$/.exec(route);
   let page: React.ReactNode;
-  if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
+  if ((route === "/inbox" || route === "/portal") && me.role === "EMPLOYEE") page = <PortalPage me={me} />;
+  else if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
   else if (route === "/inbox" && me.role === "ACCOUNTANT") page = <LedgerPage role={me.role} />;
   else if (route === "/inbox" && me.role === "PROCUREMENT_OFFICER") page = <ProcurementPage role={me.role} />;
   else if (route === "/inbox" && me.role === "STORES_OFFICER") page = <AssetsPage role={me.role} />;
