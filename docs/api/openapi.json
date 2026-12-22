@@ -132,6 +132,10 @@
    "description": "Item Master, invoices and the supplier claims portal, commitment increases, vendor enquiry and history, authorisation reversal, cancellation of payment orders, cheques, cash disbursement advices, payment freezes, payment data and the year end (FP 4)."
   },
   {
+   "name": "Cash management",
+   "description": "Expenditure plans (funds and cash requirements), the cash-flow forecasting model, revenue forecasts, year-end rollover and the cash management reports (FP 5)."
+  },
+  {
    "name": "Help desk",
    "description": "Supplier and citizen enquiries."
   },
@@ -7741,6 +7745,670 @@
        },
        "example": {
         "year": 2026
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/expenditure-plans": {
+   "get": {
+    "operationId": "getCashExpenditurePlans",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Monthly funds and cash requirements by budget classification (line)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postCashExpenditurePlans",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Enter a line's 12-month funds and cash requirements (in its currency for overseas classifications)",
+    "description": "**Who may call it:** Ministry approver, Spending unit, Treasury HQ.",
+    "x-who": [
+     "MINISTRY_APPROVER",
+     "SPENDING_UNIT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "budgetLineId": "0203-01-2221",
+        "funds": [
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000,
+         500000
+        ],
+        "cash": [
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000,
+         400000
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/forecast": {
+   "get": {
+    "operationId": "getCashForecast",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Cash-flow forecast of the forecasting model beside the plan (advisory)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/revenue-forecasts": {
+   "get": {
+    "operationId": "getCashRevenueForecasts",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Monthly revenue forecasts by source and revenue classification",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postCashRevenueForecasts",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Enter a 12-month revenue forecast (governorate treasury, Revenue Department or Central Treasury)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "year": 2027,
+        "revenueCode": "1201",
+        "months": [
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000,
+         150000000
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/revenue-forecasts/import-plans": {
+   "post": {
+    "operationId": "postCashRevenueForecastsImportPlans",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Take the Revenue Department's forecasts from its approved revenue plans",
+    "description": "**Who may call it:** Revenue officer (cashier), Treasury HQ.",
+    "x-who": [
+     "REVENUE_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "year": 2026
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/rollover": {
+   "post": {
+    "operationId": "postCashRollover",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Year-end rollover: bank balances to the new year; plans and forecasts copied if asked",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "year": 2026,
+        "copyPlans": true,
+        "copyForecasts": true
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/history": {
+   "get": {
+    "operationId": "getCashHistory",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Five years of plans, forecasts and actuals",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash/reports/{report}": {
+   "get": {
+    "operationId": "getCashReportsByReport",
+    "tags": [
+     "Cash management"
+    ],
+    "summary": "Cash management reports (revenue_forecast, funds_requirement, cash_requirement, financial_position, cash_availability, bank_month, bank_year, unspent_summary, unspent_detail, daily_withdrawals, ytd_receipts)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "report",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
        }
       }
      }

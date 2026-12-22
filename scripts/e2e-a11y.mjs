@@ -105,6 +105,10 @@ const plan = [
   ["budget.mof", "ar", ["/payables/items"]],
   ["sup.alsham", "ar", ["/supplier"]],
   ["super.support", "en", ["/payables/freezes"]],
+  // stage 6: cash management (FP 5)
+  ["treasury.hq", "ar", ["/cash/plans", "/cash/forecast", "/cash/revenue", "/cash/reports", "/cash/rollover"]],
+  ["min.health", "fr", ["/cash/plans", ["/cash/plans", async function planForm() { await page.getByTestId("plan-0203-01-2121").getByRole("button").click(); await page.waitForSelector("[data-testid=plan-form]"); }], "/cash/forecast"]],
+  ["rto.damascus", "en", ["/cash/revenue", "/cash/reports"]],
   ["proc.health", "ar", [["/procurement", async function details() { await page.locator("[data-testid^=pp-PP-]").first().getByRole("button").click(); await page.waitForSelector("[data-testid=pp-detail]"); }], "/procurement/suppliers"]],
   ["proc.health", "en", ["/procurement", ["/contracts", async function register() { await page.getByRole("button", { name: "Register a contract" }).click(); await page.waitForSelector("[data-testid=new-contract]"); }],
     [`/contracts/${ctr.id}`, async function forms() { await page.getByRole("button", { name: "Propose a variation" }).click(); await page.waitForSelector("[data-testid=variation-form]"); }],

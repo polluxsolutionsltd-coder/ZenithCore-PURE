@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-618 operations in 32 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+627 operations in 33 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -812,6 +812,22 @@ Item Master, invoices and the supplier claims portal, commitment increases, vend
 | `POST` | `/api/year-end/mark` | Mark the payment orders completed in a year | Treasury HQ |
 | `POST` | `/api/year-end/purge` | Move a past year's finished invoices off line, keeping a summary | Treasury HQ |
 | `POST` | `/api/year-end/carry-forward` | Carry the balances of asset and liability accounts to the new year | Treasury HQ |
+
+## Cash management
+
+Expenditure plans (funds and cash requirements), the cash-flow forecasting model, revenue forecasts, year-end rollover and the cash management reports (FP 5).
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/cash/expenditure-plans` | Monthly funds and cash requirements by budget classification (line) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/cash/expenditure-plans` | Enter a line's 12-month funds and cash requirements (in its currency for overseas classifications) | Ministry approver, Spending unit, Treasury HQ |
+| `GET` | `/api/cash/forecast` | Cash-flow forecast of the forecasting model beside the plan (advisory) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/cash/revenue-forecasts` | Monthly revenue forecasts by source and revenue classification | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/cash/revenue-forecasts` | Enter a 12-month revenue forecast (governorate treasury, Revenue Department or Central Treasury) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/cash/revenue-forecasts/import-plans` | Take the Revenue Department's forecasts from its approved revenue plans | Revenue officer (cashier), Treasury HQ |
+| `POST` | `/api/cash/rollover` | Year-end rollover: bank balances to the new year; plans and forecasts copied if asked | Treasury HQ |
+| `GET` | `/api/cash/history` | Five years of plans, forecasts and actuals | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/cash/reports/{report}` | Cash management reports (revenue_forecast, funds_requirement, cash_requirement, financial_position, cash_availability, bank_month, bank_year, unspent_summary, unspent_detail, daily_withdrawals, ytd_receipts) <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 
 ## Help desk
 

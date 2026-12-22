@@ -1,4 +1,5 @@
 import { payablesTabs } from "../pages/Payables";
+import { cashTabs } from "../pages/Cash";
 import React, { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
@@ -90,6 +91,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/budget-prep", "nav.budget_prep", ["BUDGET_DIRECTOR", "MINISTRY_APPROVER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/virements", "nav.virements", ["SPENDING_UNIT", "MINISTRY_APPROVER", "BUDGET_DIRECTOR", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/payments", "nav.payments", ["TREASURY_HQ", "REGIONAL_TREASURY", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/cash", "nav.cash", cashTabs(me.role).length > 0],
     ["/payables", "nav.payables", payablesTabs(me.real_role === "SUPER_USER" ? "SUPER_USER" : me.role).length > 0],
     ["/reconciliation", "nav.reconciliation", ["TREASURY_HQ", "REGIONAL_TREASURY", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/integration", "nav.integration", ["TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],

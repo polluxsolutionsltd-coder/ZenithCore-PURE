@@ -75,6 +75,8 @@ import * as items from "./modules/expenditure/items.service.js";
 import * as inv from "./modules/expenditure/invoices.service.js";
 import * as ap from "./modules/expenditure/payables.service.js";
 import * as ye from "./modules/expenditure/yearend.service.js";
+import * as cash from "./modules/cash/plans.service.js";
+import { cashReport } from "./modules/cash/reports.service.js";
 import { budgetBook } from "./modules/budget/book.js";
 import * as offline from "./modules/offline/offline.service.js";
 import { isExportFormat, MIME, toDocx, toHtml, toJson, toXlsx, toXml } from "./lib/export.js";
@@ -263,6 +265,21 @@ export function buildRoutes(): Router {
   r.post("/api/year-end/mark", ctx => ye.markCompleted(ctx.user!, ctx.body?.year));
   r.post("/api/year-end/purge", ctx => ye.purgeInvoices(ctx.user!, ctx.body?.year));
   r.post("/api/year-end/carry-forward", ctx => ye.carryForward(ctx.user!, ctx.body?.year));
+
+  // Cash management and the TSA – stage 6 (FP 5)
+  const n = (ctx: any, k: string) => ctx.query.get(k) ? Number(ctx.query.get(k)) : undefined;
+  r.get("/api/cash/expenditure-plans", ctx => cash.listExpenditurePlans(ctx.user!, { year: n(ctx, "year"), ministryId: q(ctx, "ministry") }));
+  r.post("/api/cash/expenditure-plans", ctx => cash.saveExpenditurePlan(ctx.user!, ctx.body));
+  r.get("/api/cash/forecast", ctx => cash.forecastCash(ctx.user!, { year: n(ctx, "year"), ministryId: q(ctx, "ministry") }));
+  r.get("/api/cash/revenue-forecasts", ctx => cash.listRevenueForecasts(ctx.user!, { year: n(ctx, "year"), source: q(ctx, "source") }));
+  r.post("/api/cash/revenue-forecasts", ctx => cash.saveRevenueForecast(ctx.user!, ctx.body));
+  r.post("/api/cash/revenue-forecasts/import-plans", ctx => cash.importRevenuePlans(ctx.user!, ctx.body ?? {}));
+  r.post("/api/cash/rollover", ctx => cash.rollover(ctx.user!, ctx.body ?? {}));
+  r.get("/api/cash/history", ctx => cash.cashHistory(ctx.user!));
+  r.get("/api/cash/reports/:report", async ctx => {
+    const x = await cashReport(ctx.user!, ctx.params.report, { year: q(ctx, "year"), month: q(ctx, "month"), source: q(ctx, "source"), ministryId: q(ctx, "ministry"), regions: q(ctx, "regions"), lang: q(ctx, "lang") });
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `cash-${x.report}-${x.year}${x.month ? `-${String(x.month).padStart(2, "0")}` : ""}`, x.columns) : x;
+  });
   r.get("/api/sub-warrants/recipients", ctx => funds.recipients(ctx.user!));
   r.get("/api/sub-warrants", ctx => funds.listSubWarrants(ctx.user!, { tier: ctx.query.get("tier") ? Number(ctx.query.get("tier")) : undefined, status: ctx.query.get("status") ?? undefined }));
   r.post("/api/sub-warrants", ctx => funds.createSubWarrant(ctx.user!, ctx.body));
