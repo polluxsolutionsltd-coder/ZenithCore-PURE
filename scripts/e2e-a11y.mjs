@@ -96,7 +96,9 @@ async function visit(user, lang, route, extra) {
 }
 
 const plan = [
-  ["su.health", "ar", ["/procurement", "/procurement/commitments", "/documents/new"]],
+  ["su.health", "ar", ["/procurement", "/procurement/commitments", "/documents/new",
+    ["/procurement/requisitions", async function newReq() { await page.locator(".view .ctrl button.btn.primary").first().click(); await page.waitForSelector("[data-testid=new-requisition]"); }], "/procurement/freezes"]],
+  ["treasury.hq", "fr", ["/procurement/freezes"]],
   ["proc.health", "ar", [["/procurement", async function details() { await page.locator("[data-testid^=pp-PP-]").first().getByRole("button").click(); await page.waitForSelector("[data-testid=pp-detail]"); }], "/procurement/suppliers"]],
   ["proc.health", "en", ["/procurement", ["/contracts", async function register() { await page.getByRole("button", { name: "Register a contract" }).click(); await page.waitForSelector("[data-testid=new-contract]"); }],
     [`/contracts/${ctr.id}`, async function forms() { await page.getByRole("button", { name: "Propose a variation" }).click(); await page.waitForSelector("[data-testid=variation-form]"); }],

@@ -13,7 +13,7 @@ import { notify } from "../notifications/notifications.service.js";
 import { fxRate } from "../currency/currency.service.js";
 import { signApproval } from "../esign/esign.service.js";
 import { lineAvailability, scopeFilter } from "../budget/budget.service.js";
-import { checkAgency, commitmentRemaining } from "../commitments/commitments.service.js";
+import { assertNotFrozen, checkAgency, commitmentRemaining } from "../commitments/commitments.service.js";
 import { delegatesOf, identities, Identity } from "../delegation/delegation.service.js";
 
 export const OPEN = ["SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ"];
@@ -207,6 +207,7 @@ export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; vi
     }
     // a request drawn on an agency's sub-sub-warrant (FP 1.5.2); a request on a commitment takes its agency
     const agency = commitment ? null : input.agencyId ? await checkAgency(c, line, String(input.agencyId)) : null;
+    if (!commitment) await assertNotFrozen(c, line, agency); // a request not on a commitment commits funds itself (FP 2.5.1)
     const unit = (await c.query("SELECT * FROM orgs WHERE id = $1", [u.orgId])).rows[0];
     const rto = (await c.query("SELECT id FROM orgs WHERE kind = 'REGIONAL_TREASURY' AND governorate = $1", [unit.governorate])).rows[0];
     if (!rto) throw badRequest("document.no_regional_treasury");

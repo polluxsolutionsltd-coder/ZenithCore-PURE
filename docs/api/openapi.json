@@ -4006,6 +4006,755 @@
     }
    }
   },
+  "/api/requisitions": {
+   "get": {
+    "operationId": "getRequisitions",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Requisitions (purchase, travel, general expense) with their status – awaiting funds, funds committed, deleted – and, for those waiting, whether funds are there now (?status=&kind=)",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postRequisitions",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Enter a requisition; committed at once if funds allow (a purchase requisition becomes a purchase order); a general expense requisition without funds waits",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "kind": "PURCHASE",
+        "budgetLineId": "0203-01-2221",
+        "supplierId": 1,
+        "description": "Dressings for the emergency ward",
+        "items": [
+         {
+          "description": "Sterile dressings (box of 50)",
+          "quantity": 40,
+          "unitPrice": 12500
+         }
+        ],
+        "advancePercent": 10,
+        "deliverTo": "Al-Mouwasat Hospital stores",
+        "deliverBy": "2027-02-15"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/requisitions/commit": {
+   "post": {
+    "operationId": "postRequisitionsCommit",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Commit the selected requisitions awaiting funds, each if funds are now adequate",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "ids": [
+         12,
+         14
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/requisitions/{id}/delete": {
+   "post": {
+    "operationId": "postRequisitionsByIdDelete",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Delete a requisition awaiting funds (kept as deleted, with the reason)",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Need met from the regional store"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/purchase-orders/{id}/advance": {
+   "post": {
+    "operationId": "postPurchaseOrdersByIdAdvance",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Raise the supplier's advance on a purchase order as a payment request on its commitment (once the commitment is active)",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/commitments/{id}/deletion": {
+   "get": {
+    "operationId": "getCommitmentsByIdDeletion",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "The commitment to be deleted and whether it can be: only with funds committed and no claim registered or authorised",
+    "description": "**Who may call it:** Ministry approver, Spending unit.",
+    "x-who": [
+     "MINISTRY_APPROVER",
+     "SPENDING_UNIT"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/commitments/{id}/delete": {
+   "post": {
+    "operationId": "postCommitmentsByIdDelete",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Delete a commitment after confirmation; its funds return to the line",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "EMPLOYEE",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "confirm": true,
+        "reason": "Order no longer needed"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/commitment-freezes": {
+   "get": {
+    "operationId": "getCommitmentFreezes",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Freezes of commitments, active and lifted",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postCommitmentFreezes",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Freeze new commitments on a classification (fund, economic code or its first digits, programme), optionally for one spending unit (sub-warrant) or agency (sub-sub-warrant)",
+    "description": "**Who may call it:** Budget Directorate, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "ministryId": "MIN-0203",
+        "economic": "22",
+        "spendingUnitId": "SU-0203-01",
+        "reason": "Spending review of goods and services"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/commitment-freezes/{id}/lift": {
+   "post": {
+    "operationId": "postCommitmentFreezesByIdLift",
+    "tags": [
+     "Commitments"
+    ],
+    "summary": "Lift a freeze",
+    "description": "**Who may call it:** Budget Directorate, Ministry approver, Treasury HQ.",
+    "x-who": [
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Spending review completed"
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/sub-warrants/recipients": {
    "get": {
     "operationId": "getSubWarrantsRecipients",

@@ -70,6 +70,7 @@ import * as plan from "./modules/budget/plan.service.js";
 import * as versions from "./modules/budgetprep/versions.service.js";
 import * as apportion from "./modules/budget/apportion.service.js";
 import * as funds from "./modules/budget/funds.service.js";
+import * as reqs from "./modules/commitments/requisitions.service.js";
 import { budgetBook } from "./modules/budget/book.js";
 import * as offline from "./modules/offline/offline.service.js";
 import { isExportFormat, MIME, toDocx, toHtml, toJson, toXlsx, toXml } from "./lib/export.js";
@@ -190,6 +191,17 @@ export function buildRoutes(): Router {
   r.get("/api/budget-revisions", ctx => apportion.listRevisions(ctx.user!));
   r.post("/api/budget-revisions", ctx => apportion.prepareRevision(ctx.user!, ctx.body));
   r.post("/api/budget-revisions/:id/decision", ctx => apportion.decideRevision(ctx.user!, id(ctx.params.id), ctx.body));
+  // FP 2 – stage 4: requisitions, commitments awaiting funds, purchase orders, deleting commitments, freezes
+  r.get("/api/requisitions", ctx => reqs.listRequisitions(ctx.user!, { status: ctx.query.get("status") ?? undefined, kind: ctx.query.get("kind") ?? undefined }));
+  r.post("/api/requisitions", ctx => reqs.createRequisition(ctx.user!, ctx.body));
+  r.post("/api/requisitions/commit", ctx => reqs.commitWaiting(ctx.user!, ctx.body?.ids));
+  r.post("/api/requisitions/:id/delete", ctx => reqs.deleteRequisition(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/purchase-orders/:id/advance", ctx => reqs.requestAdvance(ctx.user!, id(ctx.params.id)));
+  r.get("/api/commitments/:id/deletion", ctx => reqs.deletionCheck(ctx.user!, id(ctx.params.id)));
+  r.post("/api/commitments/:id/delete", ctx => reqs.deleteCommitment(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/commitment-freezes", ctx => reqs.listFreezes(ctx.user!));
+  r.post("/api/commitment-freezes", ctx => reqs.freeze(ctx.user!, ctx.body));
+  r.post("/api/commitment-freezes/:id/lift", ctx => reqs.lift(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/sub-warrants/recipients", ctx => funds.recipients(ctx.user!));
   r.get("/api/sub-warrants", ctx => funds.listSubWarrants(ctx.user!, { tier: ctx.query.get("tier") ? Number(ctx.query.get("tier")) : undefined, status: ctx.query.get("status") ?? undefined }));
   r.post("/api/sub-warrants", ctx => funds.createSubWarrant(ctx.user!, ctx.body));

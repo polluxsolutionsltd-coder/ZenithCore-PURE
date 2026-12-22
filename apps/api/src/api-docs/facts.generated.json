@@ -605,6 +605,116 @@
    "query": [],
    "csv": false
   },
+  "GET /api/requisitions": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "kind",
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/requisitions": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/requisitions/commit": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/requisitions/:id/delete": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/purchase-orders/:id/advance": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/commitments/:id/deletion": {
+   "who": [
+    "MINISTRY_APPROVER",
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/commitments/:id/delete": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "EMPLOYEE",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/commitment-freezes": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/commitment-freezes": {
+   "who": [
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/commitment-freezes/:id/lift": {
+   "who": [
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
   "GET /api/sub-warrants/recipients": {
    "who": [
     "MINISTRY_APPROVER",

@@ -97,6 +97,13 @@ const L = {
   line_name: ["اسم البند", "Line name", "Intitulé"],
   // purchase order
   pp_title: ["أمر شراء", "Purchase order", "Bon de commande"],
+  lpo_title: ["أمر شراء محلي", "Local purchase order", "Bon de commande local"],
+  lpo_requisition: ["طلب الشراء", "Purchase requisition", "Demande d’achat"],
+  lpo_item: ["البيان", "Item", "Article"], lpo_qty: ["الكمية", "Quantity", "Quantité"], lpo_unit_price: ["سعر الوحدة", "Unit price", "Prix unitaire"],
+  lpo_total: ["المجموع", "Total", "Total"], lpo_deliver_to: ["مكان التسليم", "Deliver to", "Livrer à"], lpo_deliver_by: ["موعد التسليم", "Deliver by", "Livrer avant le"],
+  lpo_advance: ["سلفة مطلوبة من المورّد", "Advance requested by the supplier", "Avance demandée par le fournisseur"],
+  lpo_terms: ["لا يُدفع إلا بعد استلام المواد وفق هذا الأمر، باستثناء السلفة المبيّنة أعلاه. يجوز الدفع على دفعات مقابل استلامات جزئية.", "Payment only after the goods are received as ordered, except the advance shown above. Payment may be made in instalments against partial deliveries.", "Paiement uniquement après réception conforme, sauf l’avance indiquée ci-dessus. Paiement possible par tranches contre livraisons partielles."],
+  lpo_ordered_by: ["أصدره (الوحدة الإنفاقية)", "Ordered by (spending unit)", "Émis par (unité de dépense)"],
   pp_subject: ["موضوع الشراء", "Subject", "Objet de l’achat"],
   pp_method: ["طريقة الشراء", "Procurement method", "Mode de passation"],
   pp_winner: ["المورّد المرسى عليه", "Awarded supplier", "Fournisseur attributaire"],

@@ -71,6 +71,7 @@ export async function raiseCommitment(c: Db, u: AuthUser, input: { lineId: strin
   const amount = money(input.amount);
   // drawn on an agency's sub-sub-warrant (FP 1.5.2): the agency must be under the unit and hold an allocation on the line
   const agency = input.agencyId ? await checkAgency(c, line, input.agencyId) : null;
+  await assertNotFrozen(c, line, agency); // FP 2.5.1
   const avail = await lineAvailability(c, line.id, undefined, agency);
   if (avail.available < amount) throw conflict(agency ? "commitment.insufficient_sub_warrant" : "commitment.insufficient_funds", { available: avail.available, amount });
   const visa = await needsVisa(c, line.ministry_id, amount, line.currency);
@@ -88,6 +89,20 @@ export async function raiseCommitment(c: Db, u: AuthUser, input: { lineId: strin
     await notify(c, { role: "FIN_CONTROLLER", orgId: fc, key: "commit.awaiting_visa", params: { ref, amount } });
   }
   return { id: k.id, ref, status, amount, visaRequired: visa };
+}
+
+/** The active freeze, if any, that stops a new commitment on this line (in this agency's name). */
+export async function freezeFor(c: Db, line: any, agencyId: string | null) {
+  return (await c.query(
+    `SELECT f.*, u.username AS frozen_by_name FROM commitment_freezes f JOIN users u ON u.id = f.frozen_by
+      WHERE f.lifted_at IS NULL AND f.ministry_id = $1 AND (f.fund IS NULL OR f.fund = $2) AND (f.programme IS NULL OR f.programme = $3)
+        AND (f.economic IS NULL OR $4 LIKE f.economic || '%') AND (f.spending_unit_id IS NULL OR f.spending_unit_id = $5)
+        AND (f.agency_id IS NULL OR f.agency_id = $6) ORDER BY f.id LIMIT 1`,
+    [line.ministry_id, line.fund, line.programme, line.economic, line.spending_unit_id, agencyId])).rows[0] ?? null;
+}
+export async function assertNotFrozen(c: Db, line: any, agencyId: string | null) {
+  const f = await freezeFor(c, line, agencyId);
+  if (f) throw conflict("commitment.frozen", { freeze: f.id, reason: f.reason, by: f.frozen_by_name });
 }
 
 /** An agency spending may be drawn on: a subordinate unit of the line's spending unit with a sub-sub-warrant on the line. */

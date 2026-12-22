@@ -19,17 +19,18 @@ import { audit } from "../audit/audit.service.js";
 import { getDocument } from "../documents/documents.service.js";
 import { getCommitment } from "../commitments/commitments.service.js";
 import { listSubWarrants } from "../budget/funds.service.js";
+import { getPurchaseOrder } from "../commitments/requisitions.service.js";
 import { listWarrants } from "../releases/releases.service.js";
 import { getProcurement } from "../procurement/procurement.service.js";
 import { getRun } from "../payroll/payroll.service.js";
 import { listReceipts } from "../receipts/receipts.service.js";
 import { label, pick, STATUS, STEP, DECISION, METHOD, EXCLUSION, type Lang, type LabelKey } from "./labels.js";
 
-export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "sub-warrant", "purchase-order", "payslip", "receipt"] as const;
+export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "sub-warrant", "purchase-order", "lpo", "payslip", "receipt"] as const;
 export type FormName = typeof FORMS[number];
 const TITLE: Record<FormName, LabelKey> = {
   "payment-request": "pr_title", "payment-order": "po_title", commitment: "cm_title", warrant: "wr_title", "sub-warrant": "sw_title",
-  "purchase-order": "pp_title", payslip: "ps_title", receipt: "rc_title",
+  "purchase-order": "pp_title", lpo: "lpo_title", payslip: "ps_title", receipt: "rc_title",
 };
 
 /* ---------- formatting ---------- */
@@ -229,6 +230,33 @@ const builders: Record<FormName, Builder> = {
     };
   },
 
+  /** FP 2.1.5: a purchase order generated from a committed purchase requisition, in its own numbering. */
+  async lpo(u, id, lang) {
+    const p = await getPurchaseOrder(u, Number(id));
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    const cur = p.currency;
+    const items = p.details.items ?? [];
+    return {
+      objectId: String(p.id), ref: p.ref, date: p.created_at, issuer: [country(lang), nm(p, lang, "unit_")],
+      facts: { ref: p.ref, requisition: p.requisition_ref, commitment: p.commitment_ref, supplier: p.supplier_ref, iban: p.supplier_iban, amount: p.amount, advance: p.advance_amount, items: items.map((i: any) => [i.description, i.quantity, i.unitPrice]) },
+      stamp: ["CANCELLED", "REFUSED"].includes(p.commitment_status) ? st(p.commitment_status, lang) : undefined,
+      body: f => {
+        f.fields([
+          [{ label: L("supplier"), value: `${p.supplier_name} (${p.supplier_ref})`, strong: true, w: 0.55 }, { label: L("iban"), value: iban(p.supplier_iban), w: 0.45 }],
+          [{ label: L("lpo_requisition"), value: p.requisition_ref, mono: true, w: 0.33 }, { label: L("pp_commitment"), value: `${p.commitment_ref} – ${st(p.commitment_status, lang)}`, w: 0.33 }, { label: L("line"), value: `${p.budget_line_id} – ${nm(p, lang, "line_")}`, w: 0.34 }],
+          [{ label: L("pp_subject"), value: p.description }],
+          [{ label: L("lpo_deliver_to"), value: p.deliver_to ?? "—", w: 0.6 }, { label: L("lpo_deliver_by"), value: p.deliver_by ? when(p.deliver_by, lang, false) : "—", w: 0.4 }],
+        ]);
+        f.table([{ title: L("lpo_item"), w: 0.5 }, { title: L("lpo_qty"), w: 0.12, align: "end" }, { title: L("lpo_unit_price"), w: 0.19, align: "end" }, { title: L("lpo_total"), w: 0.19, align: "end" }],
+          items.map((i: any) => [i.description, String(i.quantity), money(i.unitPrice, cur, lang), money(i.total, cur, lang)]), { total: ["", "", L("lpo_total"), money(p.amount, cur, lang)] });
+        f.amount(L("amount"), money(p.amount, cur, lang), amountInWords(p.amount, cur, lang), L("in_words"));
+        if (p.advance_amount > 0) f.fields([[{ label: L("lpo_advance"), value: money(p.advance_amount, cur, lang), strong: true }]]);
+        f.note(L("lpo_terms"), { size: 9, color: C.ink });
+        f.signatures([{ title: L("lpo_ordered_by"), name: person(p, lang), detail: when(p.created_at, lang) }, { title: L("stamp") }]);
+      },
+    };
+  },
+
   async "purchase-order"(u, id, lang) {
     const p = await getProcurement(u, Number(id));
     if (p.status !== "AWARDED") throw badRequest("print.not_awarded");
@@ -397,7 +425,7 @@ export async function verifyPrinted(codeIn: string) {
     "payment-request": "SELECT status FROM documents WHERE ref = $1", "payment-order": "SELECT status FROM payment_orders WHERE ref = $1",
     commitment: "SELECT status FROM commitments WHERE ref = $1", warrant: "SELECT status FROM warrants WHERE ref = $1",
     "sub-warrant": "SELECT status FROM sub_warrants WHERE ref = $1",
-    "purchase-order": "SELECT status FROM procurements WHERE ref = $1", receipt: "SELECT status FROM receipts WHERE ref = $1",
+    "purchase-order": "SELECT status FROM procurements WHERE ref = $1", lpo: "SELECT k.status FROM purchase_orders p JOIN commitments k ON k.id = p.commitment_id WHERE p.ref = $1", receipt: "SELECT status FROM receipts WHERE ref = $1",
     "fee-document": "SELECT status FROM fee_documents WHERE ref = $1",
   };
   const status = STATUS_SQL[first.form] ? (await db().query(STATUS_SQL[first.form], [first.ref])).rows[0]?.status ?? null : null;

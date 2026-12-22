@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-564 operations in 31 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+574 operations in 31 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -90,6 +90,16 @@ Commitments (engagements) and the Financial Controller's visa.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/requisitions` | Requisitions (purchase, travel, general expense) with their status – awaiting funds, funds committed, deleted – and, for those waiting, whether funds are there now (?status=&kind=) <br><small>query: `kind`, `status`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/requisitions` | Enter a requisition; committed at once if funds allow (a purchase requisition becomes a purchase order); a general expense requisition without funds waits | Spending unit |
+| `POST` | `/api/requisitions/commit` | Commit the selected requisitions awaiting funds, each if funds are now adequate | Spending unit |
+| `POST` | `/api/requisitions/{id}/delete` | Delete a requisition awaiting funds (kept as deleted, with the reason) | Spending unit |
+| `POST` | `/api/purchase-orders/{id}/advance` | Raise the supplier's advance on a purchase order as a payment request on its commitment (once the commitment is active) | Spending unit |
+| `GET` | `/api/commitments/{id}/deletion` | The commitment to be deleted and whether it can be: only with funds committed and no claim registered or authorised | Ministry approver, Spending unit |
+| `POST` | `/api/commitments/{id}/delete` | Delete a commitment after confirmation; its funds return to the line | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/commitment-freezes` | Freezes of commitments, active and lifted | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/commitment-freezes` | Freeze new commitments on a classification (fund, economic code or its first digits, programme), optionally for one spending unit (sub-warrant) or agency (sub-sub-warrant) | Budget Directorate, Ministry approver, Treasury HQ |
+| `POST` | `/api/commitment-freezes/{id}/lift` | Lift a freeze | Budget Directorate, Ministry approver, Treasury HQ |
 | `GET` | `/api/commitments` | Commitments in your scope, with drawn and remaining amounts <br><small>query: `format`, `line`, `status`, `supplier`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/commitments` | Raise a direct commitment (within the direct-purchase band) | Spending unit |
 | `GET` | `/api/commitments/{id}` | A commitment with what was drawn on it | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |

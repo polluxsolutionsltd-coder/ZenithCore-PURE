@@ -12,8 +12,9 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, go, useAsync } from "../components/common";
 import { downloadCsv } from "./Governance";
+import { DeleteCommitment, Freezes, Requisitions } from "./Requisitions";
 
-const TABS = ["procurements", "commitments", "suppliers"] as const;
+const TABS = ["procurements", "requisitions", "commitments", "freezes", "suppliers"] as const;
 type Tab = typeof TABS[number];
 const lineName = (x: any) => ({ name_en: x.line_en, name_ar: x.line_ar, name_fr: x.line_fr });
 const chip = (status: string) => ["AWARDED", "ACTIVE", "CLOSED"].includes(status) ? "ok" : ["CANCELLED", "REFUSED", "SUSPENDED"].includes(status) ? "bad" : "warn";
@@ -29,7 +30,9 @@ export function ProcurementPage({ role, tab: initial }: { role: string; tab?: Ta
         {TABS.map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(`/procurement/${k}`)}>{t(`pp.tab_${k}`)}</button>)}
       </div>
       {tab === "procurements" && <Procurements role={role} />}
+      {tab === "requisitions" && <Requisitions role={role} />}
       {tab === "commitments" && <Commitments role={role} />}
+      {tab === "freezes" && <Freezes role={role} />}
       {tab === "suppliers" && <Suppliers role={role} />}
     </section>
   );
@@ -168,6 +171,7 @@ function Commitments({ role }: { role: string }) {
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [error, setError] = useState<any>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
   const act = async (k: any, path: string, body: any, m: string) => {
     setError(null); setMsg(null);
     try { await post(`/api/commitments/${k.id}/${path}`, { ...body, reason: reasons[k.id] }); setMsg(t(m, { ref: k.ref })); list.reload(); } catch (e) { setError(e); }
@@ -185,6 +189,7 @@ function Commitments({ role }: { role: string }) {
       </div>
       {msg && <div className="note ok" role="status">{msg}</div>}
       <ErrorNote error={error || list.error} />
+      {deleting && <DeleteCommitment id={deleting} onDone={m => { setDeleting(null); if (m) { setMsg(m); list.reload(); } }} />}
       {!list.data ? <Loading /> : !rows.length ? <p className="muted">{t("common.none")}</p> : (
         <div className="tbl"><table data-testid="commitments">
           <thead><tr><th>{t("cm.commitment")}</th><th>{t("pp.supplier")}</th><th className="n">{t("cm.amount")}</th><th className="n">{t("cm.drawn")}</th><th className="n">{t("cm.paid")}</th><th className="n">{t("cm.remaining")}</th><th>{t("field.status")}</th><th /></tr></thead>
@@ -198,7 +203,7 @@ function Commitments({ role }: { role: string }) {
                 <td className="n">{money(k.paid, k.currency)}</td>
                 <td className="n"><b>{money(k.remaining, k.currency)}</b></td>
                 <td><span className={`chip ${chip(k.status)}`}>{t(`cm.status_${k.status}`)}</span>{k.signed && <> <span className="chip ok">✓ {t("cm.visa_signed")}</span></>}</td>
-                <td><PrintButton form="commitment" id={k.id} compact />{k.actions.length > 0 && <div className="ctrl">
+                <td><PrintButton form="commitment" id={k.id} compact />{role === "SPENDING_UNIT" && ["ACTIVE", "PENDING_VISA"].includes(k.status) && <button className="btn small" onClick={() => setDeleting(k.id)}>{t("cm.delete")}</button>}{k.actions.length > 0 && <div className="ctrl">
                   {k.actions.includes("draw") && <button className="btn primary" onClick={() => go(`/documents/new/commitment/${k.id}`)}>{t("cm.draw")}</button>}
                   {(k.actions.includes("refuse") || k.actions.includes("close")) && <input aria-label={`${t("gl.reason")} ${k.ref}`} placeholder={t("gl.reason")} value={reasons[k.id] ?? ""} onChange={e => setReasons({ ...reasons, [k.id]: e.target.value })} />}
                   {k.actions.includes("grant") && <button className="btn primary" onClick={() => act(k, "visa", { decision: "grant" }, "cm.visa_granted_msg")}>✒ {t("cm.grant")}</button>}

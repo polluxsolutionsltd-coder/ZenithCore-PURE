@@ -81,7 +81,7 @@ function App() {
   const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|stores))?$/.exec(route);
   const fsMatch = /^\/statements(?:\/(cash|budget|notes|yearend))?$/.exec(route);
   const contractMatch = /^\/contracts\/(\d+)$/.exec(route);
-  const procMatch = /^\/procurement(?:\/(procurements|commitments|suppliers))?$/.exec(route);
+  const procMatch = /^\/procurement(?:\/(procurements|requisitions|commitments|freezes|suppliers))?$/.exec(route);
   let page: React.ReactNode;
   if ((route === "/inbox" || route === "/portal") && me.role === "EMPLOYEE") page = <PortalPage me={me} />;
   else if (route === "/inbox" && me.read_paths) page = <DebtPage role={me.role} />;

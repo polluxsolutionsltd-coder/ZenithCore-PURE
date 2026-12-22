@@ -39,6 +39,8 @@ function Notifications({ role }: { role: string }) {
     else if (String(n.key).startsWith("portal.") || (String(n.key).startsWith("hr.") && role === "EMPLOYEE")) window.location.hash = "/portal";
     else if (String(n.key).startsWith("hr.")) window.location.hash = "/hr";
     else if (String(n.key).startsWith("proc.")) window.location.hash = "/procurement";
+    else if (String(n.key).startsWith("req.")) window.location.hash = "/procurement/requisitions";
+    else if (String(n.key) === "commit.frozen") window.location.hash = "/procurement/freezes";
     else if (String(n.key).startsWith("asset.")) window.location.hash = "/assets";
     else if (String(n.key).startsWith("stock.")) window.location.hash = "/assets/stores";
     else if (String(n.key).startsWith("commit.")) window.location.hash = "/procurement/commitments";
