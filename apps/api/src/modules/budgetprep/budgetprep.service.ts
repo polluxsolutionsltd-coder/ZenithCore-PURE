@@ -22,6 +22,7 @@
  */
 import { db, tx, Db } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
+import { unknownCodes } from "../budget/codes.service.js";
 import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { signDecision, verifyDecision } from "../esign/esign.service.js";
@@ -187,15 +188,27 @@ export async function saveLines(u: AuthUser, id: number, lines: LineInput[]) {
       if (gaps.economic.includes(l.economic)) errors.push({ row: i + 1, field: "economic", code: "budgetprep.unmapped_economic" });
       if (gaps.functional.includes(l.functional)) errors.push({ row: i + 1, field: "functional", code: "budgetprep.unmapped_functional" });
     });
+    // codes must be active in the classification register (FP 1.1.5)
+    (await unknownCodes(c, lines)).forEach((bad, i) => bad.forEach(sg => {
+      if (!errors.some(e => e.row === i + 1 && e.field === sg.toLowerCase())) errors.push({ row: i + 1, field: sg.toLowerCase(), code: "budgetprep.code_not_in_register" });
+    }));
+    // the activity financed, if given, must be an activity of the line's programme (FP 1.2.1)
+    for (const [i, l] of lines.entries()) if ((l as any).activityId) {
+      const ok = (await c.query(
+        `WITH RECURSIVE up AS (SELECT id, parent_id, kind, code, ministry_id FROM plan_elements WHERE id = $1 AND kind = 'ACTIVITY' AND active
+                               UNION ALL SELECT p.id, p.parent_id, p.kind, p.code, p.ministry_id FROM plan_elements p JOIN up ON p.id = up.parent_id)
+         SELECT 1 FROM up WHERE kind = 'PROGRAMME' AND code = $2`, [(l as any).activityId, l.programme?.trim()])).rows.length;
+      if (!ok) errors.push({ row: i + 1, field: "activityId", code: "budgetprep.activity_not_in_programme" });
+    }
     const keys = lines.map(l => `${l.spendingUnitId}|${l.economic}|${l.fund ?? "01"}`);
     keys.forEach((k, i) => { if (keys.indexOf(k) !== i) errors.push({ row: i + 1, field: "economic", code: "budgetprep.duplicate_line" }); });
     if (errors.length) throw badRequest("budgetprep.invalid_lines", { errors });
     await c.query("DELETE FROM budget_submission_lines WHERE submission_id = $1", [id]);
     for (const l of lines) {
-      await c.query(`INSERT INTO budget_submission_lines (submission_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, amount, justification, amount_y2, amount_y3)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      await c.query(`INSERT INTO budget_submission_lines (submission_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, amount, justification, amount_y2, amount_y3, activity_id)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [id, l.spendingUnitId, l.fund ?? "01", l.economic, l.functional, l.programme.trim(), l.nameEn.trim(), l.nameAr.trim(), l.nameFr.trim(), money(l.amount), l.justification.trim(),
-         s.mtef ? money(l.amountY2!) : null, s.mtef ? money(l.amountY3!) : null]);
+         s.mtef ? money(l.amountY2!) : null, s.mtef ? money(l.amountY3!) : null, (l as any).activityId ?? null]);
     }
     const total = money(lines.reduce((t, l) => t + Number(l.amount), 0));
     await audit(c, { actor: u.username, action: "budgetprep.save", entity: "budget_submission", entityId: id, data: { lines: lines.length, total } });
@@ -285,7 +298,11 @@ export async function decide(u: AuthUser, id: number, input: { decision: "approv
 
 /* ---------------- 5. Enactment ---------------- */
 
-export async function enact(u: AuthUser, callId: number, input: { enactmentRef: string }) {
+/**
+ * Enactment: the approved requests become the year's budget lines – or, when a version is named
+ * (FP 1.4.3), the lines of that frozen parliamentary or final version, as voted.
+ */
+export async function enact(u: AuthUser, callId: number, input: { enactmentRef: string; versionId?: number }) {
   if (u.role !== "BUDGET_DIRECTOR") throw forbidden();
   const ref = (input.enactmentRef ?? "").trim();
   if (ref.length < 3) throw badRequest("budgetprep.enactment_ref_required");
@@ -293,24 +310,34 @@ export async function enact(u: AuthUser, callId: number, input: { enactmentRef: 
     const call = (await c.query("SELECT * FROM budget_calls WHERE id = $1 FOR UPDATE", [callId])).rows[0];
     if (!call) throw notFound();
     if (call.status !== "OPEN") throw conflict("budgetprep.already_enacted");
-    const pending = (await c.query("SELECT ministry_id, status FROM budget_submissions WHERE call_id = $1 AND status <> 'APPROVED' ORDER BY ministry_id", [callId])).rows;
-    if (pending.length) throw conflict("budgetprep.submissions_pending", { pending: pending.map((p: any) => `${p.ministry_id} (${p.status})`).join(", ") });
-    const lines = (await c.query(
+    let version: any = null;
+    if (input.versionId) {
+      version = (await c.query("SELECT * FROM budget_versions WHERE id = $1 AND call_id = $2", [input.versionId, callId])).rows[0];
+      if (!version) throw badRequest("version.unknown_source");
+      if (version.status !== "FROZEN" || !["PARLIAMENTARY", "FINAL"].includes(version.kind)) throw conflict("version.not_enactable");
+    } else {
+      const pending = (await c.query("SELECT ministry_id, status FROM budget_submissions WHERE call_id = $1 AND status <> 'APPROVED' ORDER BY ministry_id", [callId])).rows;
+      if (pending.length) throw conflict("budgetprep.submissions_pending", { pending: pending.map((p: any) => `${p.ministry_id} (${p.status})`).join(", ") });
+    }
+    const lines = version
+      ? (await c.query(`SELECT l.*, l.amount AS approved_amount, l.amount_y2 AS approved_y2, l.amount_y3 AS approved_y3 FROM budget_version_lines l
+                         WHERE l.version_id = $1 AND l.amount > 0 ORDER BY l.spending_unit_id, l.economic`, [version.id])).rows
+      : (await c.query(
       `SELECT l.*, s.ministry_id FROM budget_submission_lines l JOIN budget_submissions s ON s.id = l.submission_id
         WHERE s.call_id = $1 AND l.approved_amount > 0 ORDER BY l.spending_unit_id, l.economic`, [callId])).rows;
     let total = 0;
     for (const l of lines) {
       const id = enactedLineId(call.year, l.spending_unit_id, l.economic, l.fund);
       // enacted lines start under release control with nothing released: warrants release them by quarter
-      await c.query(`INSERT INTO budget_lines (id, year, ministry_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, released)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,0)`,
-        [id, call.year, l.ministry_id, l.spending_unit_id, l.fund, l.economic, l.functional, l.programme, l.name_en, l.name_ar, l.name_fr, l.approved_amount]);
+      await c.query(`INSERT INTO budget_lines (id, year, ministry_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, allotment, original_allotment, released, warranted, activity_id)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,0,0,$13)`,
+        [id, call.year, l.ministry_id, l.spending_unit_id, l.fund, l.economic, l.functional, l.programme, l.name_en, l.name_ar, l.name_fr, l.approved_amount, l.activity_id ?? null]);
       total += Number(l.approved_amount);
     }
     // the outer years of a three-year budget are kept as forward estimates, next year's baseline
     let estimates = 0;
     if (call.mtef) {
-      const outer = (await c.query(
+      const outer = version ? lines : (await c.query(
         `SELECT l.*, s.ministry_id FROM budget_submission_lines l JOIN budget_submissions s ON s.id = l.submission_id WHERE s.call_id = $1`, [callId])).rows;
       for (const l of outer) for (const [yr, amt] of [[call.year + 1, l.approved_y2], [call.year + 2, l.approved_y3]]) {
         if (amt === null || amt === undefined) continue;
@@ -322,8 +349,8 @@ export async function enact(u: AuthUser, callId: number, input: { enactmentRef: 
     }
     total = money(total);
     const sig = await signDecision(c, u.id, { type: "budget_enactment", callId, year: call.year, enactmentRef: ref, lines: lines.length, total: total.toFixed(2) });
-    await c.query("UPDATE budget_calls SET status = 'ENACTED', enacted_by = $2, enacted_at = now(), enactment_ref = $3, signature = $4, signed_payload = $5 WHERE id = $1",
-      [callId, u.id, ref, sig.signature, sig.payload]);
+    await c.query("UPDATE budget_calls SET status = 'ENACTED', enacted_by = $2, enacted_at = now(), enactment_ref = $3, signature = $4, signed_payload = $5, enacted_version_id = $6 WHERE id = $1",
+      [callId, u.id, ref, sig.signature, sig.payload, version?.id ?? null]);
     await audit(c, { actor: u.username, action: "budgetprep.enact", entity: "budget_call", entityId: callId, data: { year: call.year, enactmentRef: ref, lines: lines.length, total, signature: sig.fingerprint } });
     await notify(c, { role: "MINISTRY_APPROVER", key: "budgetprep.enacted", params: { year: String(call.year) } });
     return { status: "ENACTED", year: call.year, lines: lines.length, total, forwardEstimates: estimates };

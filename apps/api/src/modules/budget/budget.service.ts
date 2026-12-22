@@ -28,18 +28,31 @@ export function scopeFilter(u: AuthUser, alias: string, start: number): { sql: s
   }
 }
 
-export async function lineAvailability(c: Db, lineId: string, excludeDocId?: number) {
+/**
+ * Funds available on a line. Under release control (released not NULL) only what has been released
+ * to the spending unit can be spent. What the unit has passed on to subordinate agencies by
+ * sub-sub-warrants (FP 1.5.1) and they have not yet used is theirs: spending in the agency's name
+ * draws on its allocation, other spending on what is left.
+ */
+export async function lineAvailability(c: Db, lineId: string, excludeDocId?: number, agencyId?: string | null) {
   const r = await c.query(
-    `SELECT b.allotment::numeric AS allotment, b.released::numeric AS released, line_reserved(b.id, $2) AS reserved
+    `SELECT b.allotment::numeric AS allotment, b.released::numeric AS released, line_reserved(b.id, $2) AS reserved,
+            line_allocated_unspent(b.id) AS held,
+            CASE WHEN $3::text IS NULL THEN NULL ELSE agency_allocated(b.id, $3) END AS agency_allocated,
+            CASE WHEN $3::text IS NULL THEN NULL ELSE agency_reserved(b.id, $3, $2) END AS agency_reserved
        FROM budget_lines b WHERE b.id = $1`,
-    [lineId, excludeDocId ?? -1],
+    [lineId, excludeDocId ?? -1, agencyId ?? null],
   );
   if (!r.rows[0]) throw notFound("budget.line_not_found");
-  const allotment = Number(r.rows[0].allotment), reserved = Number(r.rows[0].reserved);
-  // under release control (released not NULL) only what has been released can be spent
+  const allotment = Number(r.rows[0].allotment), reserved = Number(r.rows[0].reserved), held = Number(r.rows[0].held);
   const released = r.rows[0].released === null ? null : Number(r.rows[0].released);
   const ceiling = released === null ? allotment : Math.min(released, allotment);
-  return { allotment, released, reserved, available: ceiling - reserved };
+  if (agencyId) {
+    const own = Number(r.rows[0].agency_allocated) - Number(r.rows[0].agency_reserved);
+    const others = held - Math.max(own, 0);
+    return { allotment, released, reserved, held, agencyAllocated: Number(r.rows[0].agency_allocated), agencyUnspent: Math.round(own * 100) / 100, available: Math.round(Math.min(own, ceiling - reserved - others) * 100) / 100 };
+  }
+  return { allotment, released, reserved, held, available: Math.round((ceiling - reserved - held) * 100) / 100 };
 }
 
 /** Lines of the given year, or by default every year up to the current one (future budgets are prepared, not yet spendable). */
@@ -62,10 +75,11 @@ export async function listLines(u: AuthUser, year?: number) {
                 UNION ALL SELECT x.budget_line_id, SUM(x.amount_syp) FROM debt_payment_request_lines x JOIN debt_payment_requests p ON p.id = x.request_id
                  WHERE x.budget_line_id IN (SELECT id FROM bl) AND p.status IN ('PREPARED','AUTHORISED','SENDING','SEND_FAILED','SETTLED') GROUP BY 1),
           os AS (SELECT id, SUM(amt) AS amt FROM o GROUP BY id)
-     SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released,
-            (COALESCE(d.amt, 0) + COALESCE(k.amt, 0) + COALESCE(os.amt, 0))::float8 AS reserved
+     SELECT b.*, b.allotment::float8 AS allotment, b.original_allotment::float8 AS original_allotment, b.released::float8 AS released, b.warranted::float8 AS warranted,
+            (COALESCE(d.amt, 0) + COALESCE(k.amt, 0) + COALESCE(os.amt, 0))::float8 AS reserved,
+            CASE WHEN EXISTS (SELECT 1 FROM sub_warrant_lines x WHERE x.budget_line_id = b.id) THEN line_allocated_unspent(b.id)::float8 ELSE 0 END AS held
        FROM bl b LEFT JOIN d ON d.id = b.id LEFT JOIN k ON k.id = b.id LEFT JOIN os ON os.id = b.id ORDER BY b.id`,
     [year && Number.isInteger(year) ? year : new Date().getFullYear(), ...f.vals],
   );
-  return r.rows.map(x => ({ ...x, available: (x.released === null ? x.allotment : Math.min(x.released, x.allotment)) - x.reserved }));
+  return r.rows.map(x => ({ ...x, available: (x.released === null ? x.allotment : Math.min(x.released, x.allotment)) - x.reserved - x.held }));
 }

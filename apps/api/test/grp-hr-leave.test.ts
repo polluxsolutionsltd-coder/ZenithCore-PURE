@@ -73,7 +73,9 @@ test("the approval chain by length: 1–3 days line manager; 4–7 deputy minist
 });
 
 test("where a title is missing the minister acts; a line manager without an account is recorded by HR", async () => {
-  // Ministry of Education: only the minister, and the line manager (EMP-00002) has no portal account
+  // Ministry of Education without a deputy minister in post (the sample deputy's title is lifted for the test),
+  // and the line manager (EMP-00002) has no portal account
+  await q("UPDATE users SET approval_title = NULL WHERE username = 'dep.education'");
   const hr = await app.as("hr.mof"), min = await app.as("min.education");
   const r = (await hr.post("/api/hr/leave", { employeeNo: "EMP-00004", kind: "ANNUAL", from: wd(30), to: wd(34) })).body;
   assert.deepEqual(r.chain, ["LINE_MANAGER", "DEPUTY_MINISTER"]);
@@ -82,6 +84,7 @@ test("where a title is missing the minister acts; a line manager without an acco
   assert.equal(lm.acting, "recorded from the line manager's signed form");
   const d = (await min.post(`/api/hr/leave/${r.id}/decision`, { decision: "approve" })).body;
   assert.deepEqual([d.status, d.acting], ["APPROVED", "acting as deputy minister"]);
+  await q("UPDATE users SET approval_title = 'DEPUTY_MINISTER' WHERE username = 'dep.education'");
   // an official without a line manager: that step is skipped and recorded so
   const self = (await (await app.as("hr.health")).post("/api/hr/leave", { employeeNo: "EMP-00001", kind: "ANNUAL", from: wd(40), to: wd(40) })).body;
   assert.equal(self.status, "APPROVED");

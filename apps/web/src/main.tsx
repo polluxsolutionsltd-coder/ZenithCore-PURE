@@ -21,6 +21,7 @@ import { BudgetPrepPage, SubmissionPage, MtefReportPage } from "./pages/BudgetPr
 import { GfsPage } from "./pages/GFS";
 import { LedgerPage } from "./pages/Ledger";
 import { ReleasesPage } from "./pages/Releases";
+import { BudgetMorePage } from "./pages/BudgetMore";
 import { HRPage } from "./pages/HR";
 import { ProcurementPage } from "./pages/Procurement";
 import { ContractPage, ContractsPage } from "./pages/Contracts";
@@ -99,6 +100,7 @@ function App() {
   else if (drawMatch) page = <NewDocument key={route} commitmentId={Number(drawMatch[1])} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;
   else if (route === "/releases") page = <ReleasesPage role={me.role} />;
+  else if (route === "/budget") page = <BudgetMorePage role={me.role} />;
   else if (route === "/hr") page = <HRPage role={me.role} orgId={me.org_id} />;
   else if (route === "/inbox") page = <DocumentList scope="inbox" />;
   else if (route === "/documents") page = <DocumentList scope="all" />;

@@ -8,6 +8,7 @@
  * other rule value is a SAMPLE until confirmed by a Syrian legal / PFM adviser.
  * Organisation, people and amount values are sample data, not real figures.
  */
+import { seedBudgetStage3 } from "./budget3.js";
 import crypto from "node:crypto";
 import { sha256 } from "../../lib/security.js";
 import { computePension } from "../../modules/pensions/pensions.service.js";
@@ -47,10 +48,12 @@ const USERS: [string, string, string, string, string][] = [
   // username, role, org, name en, name ar
   ["su.health", "SPENDING_UNIT", "SU-0203-01", "Rana Haddad", "رنا حداد"],
   ["su.education", "SPENDING_UNIT", "SU-0410-05", "Omar Kassab", "عمر قصاب"],
+  ["su2.education", "SPENDING_UNIT", "SU-0410-05", "Nour Halabi", "نور حلبي"],
   ["min.health", "MINISTRY_APPROVER", "MIN-0203", "Dr Samer Khoury", "د. سامر خوري"],
   ["dep.health", "MINISTRY_APPROVER", "MIN-0203", "Dr Lina Haddad", "د. لينا حداد"],
   ["asst.health", "MINISTRY_APPROVER", "MIN-0203", "Mr Fadi Nasser", "أ. فادي ناصر"],
   ["min.education", "MINISTRY_APPROVER", "MIN-0410", "Lina Saleh", "لينا صالح"],
+  ["dep.education", "MINISTRY_APPROVER", "MIN-0410", "Karim Hamdan", "كريم حمدان"],
   ["fc.health", "FIN_CONTROLLER", "FC-0203", "Maher Al-Ali", "ماهر العلي"],
   ["fc.education", "FIN_CONTROLLER", "FC-0410", "Hiba Darwish", "هبة درويش"],
   ["rto.damascus", "REGIONAL_TREASURY", "RTO-DAM", "Khaled Mansour", "خالد منصور"],
@@ -69,6 +72,7 @@ const USERS: [string, string, string, string, string][] = [
   ["hr.health", "HR_OFFICER", "MIN-0203", "Lina Kassab", "لينا قصاب"],
   ["hr.head", "HR_OFFICER", "MOF", "Maya Shami", "مايا الشامي"],
   ["budget.mof", "BUDGET_DIRECTOR", "MOF", "Rami Atassi", "رامي الأتاسي"],
+  ["budget.head", "BUDGET_DIRECTOR", "MOF", "Mouna Sabbagh", "منى صباغ"],
   ["gl.mof", "ACCOUNTANT", "TRE-HQ", "Salma Hijazi", "سلمى حجازي"],
   ["proc.health", "PROCUREMENT_OFFICER", "MIN-0203", "Tarek Sayegh", "طارق صايغ"],
   ["proc.education", "PROCUREMENT_OFFICER", "MIN-0410", "Reem Jabri", "ريم جابري"],
@@ -129,8 +133,8 @@ export const syria: CountryPack = {
       ON CONFLICT (code) DO NOTHING`);
     await c.query("UPDATE users u SET user_group = (SELECT g.code FROM user_groups g WHERE u.role = ANY(g.roles) ORDER BY g.sort LIMIT 1) WHERE user_group IS NULL");
     if (ctx.demo) await c.query("UPDATE users SET user_group = 'PIU', access_profile = 'PIU_OFFICER' WHERE username = 'piu.health'");
-    if (ctx.demo) await c.query("UPDATE users SET user_group = 'TOP_MANAGEMENT' WHERE username LIKE 'min.%' OR username IN ('dep.health', 'asst.health')");
-    if (ctx.demo) await c.query(`UPDATE users SET approval_title = CASE username WHEN 'dep.health' THEN 'DEPUTY_MINISTER' WHEN 'asst.health' THEN 'ASSISTANT_MINISTER' ELSE 'MINISTER' END
+    if (ctx.demo) await c.query("UPDATE users SET user_group = 'TOP_MANAGEMENT' WHERE username LIKE 'min.%' OR username IN ('dep.health', 'asst.health', 'dep.education')");
+    if (ctx.demo) await c.query(`UPDATE users SET approval_title = CASE username WHEN 'dep.health' THEN 'DEPUTY_MINISTER' WHEN 'dep.education' THEN 'DEPUTY_MINISTER' WHEN 'asst.health' THEN 'ASSISTANT_MINISTER' ELSE 'MINISTER' END
                                   WHERE role = 'MINISTRY_APPROVER'`);
     else await c.query("INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash) VALUES ('admin','ADMIN','MOF','System Administrator','مدير النظام',$1)", [pw]);
     for (const l of LINES) {
@@ -161,7 +165,7 @@ export const syria: CountryPack = {
     await c.query("UPDATE budget_lines SET original_allotment = allotment WHERE original_allotment IS NULL");
     await seedEstablishment(c, year);
     // SAMPLE: capital spending on medical equipment is under quarterly release control; 40% released so far
-    await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
+    await c.query("UPDATE budget_lines SET released = round(allotment * 0.4, 2), warranted = round(allotment * 0.4, 2) WHERE id = '0203-01-3121'");
     await seedSyrianRules(c, year, ctx.demo);
     if (ctx.demo) await seedPortalUsers(c, pw);
     // SAMPLE bridge from the national chart to GFSM 2014, to confirm with the Ministry and the IMF.
@@ -191,6 +195,7 @@ export const syria: CountryPack = {
     }
     if (ctx.demo) await seedSuppliers(c);
     if (ctx.demo) await seedAssetsAndStores(c, year);
+    await seedBudgetStage3(c, year, ctx.demo);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };

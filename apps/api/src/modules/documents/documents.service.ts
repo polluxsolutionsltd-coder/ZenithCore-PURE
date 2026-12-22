@@ -13,7 +13,7 @@ import { notify } from "../notifications/notifications.service.js";
 import { fxRate } from "../currency/currency.service.js";
 import { signApproval } from "../esign/esign.service.js";
 import { lineAvailability, scopeFilter } from "../budget/budget.service.js";
-import { commitmentRemaining } from "../commitments/commitments.service.js";
+import { checkAgency, commitmentRemaining } from "../commitments/commitments.service.js";
 import { delegatesOf, identities, Identity } from "../delegation/delegation.service.js";
 
 export const OPEN = ["SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ"];
@@ -132,7 +132,7 @@ async function fundsFor(c: Db, doc: any, amount: number) {
     return { ok: remaining >= amount, available: remaining, commitment: k.ref, commitmentStatus: k.status };
   }
   await c.query("SELECT id FROM budget_lines WHERE id = $1 FOR UPDATE", [doc.budget_line_id]); // serialise reservations on the line
-  const avail = await lineAvailability(c, doc.budget_line_id, doc.id);
+  const avail = await lineAvailability(c, doc.budget_line_id, doc.id, doc.agency_id ?? null);
   return { ok: avail.available >= amount, available: avail.available, commitment: null as string | null, commitmentStatus: null as string | null };
 }
 function fundsError(doc: any, f: { available: number; commitment: string | null }, amount: number) {
@@ -205,15 +205,17 @@ export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; vi
       const remaining = await commitmentRemaining(c, commitment.id);
       if (amount > remaining) throw conflict("document.over_commitment", { remaining, amount, ref: commitment.ref });
     }
+    // a request drawn on an agency's sub-sub-warrant (FP 1.5.2); a request on a commitment takes its agency
+    const agency = commitment ? null : input.agencyId ? await checkAgency(c, line, String(input.agencyId)) : null;
     const unit = (await c.query("SELECT * FROM orgs WHERE id = $1", [u.orgId])).rows[0];
     const rto = (await c.query("SELECT id FROM orgs WHERE kind = 'REGIONAL_TREASURY' AND governorate = $1", [unit.governorate])).rows[0];
     if (!rto) throw badRequest("document.no_regional_treasury");
     const seq = (await c.query("SELECT nextval('doc_ref_seq') AS n")).rows[0].n;
     const ref = `PR-${new Date().getFullYear()}-${String(seq).padStart(6, "0")}`;
     const r = await c.query(
-      `INSERT INTO documents (ref, spending_unit_id, ministry_id, rto_id, budget_line_id, supplier_name, supplier_iban, description, amount, status, created_by, client_ref, currency, commitment_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12,$13) RETURNING id`,
-      [ref, u.orgId, line.ministry_id, rto.id, line.id, input.supplierName.trim(), input.supplierIban.replace(/\s+/g, "").toUpperCase(), input.description.trim(), amount, u.id, clientRef, line.currency, commitment?.id ?? null]);
+      `INSERT INTO documents (ref, spending_unit_id, ministry_id, rto_id, budget_line_id, supplier_name, supplier_iban, description, amount, status, created_by, client_ref, currency, commitment_id, agency_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12,$13,$14) RETURNING id`,
+      [ref, u.orgId, line.ministry_id, rto.id, line.id, input.supplierName.trim(), input.supplierIban.replace(/\s+/g, "").toUpperCase(), input.description.trim(), amount, u.id, clientRef, line.currency, commitment?.id ?? null, agency]);
     const id = r.rows[0].id;
     await audit(c, { actor: actorName(u), action: "document.create", entity: "document", entityId: id, data: { ref, amount, currency: line.currency, budgetLineId: line.id, commitment: commitment?.ref, offline: clientRef ? true : undefined } });
     return { id, ref };

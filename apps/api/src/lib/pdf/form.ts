@@ -77,7 +77,7 @@ export class Form {
   }
 
   /* ---------- pages ---------- */
-  private newPage() {
+  newPage() {
     this.page = this.doc.addPage();
     this.pageNo++;
     this.y = this.pageNo === 1 ? this.header() : this.contHeader();

@@ -47,7 +47,7 @@ function Warrants({ role }: { role: string }) {
       {!list.data ? <Loading /> : !list.data.length ? <p className="muted">{t("common.none")}</p> : list.data.map(w => (
         <article key={w.id} className="panel stack" data-testid={`wr-${w.ref}`}>
           <div className="row-between">
-            <div><b className="mono">{w.ref}</b> · {name(w)} · {t("wr.quarter_n", { q: String(w.quarter) })} · <b>{money(w.total)}</b></div>
+            <div><b className="mono">{w.ref}</b> · {name(w)} · {t("wr.quarter_n", { q: String(w.quarter) })} · <b>{w.kind === "WITHDRAWAL" ? "−" : ""}{money(w.total)}</b>{w.kind === "WITHDRAWAL" && <> <span className="chip warn">{t("wr.kind_WITHDRAWAL")}</span></>}</div>
             <div className="ctrl">
               <span className={`chip ${w.status === "APPROVED" ? "ok" : w.status === "REJECTED" ? "bad" : "warn"}`}>{t(`wr.status_${w.status}`)}</span>
               {w.signed && (w.signatureValid ? <span className="chip ok">✓ {t("sig.valid")}</span> : <span className="chip bad">✕ {t("sig.invalid")}</span>)}
@@ -74,6 +74,7 @@ function NewWarrant({ onDone }: { onDone: (r: any) => void }) {
   const [ministry, setMinistry] = useState("");
   const [quarter, setQuarter] = useState(String(Math.floor(new Date().getMonth() / 3) + 1));
   const [note, setNote] = useState("");
+  const [kind, setKind] = useState("ISSUE");
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const pos = useAsync(() => ministry ? get<any[]>(`/api/releases/position?ministry=${ministry}`) : Promise.resolve([]), [ministry]);
   const [error, setError] = useState<any>(null);
@@ -81,7 +82,7 @@ function NewWarrant({ onDone }: { onDone: (r: any) => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
     try {
-      const r = await post("/api/warrants", { ministryId: ministry, quarter: Number(quarter), note, lines: Object.entries(amounts).filter(([, v]) => v.trim()).map(([lineId, v]) => ({ lineId, amount: Number(v) })) });
+      const r = await post("/api/warrants", { ministryId: ministry, quarter: Number(quarter), note, kind, lines: Object.entries(amounts).filter(([, v]) => v.trim()).map(([lineId, v]) => ({ lineId, amount: Number(v) })) });
       setAmounts({}); setNote(""); onDone(r); pos.reload();
     } catch (err) { setError(err); }
   };
@@ -97,6 +98,8 @@ function NewWarrant({ onDone }: { onDone: (r: any) => void }) {
         <Field label={t("bp.ministry")}><select required value={ministry} onChange={e => { setMinistry(e.target.value); setAmounts({}); }}><option value="" />{(mins.data ?? []).map(m => <option key={m.id} value={m.id}>{name(m)}</option>)}</select></Field>
         <Field label={t("wr.quarter")}><select value={quarter} onChange={e => setQuarter(e.target.value)}>{[1, 2, 3, 4].map(q => <option key={q} value={q}>{t("wr.quarter_n", { q: String(q) })}</option>)}</select></Field>
       </div>
+      <Field label={t("wr.kind")} hint={kind === "WITHDRAWAL" ? t("wr.withdrawal_hint") : undefined}><select value={kind} onChange={e => setKind(e.target.value)} data-testid="warrant-kind">
+        <option value="ISSUE">{t("wr.kind_ISSUE")}</option><option value="WITHDRAWAL">{t("wr.kind_WITHDRAWAL")}</option></select></Field>
       <Field label={t("wr.note")}><input value={note} onChange={e => setNote(e.target.value)} /></Field>
       {ministry && (!controlled.length ? <p className="muted small">{t("wr.no_controlled")}</p> :
         <div className="tbl"><table>

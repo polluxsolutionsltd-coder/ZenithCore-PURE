@@ -264,3 +264,8 @@ td.dc-W, td.dc-H { background: var(--sunk); color: var(--muted); }
 ::highlight(zc-find) { background: #ffe58a; color: inherit; }
 ::highlight(zc-find-current) { background: #f5a623; color: #000; }
 .export-menu select { width: auto; }
+
+/* planning dimensions tree (FP 1.2.1) */
+ul.tree { list-style: none; margin: 0; padding-inline-start: 18px; border-inline-start: 1px dashed var(--line, #d4dbe6); }
+ul.tree > li { margin: 6px 0; }
+.panel > ul.tree { border: 0; padding-inline-start: 0; }

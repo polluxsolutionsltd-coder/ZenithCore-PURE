@@ -18,16 +18,17 @@ import { Form, C, type FormMeta } from "../../lib/pdf/form.js";
 import { audit } from "../audit/audit.service.js";
 import { getDocument } from "../documents/documents.service.js";
 import { getCommitment } from "../commitments/commitments.service.js";
+import { listSubWarrants } from "../budget/funds.service.js";
 import { listWarrants } from "../releases/releases.service.js";
 import { getProcurement } from "../procurement/procurement.service.js";
 import { getRun } from "../payroll/payroll.service.js";
 import { listReceipts } from "../receipts/receipts.service.js";
 import { label, pick, STATUS, STEP, DECISION, METHOD, EXCLUSION, type Lang, type LabelKey } from "./labels.js";
 
-export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "purchase-order", "payslip", "receipt"] as const;
+export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "sub-warrant", "purchase-order", "payslip", "receipt"] as const;
 export type FormName = typeof FORMS[number];
 const TITLE: Record<FormName, LabelKey> = {
-  "payment-request": "pr_title", "payment-order": "po_title", commitment: "cm_title", warrant: "wr_title",
+  "payment-request": "pr_title", "payment-order": "po_title", commitment: "cm_title", warrant: "wr_title", "sub-warrant": "sw_title",
   "purchase-order": "pp_title", payslip: "ps_title", receipt: "rc_title",
 };
 
@@ -51,6 +52,30 @@ const nm = (o: any, lang: Lang, prefix = "name_") => o?.[`${prefix}${lang}`] ?? 
 const person = (a: any, lang: Lang) => (lang === "ar" ? a.full_name_ar : a.full_name_en) || a.username || "";
 const iban = (s: string) => String(s ?? "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
 const st = (s: string, lang: Lang) => pick(STATUS, s, lang);
+
+
+/** The body of a printed sub-warrant (used alone, and for a batch printed together). */
+function subWarrantBody(s: any, lang: Lang) {
+  const L = (q: LabelKey, p?: any) => label(lang, q, p);
+  const cur = "SYP";
+  return (f: Form) => {
+      if (s.tier === 3) f.note(L("ssw_title"), { size: 10, color: C.navy });
+      if (s.kind === "WITHDRAWAL") f.note(L("wr_withdrawal"), { size: 10, color: C.navy });
+      f.fields([[{ label: L("sw_issuer"), value: nm(s, lang, "issuer_"), w: 0.4 }, { label: L("sw_recipient"), value: nm(s, lang, "recipient_"), w: 0.4 }, { label: L("status"), value: st(s.status, lang), w: 0.2 }],
+                [{ label: L("wr_year"), value: String(s.year), w: 0.25 }, { label: L("sw_month"), value: String(s.month), w: 0.25 }, { label: L("sw_batch"), value: s.batch_ref ?? "—", w: 0.5, mono: true }],
+                [{ label: L("wr_note"), value: s.note ?? "—" }]]);
+      f.section(L("wr_lines"));
+      f.table([{ title: L("sw_programme"), w: 0.13 }, { title: L("sw_economic"), w: 0.13 }, { title: L("line_code"), w: 0.17 }, { title: L("line_name"), w: 0.32 }, { title: L("amount"), w: 0.25, align: "end" }],
+        s.lines.map((l: any) => [l.programme, l.economic, l.line, nm(l, lang), money(l.amount, cur, lang)]),
+        { total: ["", "", "", L("wr_total"), money(s.total, cur, lang)] });
+      f.amount(L("wr_total"), money(s.total, cur, lang), amountInWords(s.total, cur, lang), L("in_words"));
+      f.signatures([
+        { title: L("sw_prepared"), name: s.created_by_name, detail: when(s.created_at, lang) },
+        { title: L("sw_approved"), name: s.decided_by_name ?? "", detail: `${when(s.decided_at, lang)}${s.signed ? " – ✓" : ""}` },
+        { title: L("stamp") },
+      ]);
+    }
+}
 
 /* ---------- the forms ---------- */
 export interface Built {
@@ -173,6 +198,7 @@ const builders: Record<FormName, Builder> = {
       facts: { ref: w.ref, ministry: w.ministry_id, quarter: w.quarter, year: w.year, total: w.total, lines: w.lines.map((l: any) => [l.line, l.amount]) },
       stamp: w.status === "REJECTED" ? st("REJECTED", lang) : undefined,
       body: f => {
+        if (w.kind === "WITHDRAWAL") f.note(L("wr_withdrawal"), { size: 10, color: C.navy });
         f.fields([[{ label: L("ministry"), value: nm(w, lang), w: 0.5 }, { label: L("wr_year"), value: String(w.year), w: 0.17 }, { label: L("wr_quarter"), value: String(w.quarter), w: 0.13 }, { label: L("status"), value: st(w.status, lang), w: 0.2 }],
                   [{ label: L("wr_note"), value: w.note ?? "—" }]]);
         f.section(L("wr_lines"));
@@ -186,6 +212,20 @@ const builders: Record<FormName, Builder> = {
           { title: L("stamp") },
         ]);
       },
+    };
+  },
+
+  /** FP 1.5.5: a sub-warrant (ministry to spending unit) or sub-sub-warrant (unit to agency), one per recipient, lines in programme and economic order. */
+  async "sub-warrant"(u, id, lang) {
+    const s = (await listSubWarrants(u)).find((x: any) => x.id === Number(id));
+    if (!s) throw notFound();
+    const L = (q: LabelKey, p?: any) => label(lang, q, p);
+    const cur = "SYP";
+    return {
+      objectId: String(s.id), ref: s.ref, date: s.decided_at ?? s.created_at, issuer: [country(lang), nm(s, lang, "issuer_")],
+      facts: { ref: s.ref, tier: s.tier, kind: s.kind, issuer: s.issuer_id, recipient: s.recipient_id, month: s.month, year: s.year, total: s.total, lines: s.lines.map((l: any) => [l.line, l.amount]) },
+      stamp: s.status === "REJECTED" ? st("REJECTED", lang) : s.status === "SUBMITTED" ? st("SUBMITTED", lang) : undefined,
+      body: subWarrantBody(s, lang),
     };
   },
 
@@ -356,6 +396,7 @@ export async function verifyPrinted(codeIn: string) {
   const STATUS_SQL: Record<string, string> = {
     "payment-request": "SELECT status FROM documents WHERE ref = $1", "payment-order": "SELECT status FROM payment_orders WHERE ref = $1",
     commitment: "SELECT status FROM commitments WHERE ref = $1", warrant: "SELECT status FROM warrants WHERE ref = $1",
+    "sub-warrant": "SELECT status FROM sub_warrants WHERE ref = $1",
     "purchase-order": "SELECT status FROM procurements WHERE ref = $1", receipt: "SELECT status FROM receipts WHERE ref = $1",
     "fee-document": "SELECT status FROM fee_documents WHERE ref = $1",
   };
@@ -397,4 +438,23 @@ export async function exportPdf(u: AuthUser, rows: any[], columns: string[], o: 
     },
   };
   return renderAndLog(u, "export", built, lang, o.base, o.title);
+}
+
+/** FP 1.5.5: the sub-warrants prepared together, printed in one document, one per page. */
+export async function printSubWarrantBatch(u: AuthUser, batch: string, langIn: string, base: string) {
+  const lang: Lang = (["ar", "en", "fr"] as const).find(l => l === langIn) ?? "ar";
+  const all = (await listSubWarrants(u)).filter((x: any) => x.batch_ref === batch);
+  if (!all.length) throw notFound();
+  const total = all.reduce((t: number, s: any) => t + s.total, 0);
+  const built: Built = {
+    objectId: batch, ref: batch, date: all[0].created_at, issuer: [country(lang), nm(all[0], lang, "issuer_")],
+    facts: { batch, subWarrants: all.map((s: any) => [s.ref, s.recipient_id, s.total]), total },
+    body: f => all.forEach((s: any, i: number) => {
+      if (i > 0) f.newPage();
+      f.section(`${s.ref} – ${nm(s, lang, "recipient_")}`);
+      subWarrantBody(s, lang)(f);
+    }),
+  };
+  const other: Lang = lang === "ar" ? "en" : "ar";
+  return renderAndLog(u, "sub-warrant-batch", built, lang, base, label(lang, "sw_title"), label(other, "sw_title"));
 }

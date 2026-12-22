@@ -12,6 +12,7 @@
  */
 import { db, tx } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
+import { rebalanceMonths } from "../budget/apportion.service.js";
 import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { getRule } from "../rules/rules.service.js";
@@ -87,8 +88,9 @@ export async function decideVirement(u: AuthUser, id: number, input: { decision:
       const avail = await lineAvailability(c, v.from_line);
       if (avail.available < amount) throw conflict("virement.insufficient_funds", { available: avail.available, amount });
       // on lines under release control the released amount moves with the allotment
-      await c.query("UPDATE budget_lines SET allotment = allotment - $2, released = released - $2 WHERE id = $1", [v.from_line, amount]);
-      await c.query("UPDATE budget_lines SET allotment = allotment + $2, released = released + $2 WHERE id = $1", [v.to_line, amount]);
+      await c.query("UPDATE budget_lines SET allotment = allotment - $2, released = released - $2, warranted = warranted - $2 WHERE id = $1", [v.from_line, amount]);
+      await c.query("UPDATE budget_lines SET allotment = allotment + $2, released = released + $2, warranted = warranted + $2 WHERE id = $1", [v.to_line, amount]);
+      await rebalanceMonths(c, v.from_line, u.username); await rebalanceMonths(c, v.to_line, u.username);
     }
     const status = input.decision === "approve" ? "APPROVED" : "REJECTED";
     const sig = await signDecision(c, u.id, { type: "virement", virementId: v.id, ref: v.ref, from: v.from_line, to: v.to_line, amount: amount.toFixed(2), decision: status, level: v.level });

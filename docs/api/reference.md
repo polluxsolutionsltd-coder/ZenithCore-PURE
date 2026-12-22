@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-531 operations in 31 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+564 operations in 31 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -67,6 +67,19 @@ Budget lines, allotment releases, cash plan, virements.
 | `GET` | `/api/releases/ministries` | Ministries for the release screens | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `GET` | `/api/cash-plan` | The cash plan by month <br><small>query: `year`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/cash-plan` | Update the cash plan | Ministry approver |
+| `GET` | `/api/apportionment` | Monthly apportionment of each line (default one twelfth a month) <br><small>query: `ministry`, `year`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/apportionment/{line}` | Set a line's twelve monthly figures (they must add up to the allotment) | Budget Directorate, Ministry approver |
+| `GET` | `/api/budget-revisions` | Revisions of apportionments and supplementary budgets | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/budget-revisions` | Prepare a redistribution between spending units within a classification (ministry), or a supplementary budget (Budget Directorate, with the law) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/budget-revisions/{id}/decision` | Approve or reject a revision (another officer of the Budget Directorate) | Budget Directorate |
+| `GET` | `/api/sub-warrants/recipients` | Who the user may issue sub-warrants to: the ministry's spending units (three tiers), or the unit's agencies | Ministry approver, Spending unit |
+| `GET` | `/api/sub-warrants` | Sub-warrants (ministry to unit) and sub-sub-warrants (unit to agency) (?tier=&status=) <br><small>query: `status`, `tier`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/sub-warrants` | Prepare a sub-warrant or sub-sub-warrant, an issue or a withdrawal | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/sub-warrants/prepare` | Funds requirement of the ministry's units for a month, from forecasts or apportionment, after adjustments (percent or amount by fund, programme, economic, unit) | Ministry approver |
+| `POST` | `/api/sub-warrants/batch` | Issue the prepared sub-warrants: one per spending unit, for approval | Ministry approver |
+| `POST` | `/api/sub-warrants/{id}/decision` | Approve (signed) or reject a sub-warrant – another person of the issuing body | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/forecasts/{line}` | A spending unit's expenditure forecast for a line, by month | Spending unit |
+| `GET` | `/api/funds-register` | Funds control register: appropriation, warrants, sub-warrants, agencies, commitments, requests, payments and what is available, by line and classification (exportable) <br><small>query: `format`, `ministry`, `year`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `GET` | `/api/virements` | Virements (transfers between budget lines) | Administrator, Auditor, Budget Directorate, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/virements` | Request a virement between budget lines | Ministry approver, Spending unit |
 | `POST` | `/api/virements/{id}/decision` | Approve or reject a virement (signed) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
@@ -219,8 +232,8 @@ Chart of accounts, vouchers, periods, warrants.
 | `POST` | `/api/ledger/vouchers` | Draft a manual journal voucher (balanced lines) | Accountant (general ledger) |
 | `POST` | `/api/ledger/vouchers/{id}/decision` | Approve (post) or reject a voucher; never by its author | Treasury HQ |
 | `POST` | `/api/ledger/vouchers/{id}/reverse` | Reverse a posted voucher | Accountant (general ledger) |
-| `GET` | `/api/warrants` | Warrants releasing allotments | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
-| `POST` | `/api/warrants` | Issue a warrant | Budget Directorate |
+| `GET` | `/api/warrants` | Treasury warrants releasing allotments, and withdrawals (negative warrants) | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/warrants` | Prepare a Treasury warrant (issue) or a withdrawal (kind WITHDRAWAL, within what is unspent) | Budget Directorate |
 | `POST` | `/api/warrants/{id}/decision` | Approve or reject a warrant | Treasury HQ |
 
 ## Financial statements
@@ -256,11 +269,29 @@ Budget calls, the three-year framework, ministry submissions, enactment.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/bc-codes` | Register of budget classification codes by segment (fund, economic, functional, programme), with how many budget lines use each (?segment=ECONOMIC) <br><small>query: `segment`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/bc-codes` | Add a classification code with its descriptions in three languages | Administrator, Budget Directorate |
+| `GET` | `/api/bc-codes/{segment}/{code}/usage` | Where a code is used: budget lines, warrants, sub-warrants, commitments, payments, requests, versions, estimates, child codes | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/bc-codes/{segment}/{code}` | Change a code's descriptions, or deactivate or reactivate it (old and new text kept in the audit trail) | Administrator, Budget Directorate |
+| `POST` | `/api/bc-codes/{segment}/{code}/delete` | Delete a code nothing refers to; refused with the places it is used otherwise | Administrator, Budget Directorate |
+| `GET` | `/api/plan/elements` | Planning dimensions: NDP pillars, MTSS themes, programmes, projects, components, activities, with their KPIs (targets and actuals for ?year) <br><small>query: `year`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/plan/elements` | Add a planning element under its parent (pillar > theme > programme > project > component > activity) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/plan/elements/{id}` | Change a planning element (names, objectives, years, active) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/plan/kpis` | Add or change a key performance indicator of a planning element | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/plan/kpis/{id}/values` | Set a KPI's target and/or actual for a year | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/plan/missions/{org}` | Mission statement of a ministry or agency for a year (Budget Book) | Administrator, Budget Directorate |
+| `GET` | `/api/budget-calls/{id}/multi-year` | The three-year budget by planning dimension (activity up to pillar), from the requests or a version (?version) <br><small>query: `version`</small> | Administrator, Auditor, Budget Directorate, DEV_PARTNER, Financial Controller, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/budget-calls/{id}/versions` | Budget versions (scenarios) of a call: draft, executive, negotiated, parliamentary, final… | Administrator, Auditor, Budget Directorate, DEV_PARTNER, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/budget-calls/{id}/versions` | Create a version from the requests (as approved) or as a copy of another version | Budget Directorate |
+| `GET` | `/api/budget-versions/compare` | Line-by-line comparison of two versions (?a=&b=) <br><small>query: `a`, `b`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/budget-versions/{id}` | A version's lines, totals by ministry and history of changes | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/budget-versions/{id}/lines` | Change amounts of an open version, each with a reason | Budget Directorate |
+| `POST` | `/api/budget-versions/{id}/freeze` | Freeze a version for good (a parliamentary or final version needs the law reference) | Budget Directorate |
 | `GET` | `/api/budget-calls` | Budget calls with each ministry's submission | Administrator, Auditor, Budget Directorate, DEV_PARTNER, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/budget-calls` | Issue a budget call, one-year or three-year | Budget Directorate |
 | `GET` | `/api/budget-calls/ministries` | Ministries for the call form | Budget Directorate |
 | `GET` | `/api/budget-calls/units` | Spending units for submission lines | Ministry approver |
-| `POST` | `/api/budget-calls/{id}/enact` | Enact the budget: lines appropriated, outer years kept as forward estimates (signed) | Budget Directorate |
+| `POST` | `/api/budget-calls/{id}/enact` | Enact the budget: lines appropriated, outer years kept as forward estimates (signed); with versionId, from a frozen parliamentary or final version | Budget Directorate |
 | `POST` | `/api/budget-calls/{id}/framework` | Set the three-year fiscal framework | Budget Directorate |
 | `POST` | `/api/budget-calls/{id}/framework/approve` | Approve the framework with a reference (signed) | Budget Directorate |
 | `GET` | `/api/budget-calls/{id}/mtef` | Three-year report by ministry, GFS economic type and COFOG function | Administrator, Auditor, Budget Directorate, DEV_PARTNER, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
@@ -648,6 +679,8 @@ Printed forms with verification codes.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/sub-warrants/batch/{batch}/print` | The sub-warrants of a batch printed together, one per page (PDF/A) <br><small>query: `lang`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/budget-book` | The Budget Book (PDF/A): summaries by ministry, economic chapter, function and programme; one section per MDA (?year= or ?version=&lang=) <br><small>query: `lang`, `version`, `year`</small> | Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `GET` | `/api/print/{form}/{id}` | Printed form as PDF, in the requested language, with a verification code <br><small>query: `lang`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `GET` | `/api/print/{form}/{id}/history` | Who printed which copy of a form, and when | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 

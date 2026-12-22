@@ -5,7 +5,7 @@ import { listLines } from "./modules/budget/budget.service.js";
 import { actOnDocument, amendDocument, createDocument, getDocument, listDocuments, submitDocument, Action } from "./modules/documents/documents.service.js";
 import { listNotifications, markRead } from "./modules/notifications/notifications.service.js";
 import { audit, listAudit, verifyChain } from "./modules/audit/audit.service.js";
-import { exportPdf, printForm, printHistory, verifyPrinted } from "./modules/print/print.service.js";
+import { exportPdf, printForm, printHistory, printSubWarrantBatch, verifyPrinted } from "./modules/print/print.service.js";
 import { listRules, setRule, RULE_KEYS } from "./modules/rules/rules.service.js";
 import { computeIndicators } from "./modules/indicators/indicators.service.js";
 import { API_VERSION, clientFromKey, getMessage, idempotentInbound, issueToken, listClients, listMessages, rotateKey, setCertificate, summary } from "./modules/integration/gateway.service.js";
@@ -65,6 +65,12 @@ import { budgetStatement, cashStatement, closeYear, notes, yearEnd, years } from
 import { batches as migrationBatches, kinds as migrationKinds, migrate, rollbackBatch, template as migrationTemplate } from "./modules/migration/migration.service.js";
 import http from "node:http";
 import * as groups from "./modules/users/groups.service.js";
+import * as bcCodes from "./modules/budget/codes.service.js";
+import * as plan from "./modules/budget/plan.service.js";
+import * as versions from "./modules/budgetprep/versions.service.js";
+import * as apportion from "./modules/budget/apportion.service.js";
+import * as funds from "./modules/budget/funds.service.js";
+import { budgetBook } from "./modules/budget/book.js";
 import * as offline from "./modules/offline/offline.service.js";
 import { isExportFormat, MIME, toDocx, toHtml, toJson, toXlsx, toXml } from "./lib/export.js";
 
@@ -150,6 +156,54 @@ export function buildRoutes(): Router {
   r.get("/api/releases/ministries", ctx => releaseMinistries(ctx.user!));
   r.get("/api/cash-plan", ctx => cashPlanReport(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
   r.post("/api/cash-plan", ctx => saveCashPlan(ctx.user!, ctx.body));
+
+  // FP 1 – stage 3: classification register, planning dimensions, versions, apportionment, three-tier release, Budget Book
+  const printBase = (ctx: any) => {
+    const proto = process.env.TRUST_PROXY === "1" ? String(ctx.req.headers["x-forwarded-proto"] ?? "http").split(",")[0] : "http";
+    return process.env.PUBLIC_URL ?? `${proto}://${ctx.req.headers.host ?? "localhost"}`;
+  };
+  const sendPdfOut = (ctx: any, out: { pdf: Buffer; filename: string; code: string; copyNo: number }) => {
+    ctx.res.writeHead(200, { "content-type": "application/pdf", "content-length": out.pdf.length, "content-disposition": `inline; filename="${out.filename}"`, "cache-control": "no-store",
+      "x-zc-verify-code": out.code, "x-zc-copy": String(out.copyNo) });
+    ctx.res.end(out.pdf);
+  };
+  r.get("/api/bc-codes", ctx => bcCodes.listCodes(ctx.user!, ctx.query.get("segment") ?? undefined));
+  r.post("/api/bc-codes", ctx => bcCodes.createCode(ctx.user!, ctx.body));
+  r.get("/api/bc-codes/:segment/:code/usage", ctx => bcCodes.codeUsage(ctx.user!, ctx.params.segment, ctx.params.code));
+  r.post("/api/bc-codes/:segment/:code", ctx => bcCodes.updateCode(ctx.user!, ctx.params.segment, ctx.params.code, ctx.body));
+  r.post("/api/bc-codes/:segment/:code/delete", ctx => bcCodes.deleteCode(ctx.user!, ctx.params.segment, ctx.params.code));
+  r.get("/api/plan/elements", ctx => plan.listElements(ctx.user!, ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined));
+  r.post("/api/plan/elements", ctx => plan.saveElement(ctx.user!, null, ctx.body));
+  r.post("/api/plan/elements/:id", ctx => plan.saveElement(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/plan/kpis", ctx => plan.saveKpi(ctx.user!, ctx.body));
+  r.post("/api/plan/kpis/:id/values", ctx => plan.setKpiValue(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/plan/missions/:org", ctx => plan.setMission(ctx.user!, ctx.params.org, ctx.body));
+  r.get("/api/budget-calls/:id/multi-year", ctx => plan.multiYear(ctx.user!, id(ctx.params.id), ctx.query.get("version") ? Number(ctx.query.get("version")) : undefined));
+  r.get("/api/budget-calls/:id/versions", ctx => versions.listVersions(ctx.user!, id(ctx.params.id)));
+  r.post("/api/budget-calls/:id/versions", ctx => versions.createVersion(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/budget-versions/compare", ctx => versions.compareVersions(ctx.user!, Number(ctx.query.get("a")), Number(ctx.query.get("b"))));
+  r.get("/api/budget-versions/:id", ctx => versions.getVersion(ctx.user!, id(ctx.params.id)));
+  r.post("/api/budget-versions/:id/lines", ctx => versions.changeLines(ctx.user!, id(ctx.params.id), ctx.body?.changes));
+  r.post("/api/budget-versions/:id/freeze", ctx => versions.freezeVersion(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.get("/api/apportionment", ctx => apportion.listApportionment(ctx.user!, { ministryId: ctx.query.get("ministry") ?? undefined, year: ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined }));
+  r.post("/api/apportionment/:line", ctx => apportion.setMonths(ctx.user!, ctx.params.line, ctx.body?.months));
+  r.get("/api/budget-revisions", ctx => apportion.listRevisions(ctx.user!));
+  r.post("/api/budget-revisions", ctx => apportion.prepareRevision(ctx.user!, ctx.body));
+  r.post("/api/budget-revisions/:id/decision", ctx => apportion.decideRevision(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/sub-warrants/recipients", ctx => funds.recipients(ctx.user!));
+  r.get("/api/sub-warrants", ctx => funds.listSubWarrants(ctx.user!, { tier: ctx.query.get("tier") ? Number(ctx.query.get("tier")) : undefined, status: ctx.query.get("status") ?? undefined }));
+  r.post("/api/sub-warrants", ctx => funds.createSubWarrant(ctx.user!, ctx.body));
+  r.post("/api/sub-warrants/prepare", ctx => funds.prepare(ctx.user!, ctx.body));
+  r.post("/api/sub-warrants/batch", ctx => funds.issueBatch(ctx.user!, ctx.body));
+  r.post("/api/sub-warrants/:id/decision", ctx => funds.decideSubWarrant(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/sub-warrants/batch/:batch/print", async ctx => sendPdfOut(ctx, await printSubWarrantBatch(ctx.user!, ctx.params.batch, ctx.query.get("lang") ?? "ar", printBase(ctx))));
+  r.post("/api/forecasts/:line", ctx => funds.setForecast(ctx.user!, ctx.params.line, ctx.body?.months));
+  r.get("/api/funds-register", async ctx => {
+    const out = await funds.register(ctx.user!, { ministryId: ctx.query.get("ministry") ?? undefined, year: ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined });
+    return wantsExport(ctx) ? maybeCsv(ctx, out.lines, "funds-control-register", ["line", "ministry_id", "spending_unit_id", "fund", "programme", "economic", "name_en", "allotment", "warranted", "released", "to_agencies", "committed", "requested", "paid", "available"]) : out;
+  });
+  r.get("/api/budget-book", async ctx => sendPdfOut(ctx, await budgetBook(ctx.user!, { year: ctx.query.get("year") ? Number(ctx.query.get("year")) : undefined,
+    versionId: ctx.query.get("version") ? Number(ctx.query.get("version")) : undefined, lang: ctx.query.get("lang") ?? "ar", base: printBase(ctx) })));
 
   // GRP 2 – HR management
   r.get("/api/suppliers", ctx => listSuppliers(ctx.user!));
