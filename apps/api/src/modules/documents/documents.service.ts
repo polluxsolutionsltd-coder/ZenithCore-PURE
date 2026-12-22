@@ -15,6 +15,7 @@ import { signApproval } from "../esign/esign.service.js";
 import { lineAvailability, scopeFilter } from "../budget/budget.service.js";
 import { assertNotFrozen, checkAgency, commitmentRemaining } from "../commitments/commitments.service.js";
 import { delegatesOf, identities, Identity } from "../delegation/delegation.service.js";
+import { paymentFreezeFor, subWarrantPosition } from "../expenditure/controls.js";
 
 export const OPEN = ["SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ"];
 
@@ -155,10 +156,14 @@ export async function rtoChecks(c: Db, doc: any) {
   }
   if (!funds.commitment) checks.push({ key: "check.commitment", ok: visaOk, params: { visaRequired: doc.visa_required } });
 
+  // FP 4.4.1: the claim must fit what is left under its sub-warrant (or the agency's sub-sub-warrant) after earlier payment orders
+  const sw = await subWarrantPosition(c, doc);
+  checks.push({ key: "check.sub_warrant", ok: sw.ok, params: { tier: sw.tier, limit: sw.limit, expended: sw.expended, balance: sw.balance, amount: doc.amount } });
+
   const limit = await getRule("CASH_LIMIT_MONTHLY", [doc.spending_unit_id], undefined, c);
   const used = await c.query(
     `SELECT COALESCE(SUM(p.amount * COALESCE(p.fx_rate, 1)), 0)::float8 AS used FROM payment_orders p JOIN documents d ON d.id = p.document_id
-      WHERE d.spending_unit_id = $1 AND date_trunc('month', p.created_at) = date_trunc('month', now()) AND p.status NOT IN ('REJECTED','RETURNED')`,
+      WHERE d.spending_unit_id = $1 AND date_trunc('month', p.created_at) = date_trunc('month', now()) AND p.status NOT IN ('REJECTED','RETURNED','CANCELLED')`,
     [doc.spending_unit_id]);
   const cap = limit?.amount ?? Infinity;
   const amountSyp = doc.amount * (await fxRate(doc.currency, undefined, c)); // limits are in SYP
@@ -170,7 +175,7 @@ const actorName = (u: AuthUser) => u.username;
 
 /** Creates a payment request. Contract management calls it inside its own transaction (opts.c)
  *  for requests raised from a contract; a commitment under a contract cannot be drawn on directly. */
-export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; viaContract?: boolean } = {}) {
+export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; viaContract?: boolean; invoiceId?: number } = {}) {
   if (u.role !== "SPENDING_UNIT") throw forbidden();
   let commitment: any = null;
   if (input.commitmentId) { // a payment drawn on a commitment: line and supplier come from it
@@ -192,6 +197,8 @@ export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; vi
     if (!input[f] || String(input[f]).trim().length < 2) throw badRequest("document.missing_field", { field: f });
   }
   if (!ibanValid(input.supplierIban)) throw badRequest("document.invalid_iban");
+  const method = input.paymentMethod ?? "EFT"; // FP 4.5.9, 4.5.15: paid by transfer, cheque or cash released at a bank
+  if (!["EFT", "CHEQUE", "CASH"].includes(method)) throw badRequest("document.invalid_payment_method");
   const clientRef = typeof input.clientRef === "string" && /^[A-Za-z0-9-]{8,64}$/.test(input.clientRef) ? input.clientRef : null;
   const body = async (c: Db) => {
     if (clientRef) { // a request captured offline and synced again: return the one already created
@@ -214,9 +221,9 @@ export async function createDocument(u: AuthUser, input: any, opts: { c?: Db; vi
     const seq = (await c.query("SELECT nextval('doc_ref_seq') AS n")).rows[0].n;
     const ref = `PR-${new Date().getFullYear()}-${String(seq).padStart(6, "0")}`;
     const r = await c.query(
-      `INSERT INTO documents (ref, spending_unit_id, ministry_id, rto_id, budget_line_id, supplier_name, supplier_iban, description, amount, status, created_by, client_ref, currency, commitment_id, agency_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12,$13,$14) RETURNING id`,
-      [ref, u.orgId, line.ministry_id, rto.id, line.id, input.supplierName.trim(), input.supplierIban.replace(/\s+/g, "").toUpperCase(), input.description.trim(), amount, u.id, clientRef, line.currency, commitment?.id ?? null, agency]);
+      `INSERT INTO documents (ref, spending_unit_id, ministry_id, rto_id, budget_line_id, supplier_name, supplier_iban, description, amount, status, created_by, client_ref, currency, commitment_id, agency_id, payment_method, invoice_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+      [ref, u.orgId, line.ministry_id, rto.id, line.id, input.supplierName.trim(), input.supplierIban.replace(/\s+/g, "").toUpperCase(), input.description.trim(), amount, u.id, clientRef, line.currency, commitment?.id ?? null, agency, method, opts.invoiceId ?? null]);
     const id = r.rows[0].id;
     await audit(c, { actor: actorName(u), action: "document.create", entity: "document", entityId: id, data: { ref, amount, currency: line.currency, budgetLineId: line.id, commitment: commitment?.ref, offline: clientRef ? true : undefined } });
     return { id, ref };
@@ -298,15 +305,21 @@ export async function actOnDocument(u: AuthUser, id: number, action: Action, inp
 
     let paymentOrder: any = null;
     if (next === "AUTHORISED") {
+      // FP 4.5.16: a frozen claim is not turned into a payment order
+      const fz = await paymentFreezeFor(c, doc);
+      if (fz) throw conflict("payment.frozen", { freeze: fz.id, reason: fz.reason, by: fz.frozen_by_name });
+      // FP 4.4.1: a payment order only when the sub-warrant (or sub-sub-warrant) still covers the claim
+      const sw = await subWarrantPosition(c, doc);
+      if (!sw.ok) throw conflict("payment.sub_warrant_exceeded", { tier: sw.tier, balance: sw.balance, amount: doc.amount });
       // SYP is paid from the TSA; a donor-funded line in foreign currency from its designated account
       const acct = (await getRule("TSA_DEBIT_ACCOUNT", [`CUR:${doc.currency}`], undefined, c))?.account ?? "TSA-CBS-0001";
       const rate = await fxRate(doc.currency, undefined, c);
       const seq = (await c.query("SELECT nextval('po_ref_seq') AS n")).rows[0].n;
       const ref = `PO-${new Date().getFullYear()}-${String(seq).padStart(6, "0")}`;
       paymentOrder = (await c.query(
-        `INSERT INTO payment_orders (ref, document_id, amount, debit_account, via_tsa, beneficiary_name, beneficiary_iban, currency, fx_rate)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, ref, status, amount::float8 AS amount, currency, fx_rate::float8 AS fx_rate, debit_account, via_tsa`,
-        [ref, id, doc.amount, acct, doc.currency === "SYP", doc.supplier_name, doc.supplier_iban, doc.currency, doc.currency === "SYP" ? null : rate])).rows[0];
+        `INSERT INTO payment_orders (ref, document_id, amount, debit_account, via_tsa, beneficiary_name, beneficiary_iban, currency, fx_rate, method)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, ref, status, amount::float8 AS amount, currency, fx_rate::float8 AS fx_rate, debit_account, via_tsa, method`,
+        [ref, id, doc.amount, acct, doc.currency === "SYP", doc.supplier_name, doc.supplier_iban, doc.currency, doc.currency === "SYP" ? null : rate, doc.payment_method ?? "EFT"])).rows[0];
       await audit(c, { actor: actorName(u), action: "payment_order.issue", entity: "payment_order", entityId: paymentOrder.id, data: { ref, documentId: id, amount: doc.amount, currency: doc.currency, fxRate: doc.currency === "SYP" ? undefined : rate, debitAccount: acct } });
     }
 
@@ -377,7 +390,8 @@ export async function getDocument(u: AuthUser, id: number) {
             b.username AS behalf_username, b.full_name_en AS behalf_en, b.full_name_ar AS behalf_ar
        FROM approvals a JOIN users u ON u.id = a.actor_id LEFT JOIN users b ON b.id = a.on_behalf_of WHERE a.document_id = $1 ORDER BY a.id`, [id])).rows;
   const paymentOrders = (await c.query(
-    `SELECT id, ref, amount::float8 AS amount, currency, fx_rate::float8 AS fx_rate, debit_account, beneficiary_iban, status, end_to_end_id, cbs_status, cbs_reason, created_at, sent_at, settled_at, returned_at, paid_at, replaces_id
+    `SELECT id, ref, document_id, amount::float8 AS amount, currency, fx_rate::float8 AS fx_rate, debit_account, beneficiary_iban, status, end_to_end_id, cbs_status, cbs_reason, created_at, sent_at, settled_at, returned_at, paid_at, replaces_id,
+            method, cancel_code, cancel_reason, cancelled_at
        FROM payment_orders WHERE document_id = $1 ORDER BY id`, [id])).rows;
   const paymentOrder = paymentOrders[paymentOrders.length - 1] ?? null; // the current order; earlier ones were replaced
   const actions = await allowedActions(c, u, doc, ids);
@@ -466,5 +480,5 @@ function visibleTo(ids: Identity[], alias: string, start: number) {
     const f = scopeFilter(id, alias, start + vals.length);
     parts.push(`(${f.sql})`); vals.push(...f.vals);
   }
-  return { sql: parts.join(" OR "), vals };
+  return { sql: `(${parts.join(" OR ")})`, vals }; // bracketed: callers AND it with other conditions
 }

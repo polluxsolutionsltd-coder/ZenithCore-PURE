@@ -128,6 +128,10 @@
    "description": "Offline work (RFP 2.18): device queues, the sync dashboard and the exception queue."
   },
   {
+   "name": "Accounts payable",
+   "description": "Item Master, invoices and the supplier claims portal, commitment increases, vendor enquiry and history, authorisation reversal, cancellation of payment orders, cheques, cash disbursement advices, payment freezes, payment data and the year end (FP 4)."
+  },
+  {
    "name": "Help desk",
    "description": "Supplier and citizen enquiries."
   },
@@ -914,14 +918,13 @@
      "Budget execution"
     ],
     "summary": "Budget lines in your scope with allotment, commitments, payments and availability",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -2626,14 +2629,13 @@
      "Budget preparation"
     ],
     "summary": "Add a planning element under its parent (pillar > theme > programme > project > component > activity)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -2717,14 +2719,13 @@
      "Budget preparation"
     ],
     "summary": "Change a planning element (names, objectives, years, active)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -2812,14 +2813,13 @@
      "Budget preparation"
     ],
     "summary": "Add or change a key performance indicator of a planning element",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -2902,14 +2902,13 @@
      "Budget preparation"
     ],
     "summary": "Set a KPI's target and/or actual for a year",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -3842,14 +3841,13 @@
      "Budget execution"
     ],
     "summary": "Prepare a redistribution between spending units within a classification (ministry), or a supplementary budget (Budget Directorate, with the law)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -4457,14 +4455,13 @@
      "Commitments"
     ],
     "summary": "Delete a commitment after confirmation; its funds return to the line",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -4755,6 +4752,3001 @@
     }
    }
   },
+  "/api/items": {
+   "get": {
+    "operationId": "getItems",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Item Master: items on UNSPSC codes with their indicative prices (search, segment)",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "all",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postItems",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Add an item, or change it (a price change needs a reason and is kept)",
+    "description": "**Who may call it:** Administrator, Budget Directorate, Procurement officer.",
+    "x-who": [
+     "ADMIN",
+     "BUDGET_DIRECTOR",
+     "PROCUREMENT_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "code": "42132205",
+        "nameEn": "Surgical gloves (box of 50)",
+        "nameAr": "قفازات جراحية",
+        "nameFr": "Gants chirurgicaux",
+        "unit": "box",
+        "economic": "2221",
+        "indicativePrice": 60000,
+        "reason": "Market survey"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/items/costing": {
+   "post": {
+    "operationId": "postItemsCosting",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Cost items at their indicative prices",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "items": [
+         {
+          "itemCode": "42132203",
+          "quantity": 100
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/items/variance": {
+   "get": {
+    "operationId": "getItemsVariance",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Prices paid against indicative prices, by item",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/items/{code}/history": {
+   "get": {
+    "operationId": "getItemsByCodeHistory",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "An item's price history",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/items/{code}/deactivate": {
+   "post": {
+    "operationId": "postItemsByCodeDeactivate",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Withdraw an item from use",
+    "description": "**Who may call it:** Administrator, Budget Directorate, Procurement officer.",
+    "x-who": [
+     "ADMIN",
+     "BUDGET_DIRECTOR",
+     "PROCUREMENT_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/invoices": {
+   "get": {
+    "operationId": "getInvoices",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Invoices (claims): lodged, registered or rejected, with their payment request and order",
+    "description": "**Who may call it:** Administrator, Auditor, Financial Controller, Ministry approver, Regional Treasury, Spending unit, SUPER_USER, SUPPLIER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "SUPPLIER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "commitment",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postInvoices",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Register an invoice against a purchase order or general expense requisition (or a claim lodged on the portal)",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "orderRef": "LPO-2026-000001",
+        "invoiceNo": "ASM-5001",
+        "invoiceDate": "2026-12-20",
+        "dueDate": "2027-01-20",
+        "paymentMethod": "EFT",
+        "lines": [
+         {
+          "description": "Examination gloves",
+          "quantity": 6,
+          "unitPrice": 30000
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/invoices/{id}/reject": {
+   "post": {
+    "operationId": "postInvoicesByIdReject",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Reject a claim lodged on the portal, with a reason",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Delivery note missing"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/portal/orders": {
+   "get": {
+    "operationId": "getPortalOrders",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Supplier portal: the supplier's own purchase orders and requisitions open to invoicing",
+    "description": "**Who may call it:** SUPPLIER.",
+    "x-who": [
+     "SUPPLIER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/portal/claims": {
+   "post": {
+    "operationId": "postPortalClaims",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Supplier portal: lodge an invoice",
+    "description": "**Who may call it:** SUPPLIER.",
+    "x-who": [
+     "SUPPLIER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "orderRef": "LPO-2026-000001",
+        "invoiceNo": "ASM-5001",
+        "invoiceDate": "2026-12-20",
+        "dueDate": "2027-01-20",
+        "lines": [
+         {
+          "description": "Examination gloves",
+          "quantity": 6,
+          "unitPrice": 30000
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/commitment-increases": {
+   "get": {
+    "operationId": "getCommitmentIncreases",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Proposed and decided increases of commitments",
+    "description": "**Who may call it:** Administrator, Auditor, Ministry approver, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "MINISTRY_APPROVER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postCommitmentIncreases",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Propose an increase of a commitment for a difference in quantity or price (checked against the funds)",
+    "description": "**Who may call it:** Spending unit.",
+    "x-who": [
+     "SPENDING_UNIT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "commitmentId": 12,
+        "amount": 40000,
+        "reason": "Water price rose since the order"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/commitment-increases/{id}/decision": {
+   "post": {
+    "operationId": "postCommitmentIncreasesByIdDecision",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Approve (signed) or reject an increase",
+    "description": "**Who may call it:** Ministry approver.",
+    "x-who": [
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "decision": "approve"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/suppliers/enquiry": {
+   "get": {
+    "operationId": "getSuppliersEnquiry",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Vendor enquiry with predictive text and wild cards (* and ?) on all the listed fields",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Regional Treasury, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/suppliers/{id}/history": {
+   "get": {
+    "operationId": "getSuppliersByIdHistory",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "A vendor's business history year by year",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/documents/{id}/reverse-authorisation": {
+   "post": {
+    "operationId": "postDocumentsByIdReverseAuthorisation",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Reverse a claim's authorisation before its payment data has gone to payment",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Supplier asked to correct the invoice date"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payment-orders/{id}/cancel": {
+   "post": {
+    "operationId": "postPaymentOrdersByIdCancel",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Cancel a payment order (mistake, frozen account, invalid data, administrative decision)",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "code": "ACCOUNT_FROZEN",
+        "reason": "Bank reports the vendor account frozen"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payment-orders/{id}/manual-cheque": {
+   "post": {
+    "operationId": "postPaymentOrdersByIdManualCheque",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Record a cheque drawn by hand (unique number)",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "chequeNo": 650001
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payables/sub-warrants": {
+   "get": {
+    "operationId": "getPayablesSubWarrants",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Sub-warrant and sub-sub-warrant limits, amounts in payment and paid, balances",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, Regional Treasury, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "REGIONAL_TREASURY",
+     "SPENDING_UNIT",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payables/awaiting": {
+   "get": {
+    "operationId": "getPayablesAwaiting",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Payment orders waiting for a cheque or a cash advice (method=CHEQUE|CASH)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "method",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payables/analysis": {
+   "get": {
+    "operationId": "getPayablesAnalysis",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Payment data by type, method, unit, period, classification, region or ministry",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cheque-registers": {
+   "get": {
+    "operationId": "getChequeRegisters",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Cheque registers by bank account and year",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postChequeRegisters",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Open a cheque register with its starting number",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "bankAccount": "SY-CBS-TSA-0001",
+        "year": 2027,
+        "firstNo": 800001,
+        "bankCode": "CBS"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cheques": {
+   "get": {
+    "operationId": "getCheques",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Cheques issued, cleared or void",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "batch",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cheques/print": {
+   "post": {
+    "operationId": "postChequesPrint",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Print cheques for selected payment orders, numbered in sequence",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "paymentOrderIds": [
+         41
+        ],
+        "bankAccount": "SY-CBS-TSA-0001",
+        "printer": "TRE-HQ cheque printer 1"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cheques/clear": {
+   "post": {
+    "operationId": "postChequesClear",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Mark cheques cleared by the bank",
+    "description": "**Who may call it:** Accountant (general ledger), Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "bankAccount": "SY-CBS-TSA-0001",
+        "chequeNos": [
+         700001
+        ],
+        "clearedOn": "2026-12-22"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cheque-batches/{id}": {
+   "get": {
+    "operationId": "getChequeBatchesById",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "A cheque print batch (Cheque Usage report)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/bank-branches": {
+   "get": {
+    "operationId": "getBankBranches",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Bank branches for cash disbursement advices, and whether their link is reliable",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash-advices": {
+   "get": {
+    "operationId": "getCashAdvices",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Cash disbursement authorisations",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postCashAdvices",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Prepare a cash disbursement authorisation to a bank branch",
+    "description": "**Who may call it:** Regional Treasury, Treasury HQ.",
+    "x-who": [
+     "REGIONAL_TREASURY",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "paymentOrderId": 42,
+        "branchCode": "CBOS-DEZ-03",
+        "releaseDate": "2026-12-28",
+        "collectorName": "Khaled Al-Ali",
+        "collectorIdNo": "01020304050",
+        "purpose": "Travel allowances"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/cash-advices/{id}/send": {
+   "post": {
+    "operationId": "postCashAdvicesByIdSend",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Send the advice (electronically, or printed for the courier); cash is released",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payment-freezes": {
+   "get": {
+    "operationId": "getPaymentFreezes",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Payment freezes, active and lifted",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "REGIONAL_TREASURY",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postPaymentFreezes",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Freeze payments by vendor, invoice, unit, classification, amount or all (password asked again)",
+    "description": "**Who may call it:** SUPER_USER, Treasury HQ.",
+    "x-who": [
+     "SUPER_USER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "supplierId": 4,
+        "reason": "Investigation by the inspectorate",
+        "password": "…"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/payment-freezes/{id}/lift": {
+   "post": {
+    "operationId": "postPaymentFreezesByIdLift",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Unfreeze payments (super user, password asked again)",
+    "description": "**Who may call it:** SUPER_USER.",
+    "x-who": [
+     "SUPER_USER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Investigation closed",
+        "password": "…"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/status": {
+   "get": {
+    "operationId": "getYearEndStatus",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Where the year end stands",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/reports/{report}": {
+   "get": {
+    "operationId": "getYearEndReportsByReport",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Year-end expenditure reports (by_unit, by_agency, by_classification, by_vendor, by_contract, vendor_history, unit_reconciliation, bank_reconciliation)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "report",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/purge-report": {
+   "get": {
+    "operationId": "getYearEndPurgeReport",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Audit report of the invoices moved off line",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/opening-balances": {
+   "get": {
+    "operationId": "getYearEndOpeningBalances",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Opening balances carried to a year",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Ministry approver, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "MINISTRY_APPROVER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/mark": {
+   "post": {
+    "operationId": "postYearEndMark",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Mark the payment orders completed in a year",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "year": 2026
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/purge": {
+   "post": {
+    "operationId": "postYearEndPurge",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Move a past year's finished invoices off line, keeping a summary",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "year": 2025
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/year-end/carry-forward": {
+   "post": {
+    "operationId": "postYearEndCarryForward",
+    "tags": [
+     "Accounts payable"
+    ],
+    "summary": "Carry the balances of asset and liability accounts to the new year",
+    "description": "**Who may call it:** Treasury HQ.",
+    "x-who": [
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "year": 2026
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/sub-warrants/recipients": {
    "get": {
     "operationId": "getSubWarrantsRecipients",
@@ -4894,14 +7886,13 @@
      "Budget execution"
     ],
     "summary": "Prepare a sub-warrant or sub-sub-warrant, an issue or a withdrawal",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -5134,14 +8125,13 @@
      "Budget execution"
     ],
     "summary": "Approve (signed) or reject a sub-warrant – another person of the issuing body",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -5573,14 +8563,13 @@
      "Procurement"
     ],
     "summary": "Supplier register with status, open commitments and performance rating",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HR_OFFICER",
      "MINISTRY_APPROVER",
@@ -5982,14 +8971,13 @@
      "Procurement"
     ],
     "summary": "Open the procurement for bids with a closing date",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -6075,14 +9063,13 @@
      "Procurement"
     ],
     "summary": "Record a bid",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -6170,14 +9157,13 @@
      "Procurement"
     ],
     "summary": "Propose the award to the lowest compliant bid (or justify another)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -6263,14 +9249,13 @@
      "Procurement"
     ],
     "summary": "Approve the award (signed); raises the commitment",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -6356,14 +9341,13 @@
      "Procurement"
     ],
     "summary": "Cancel a procurement (reason required)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -7780,6 +10764,162 @@
     }
    }
   },
+  "/api/contracts/{id}/cancel": {
+   "post": {
+    "operationId": "postContractsByIdCancel",
+    "tags": [
+     "Contracts"
+    ],
+    "summary": "Cancel a registered contract (signed); the unpaid reservation is returned",
+    "description": "**Who may call it:** Ministry approver.",
+    "x-who": [
+     "MINISTRY_APPROVER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Equipment replaced under the donor project"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/contracts/{id}/reregister": {
+   "post": {
+    "operationId": "postContractsByIdReregister",
+    "tags": [
+     "Contracts"
+    ],
+    "summary": "Re-register an incomplete contract in the new fiscal year",
+    "description": "**Who may call it:** Procurement officer.",
+    "x-who": [
+     "PROCUREMENT_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "totalValue": 12000000,
+        "currentYearAmount": 5000000,
+        "budgetLineId": "0203-01-3121"
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/commitments/{id}/close": {
    "post": {
     "operationId": "postCommitmentsByIdClose",
@@ -7787,14 +10927,13 @@
      "Commitments"
     ],
     "summary": "Close a commitment and release what was not drawn (not one under contract)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -7951,14 +11090,13 @@
      "Assets and stores"
     ],
     "summary": "Asset classes and depreciation methods",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -8743,14 +11881,13 @@
      "Assets and stores"
     ],
     "summary": "Receive stock",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -8823,14 +11960,13 @@
      "Assets and stores"
     ],
     "summary": "Issue stock",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -8903,14 +12039,13 @@
      "Assets and stores"
     ],
     "summary": "Adjust stock after a count (reason required)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -9841,14 +12976,13 @@
      "Human resources"
     ],
     "summary": "Approve or reject a personnel action",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -10149,14 +13283,13 @@
      "Human resources"
     ],
     "summary": "Move an HR case on: review (MoF HR), approve and sign (the ministry), reject, withdraw",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -13004,11 +16137,10 @@
      "Human resources"
     ],
     "summary": "Kinds of leave with their limits, documents and approval chains (LEAVE rule)",
-    "description": "**Who may call it:** Administrator, Auditor, EMPLOYEE, HR officer, Ministry approver, SUPER_USER, TOP_MANAGEMENT.",
+    "description": "**Who may call it:** Administrator, Auditor, HR officer, Ministry approver, SUPER_USER, TOP_MANAGEMENT.",
     "x-who": [
      "ADMIN",
      "AUDITOR",
-     "EMPLOYEE",
      "HR_OFFICER",
      "MINISTRY_APPROVER",
      "SUPER_USER",
@@ -17923,14 +21055,13 @@
      "Human resources"
     ],
     "summary": "Central administration (P1) approves or rejects a sovereign-data request; a rejection needs a note",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -20056,8 +23187,28 @@
      "Budget preparation"
     ],
     "summary": "A ministry's submission with ceilings and headroom",
-    "description": "**Who may call it:** Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope.",
-    "x-who": "scoped",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), DEV_PARTNER, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "DEV_PARTNER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
     "parameters": [
      {
       "name": "id",
@@ -20340,14 +23491,13 @@
      "Payment requests"
     ],
     "summary": "Payment requests in your scope",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -20492,14 +23642,13 @@
      "Payment requests"
     ],
     "summary": "A payment request with checks, history, signatures and payment order",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -20574,14 +23723,13 @@
      "Payment requests"
     ],
     "summary": "Submit a draft for approval",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -20664,14 +23812,13 @@
      "Payment requests"
     ],
     "summary": "Amend a returned request",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -20754,14 +23901,13 @@
      "Payment requests"
     ],
     "summary": "Act on a request: approve, reject, grant_visa, refuse_visa, authorise (signed)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -21168,14 +24314,13 @@
      "Audit"
     ],
     "summary": "Electronic signatures on a request, each verified",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -21374,14 +24519,13 @@
      "Budget execution"
     ],
     "summary": "Approve or reject a virement (signed)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -21507,14 +24651,13 @@
      "Administration"
     ],
     "summary": "Redenomination settings and exchange rates",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -22156,14 +25299,13 @@
      "Administration"
     ],
     "summary": "Effective-dated business rules",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -26089,14 +29231,13 @@
      "Revenue"
     ],
     "summary": "The revenue reports available",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -30014,8 +33155,28 @@
      "Debt and aid"
     ],
     "summary": "The debt and aid reports and their parameters",
-    "description": "**Who may call it:** Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope.",
-    "x-who": "scoped",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), DEV_PARTNER, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "DEV_PARTNER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
     "responses": {
      "200": {
       "description": "Success (JSON)"
@@ -30287,8 +33448,28 @@
      "Debt and aid"
     ],
     "summary": "Datasets, fields and totals available to ad-hoc queries",
-    "description": "**Who may call it:** Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope.",
-    "x-who": "scoped",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), DEV_PARTNER, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "DEV_PARTNER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
     "responses": {
      "200": {
       "description": "Success (JSON)"
@@ -33893,14 +37074,13 @@
      "Administration"
     ],
     "summary": "Client configuration (demonstration mode, sandbox link)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -35394,14 +38574,13 @@
      "Workflow"
     ],
     "summary": "Delegations of authority",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -35464,14 +38643,13 @@
      "Workflow"
     ],
     "summary": "Delegate your approvals to a colleague for a period",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -35544,14 +38722,13 @@
      "Workflow"
     ],
     "summary": "Revoke a delegation",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -35634,8 +38811,28 @@
      "Reports"
     ],
     "summary": "Budget execution by ministry, line and quarter",
-    "description": "**Who may call it:** Signed-in users; the service checks the role, organisation and workflow step against the record, or limits a list to the caller's scope.\n\nAdd `?format=csv` for a CSV download.",
-    "x-who": "scoped",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), DEV_PARTNER, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "DEV_PARTNER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
     "parameters": [
      {
       "name": "format",
@@ -35962,14 +39159,13 @@
      "Revenue"
     ],
     "summary": "Revenue codes",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -37911,14 +41107,13 @@
      "Payroll"
     ],
     "summary": "Assign a pay element to an employee",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -38007,14 +41202,13 @@
      "Payroll"
     ],
     "summary": "End an employee's pay element after a period",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -38108,14 +41302,13 @@
      "Payroll"
     ],
     "summary": "How and where an employee is paid",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -38573,14 +41766,13 @@
      "Payroll"
     ],
     "summary": "Enter a variation for an employee and month",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -40702,14 +43894,13 @@
      "Payroll"
     ],
     "summary": "Move a salary increase session on: submit, cost, approve, apply or reject",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",
@@ -40973,14 +44164,13 @@
      "Reports"
     ],
     "summary": "Results indicators for the project",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), EMPLOYEE, Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
      "BUDGET_DIRECTOR",
      "DEBT_OFFICER",
-     "EMPLOYEE",
      "FIN_CONTROLLER",
      "HELPDESK",
      "HR_OFFICER",

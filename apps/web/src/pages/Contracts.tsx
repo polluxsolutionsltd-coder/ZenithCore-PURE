@@ -52,7 +52,7 @@ export function ContractsPage({ role }: { role: string }) {
         : <div><button className="btn primary" onClick={() => setAdding(true)}>{t("ct.register")}</button></div>)}
       <div className="row-between">
         <div className="seg" role="tablist">
-          {[["open", "ct.f_open"], ["CLOSED", "ct.f_closed"], ["TERMINATED", "ct.f_terminated"], ["", "ct.f_all"]].map(([k, l]) =>
+          {[["open", "ct.f_open"], ["CLOSED", "ct.f_closed"], ["TERMINATED", "ct.f_terminated"], ["CANCELLED", "ct.f_cancelled"], ["CARRIED_FORWARD", "ct.f_carried"], ["", "ct.f_all"]].map(([k, l]) =>
             <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{t(l)}</button>)}
         </div>
         <ExportMenu path={`/api/contracts${filter ? `?status=${filter}` : ""}`} name="contracts" />
@@ -84,17 +84,20 @@ export function ContractsPage({ role }: { role: string }) {
 function NewContract({ onDone, onCancel }: { onDone: (id: number) => void; onCancel: () => void }) {
   const { t, money } = useI18n();
   const ks = useAsync(() => get<any[]>("/api/contracts/registrable"), []);
-  const [f, setF] = useState({ commitmentId: "", title: "", kind: "WORKS", signedOn: todayIso(), startDate: todayIso(), endDate: plus(180), advancePct: "0", retentionPct: "0", performancePct: "0", defectsDays: "0" });
+  const [f, setF] = useState({ commitmentId: "", title: "", kind: "WORKS", signedOn: todayIso(), startDate: todayIso(), endDate: plus(180), advancePct: "0", retentionPct: "0", performancePct: "0", defectsDays: "0", fundingType: "" });
+  const [later, setLater] = useState<{ year: string; amount: string }[]>([]);
   const [ms, setMs] = useState([{ description: "", dueDate: plus(60), amount: "" }]);
   const [error, setError] = useState<any>(null);
   const k = ks.data?.find(x => String(x.id) === f.commitmentId);
   const total = ms.reduce((a, m) => a + (Number(m.amount) || 0), 0);
+  const laterTotal = f.fundingType === "LONG_TERM" ? later.reduce((a, y) => a + (Number(y.amount) || 0), 0) : 0;
   const set = (i: number, patch: any) => setMs(ms.map((m, j) => j === i ? { ...m, ...patch } : m));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
     try {
       const r = await post<any>("/api/contracts", { ...f, commitmentId: Number(f.commitmentId), advancePct: Number(f.advancePct), retentionPct: Number(f.retentionPct),
-        performancePct: Number(f.performancePct), defectsDays: Number(f.defectsDays), milestones: ms.map(m => ({ ...m, amount: Number(m.amount) })) });
+        performancePct: Number(f.performancePct), defectsDays: Number(f.defectsDays), milestones: ms.map(m => ({ ...m, amount: Number(m.amount) })),
+        fundingType: f.fundingType || undefined, laterYears: f.fundingType === "LONG_TERM" ? later.map(y => ({ year: Number(y.year), amount: Number(y.amount) })) : undefined });
       onDone(r.id);
     } catch (err) { setError(err); }
   };
@@ -115,7 +118,17 @@ function NewContract({ onDone, onCancel }: { onDone: (id: number) => void; onCan
         <Field label={t("ct.advance_pct")}><input dir="ltr" inputMode="decimal" value={f.advancePct} onChange={e => setF({ ...f, advancePct: e.target.value })} /></Field>
         <Field label={t("ct.retention_pct")}><input dir="ltr" inputMode="decimal" value={f.retentionPct} onChange={e => setF({ ...f, retentionPct: e.target.value })} /></Field>
         <Field label={t("ct.performance_pct")}><input dir="ltr" inputMode="decimal" value={f.performancePct} onChange={e => setF({ ...f, performancePct: e.target.value })} /></Field>
+        <Field label={t("ct.funding_type")} hint={t("ct.funding_hint")}><select value={f.fundingType} onChange={e => setF({ ...f, fundingType: e.target.value })}>
+          <option value="">{t("ct.funding_auto")}</option>{["CURRENT", "YEARLY", "LONG_TERM"].map(x => <option key={x} value={x}>{t(`ct.ft_${x}`)}</option>)}</select></Field>
       </div>
+      {f.fundingType === "LONG_TERM" && <div className="stack" data-testid="later-years">
+        <div className="eyebrow">{t("ct.later_years")}</div>
+        {later.map((y, i) => <div className="ctrl" key={i}>
+          <input aria-label={`${t("ct.year")} ${i + 1}`} dir="ltr" size={6} value={y.year} onChange={e => setLater(later.map((x, j) => j === i ? { ...x, year: e.target.value } : x))} />
+          <input aria-label={`${t("ct.amount")} ${i + 1}`} dir="ltr" inputMode="decimal" value={y.amount} onChange={e => setLater(later.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} />
+          <button type="button" className="btn ghost" onClick={() => setLater(later.filter((_, j) => j !== i))}>{t("bp.remove")}</button></div>)}
+        <div><button type="button" className="btn" onClick={() => setLater([...later, { year: String(new Date().getFullYear() + later.length + 1), amount: "" }])}>{t("ct.add_year")}</button></div>
+      </div>}
       <div className="eyebrow">{t("ct.schedule")}</div>
       <div className="tbl"><table data-testid="schedule-form">
         <thead><tr><th>#</th><th>{t("ct.m_desc")}</th><th>{t("ct.m_due")}</th><th className="n">{t("ct.amount")}</th><th /></tr></thead>
@@ -127,8 +140,8 @@ function NewContract({ onDone, onCancel }: { onDone: (id: number) => void; onCan
             <td className="n"><input required dir="ltr" inputMode="decimal" aria-label={`${t("ct.amount")} ${i + 1}`} value={m.amount} onChange={e => set(i, { amount: e.target.value })} /></td>
             <td>{ms.length > 1 && <button type="button" className="btn ghost" onClick={() => setMs(ms.filter((_, j) => j !== i))}>{t("bp.remove")}</button>}</td>
           </tr>))}
-          <tr className="total"><td colSpan={3}><b>{t("rep.total")}</b>{k && <span className="small muted"> · {t("ct.must_equal", { amount: money(k.amount, k.currency) })}</span>}</td>
-            <td className="n" data-testid="schedule-total"><span className={k && Math.round(total * 100) !== Math.round(k.amount * 100) ? "chip bad" : "chip ok"}>{money(total, k?.currency)}</span></td><td /></tr>
+          <tr className="total"><td colSpan={3}><b>{t("rep.total")}</b>{k && <span className="small muted"> · {t("ct.must_equal", { amount: money(k.amount + laterTotal, k.currency) })}</span>}</td>
+            <td className="n" data-testid="schedule-total"><span className={k && Math.round(total * 100) !== Math.round((k.amount + laterTotal) * 100) ? "chip bad" : "chip ok"}>{money(total, k?.currency)}</span></td><td /></tr>
         </tbody>
       </table></div>
       <div><button type="button" className="btn" onClick={() => setMs([...ms, { description: "", dueDate: f.endDate, amount: "" }])}>{t("ct.add_milestone")}</button></div>
@@ -187,6 +200,10 @@ export function ContractPage({ id, role }: { id: number; role: string }) {
       <dl className="facts">
         <dt>{t("ct.dates")}</dt><dd>{t("ct.signed_on")} {day(c.signed_on)} · {day(c.start_date)} → {day(c.end_date)}{c.completed_on && <> · {t("ct.completed_on", { date: day(c.completed_on) })}</>}</dd>
         <dt>{t("ct.terms")}</dt><dd>{t("ct.terms_line", { advance: c.advance_pct, retention: c.retention_pct, performance: c.performance_pct, days: c.defects_days })}</dd>
+        <dt>{t("ct.funding_type")}</dt><dd data-testid="funding">{t(`ct.ft_${c.funding_type}`)} · {c.years.map((y: any) => `${y.year}: ${money(y.amount, cur)}`).join(" · ")}
+          {c.total_value !== null && c.total_value !== c.original_amount && <> · {t("ct.total_value")} {money(c.total_value, cur)}</>}{c.paid_before > 0 && <> · {t("ct.paid_before")} {money(c.paid_before, cur)}</>}
+          {c.carried_from && <> · {t("ct.carried_from")} <a className="mono" href={`#/contracts/${c.carried_from.id}`}>{c.carried_from.ref}</a></>}
+          {c.carried_to && <> · {t("ct.carried_to")} <a className="mono" href={`#/contracts/${c.carried_to.id}`}>{c.carried_to.ref}</a></>}</dd>
         <dt>{t("ct.supplier_record")}</dt><dd>{c.supplier_record.contracts === 0 ? t("ct.no_record") : t("ct.record_line", { n: c.supplier_record.contracts, q: c.supplier_record.quality ?? "—", time: c.supplier_record.time ?? "—", comp: c.supplier_record.compliance ?? "—", term: c.supplier_record.terminated })}</dd>
         {c.rating && <><dt>{t("ct.rating")}</dt><dd data-testid="rating">{t("ct.rating_line", { q: c.rating.quality, time: c.rating.time, comp: c.rating.compliance })}{c.rating.note && <> — {c.rating.note}</>}</dd></>}
         {c.status === "TERMINATED" && <><dt>{t("ct.termination")}</dt><dd>{c.close_reason} · {c.terminationSignatureValid ? <span className="chip ok">✓ {t("sig.valid")}</span> : <span className="chip bad">✕ {t("sig.invalid")}</span>}</dd></>}
@@ -275,15 +292,57 @@ export function ContractPage({ id, role }: { id: number; role: string }) {
       </div>}
 
       {/* Closure and termination */}
-      {(can("close") || can("terminate")) && <div className="ctrl">
+      {(can("close") || can("terminate") || can("cancel") || can("reregister")) && <div className="ctrl">
         {can("close") && panel !== "close" && <button className="btn primary" onClick={() => setPanel("close")}>{t("ct.close")}</button>}
+        {can("reregister") && panel !== "reregister" && <button className="btn primary" onClick={() => setPanel("reregister")}>{t("ct.reregister")}</button>}
         {can("terminate") && panel !== "terminate" && <button className="btn danger" onClick={() => setPanel("terminate")}>{t("ct.terminate")}</button>}
+        {can("cancel") && panel !== "cancel" && <button className="btn danger" onClick={() => setPanel("cancel")}>{t("ct.cancel")}</button>}
       </div>}
+      {panel === "cancel" && <ReasonForm title={t("ct.cancel")} help={t("ct.cancel_help")} submit={t("ct.cancel_submit")} testId="cancel-form"
+        onSubmit={reason => act("/cancel", { reason }, r => t("ct.cancelled_msg", { ref: c.ref, released: money(r.released, cur) }))} onCancel={() => setPanel(null)} />}
+      {panel === "reregister" && <ReregisterForm c={c} onSubmit={b => act("/reregister", b, r => t("ct.reregistered_msg", { ref: r.ref, commitment: r.commitment }))} onCancel={() => setPanel(null)} />}
       {panel === "close" && <CloseForm onSubmit={b => act("/close", b, () => t("ct.closed_msg", { ref: c.ref }))} onCancel={() => setPanel(null)} />}
       {panel === "terminate" && <TerminateForm hasPerformance={c.guarantees.some((g: any) => g.kind === "PERFORMANCE" && g.status === "VALID")} onSubmit={b => act("/terminate", b, () => t("ct.terminated_msg", { ref: c.ref }))} onCancel={() => setPanel(null)} />}
       <p className="small muted">{t("ct.registered_by", { who: c.created_by_name })}{c.closed_at && <> · {t("ct.closed_at", { who: c.closed_by_name, at: date(c.closed_at) })}</>}</p>
       <div><a className="btn ghost" href="#/contracts">{t("ct.back")}</a></div>
     </section>
+  );
+}
+
+function ReasonForm({ title, help, submit, testId, onSubmit, onCancel }: { title: string; help: string; submit: string; testId: string; onSubmit: (reason: string) => void; onCancel: () => void }) {
+  const { t } = useI18n();
+  const [reason, setReason] = useState("");
+  return (
+    <form className="panel form stack" data-testid={testId} onSubmit={e => { e.preventDefault(); onSubmit(reason); }}>
+      <div className="eyebrow">{title}</div>
+      <p className="small muted">{help}</p>
+      <Field label={t("gl.reason")}><textarea required value={reason} onChange={e => setReason(e.target.value)} /></Field>
+      <div className="ctrl"><button className="btn danger">{submit}</button><button type="button" className="btn ghost" onClick={onCancel}>{t("common.cancel")}</button></div>
+    </form>
+  );
+}
+
+/** FP 4.3.11: the contract registered again on the new year's budget. */
+function ReregisterForm({ c, onSubmit, onCancel }: { c: any; onSubmit: (b: any) => void; onCancel: () => void }) {
+  const { t, money, name } = useI18n();
+  const lines = useAsync(() => get<any[]>("/api/budget-lines"), []);
+  const year = new Date().getFullYear();
+  const outstanding = Math.round(((c.total_value ?? c.current_amount) - c.paid_before - c.paid) * 100) / 100;
+  const [f, setF] = useState({ totalValue: String(c.total_value ?? c.current_amount), currentYearAmount: String(outstanding), budgetLineId: "", fundingBasis: "RELEASED" });
+  return (
+    <form className="panel form stack" data-testid="reregister-form" onSubmit={e => { e.preventDefault(); onSubmit({ ...f, totalValue: Number(f.totalValue), currentYearAmount: Number(f.currentYearAmount) }); }}>
+      <div className="eyebrow">{t("ct.reregister")}</div>
+      <p className="small muted">{t("ct.reregister_help", { outstanding: money(outstanding, c.currency) })}</p>
+      <div className="grid2">
+        <Field label={t("ct.total_value")}><input dir="ltr" required value={f.totalValue} onChange={e => setF({ ...f, totalValue: e.target.value })} /></Field>
+        <Field label={t("ct.this_year_amount", { year })}><input dir="ltr" required value={f.currentYearAmount} onChange={e => setF({ ...f, currentYearAmount: e.target.value })} /></Field>
+        <Field label={t("field.line")}><select required value={f.budgetLineId} onChange={e => setF({ ...f, budgetLineId: e.target.value })}><option value="" />
+          {(lines.data ?? []).filter(l => l.year === year && l.spending_unit_id === c.spending_unit_id).map(l => <option key={l.id} value={l.id}>{l.id} · {name(l)} · {money(l.available, l.currency)}</option>)}</select></Field>
+        <Field label={t("ct.funded_from")}><select value={f.fundingBasis} onChange={e => setF({ ...f, fundingBasis: e.target.value })}>
+          <option value="RELEASED">{t("ct.basis_RELEASED")}</option><option value="ALLOTMENT">{t("ct.basis_ALLOTMENT")}</option></select></Field>
+      </div>
+      <div className="ctrl"><button className="btn primary">{t("ct.reregister_submit")}</button><button type="button" className="btn ghost" onClick={onCancel}>{t("common.cancel")}</button></div>
+    </form>
   );
 }
 

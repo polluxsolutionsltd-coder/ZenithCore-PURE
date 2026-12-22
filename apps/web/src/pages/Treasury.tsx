@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, StatusChip, useAsync } from "../components/common";
+import { PrintButton } from "../components/PrintButton";
 
 /** Link to the CBS sandbox control page (demo mode only). */
 function SandboxLink() {
@@ -26,18 +27,37 @@ export function PaymentOrderActions({ po, onDone }: { po: any; onDone: (po?: any
   const [error, setError] = useState<any>(null);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ reason: "", beneficiaryIban: po.beneficiary_iban ?? "" });
+  const [cx, setCx] = useState<null | "cancel" | "reverse">(null);
+  const [c, setC] = useState({ code: "MISTAKE", reason: "" });
   const run = async (fn: () => Promise<any>) => {
     setBusy(true); setError(null);
-    try { onDone(await fn()); setOpen(false); } catch (e) { setError(e); } finally { setBusy(false); }
+    try { onDone(await fn()); setOpen(false); setCx(null); } catch (e) { setError(e); } finally { setBusy(false); }
   };
+  const method = po.method ?? "EFT";
   return (
     <div>
+      {method !== "EFT" && <p className="small muted">{t(`ap.paid_by_${method}`)}</p>}
       <div className="ctrl">
-        {["ISSUED", "SEND_FAILED"].includes(po.status) && (
+        {["ISSUED", "SEND_FAILED"].includes(po.status) && method === "EFT" && (
           <button className="btn primary" disabled={busy} onClick={() => run(() => post(`/api/payment-orders/${po.id}/send`))}>{busy ? t("pay.sending") : t("pay.send")}</button>
         )}
         {["REJECTED", "RETURNED"].includes(po.status) && !open && <button className="btn" onClick={() => setOpen(true)}>{t("pay.reissue")}</button>}
+        {po.status === "ISSUED" && !po.sent_at && !cx && <button className="btn" onClick={() => setCx("reverse")}>{t("ap.reverse")}</button>}
+        {["ISSUED", "SEND_FAILED", "REJECTED", "RETURNED"].concat(method === "CHEQUE" ? ["SETTLED"] : []).includes(po.status) && !cx && <button className="btn danger" onClick={() => setCx("cancel")}>{t("ap.cancel_po")}</button>}
+        {po.status === "CANCELLED" && <PrintButton form="po-cancellation" id={po.id} compact />}
       </div>
+      {cx && (
+        <form className="stack" data-testid="po-cancel" onSubmit={e => { e.preventDefault(); run(() => cx === "reverse"
+          ? post(`/api/documents/${po.document_id}/reverse-authorisation`, { reason: c.reason })
+          : post(`/api/payment-orders/${po.id}/cancel`, c)); }}>
+          <div className="eyebrow">{t(cx === "reverse" ? "ap.reverse_title" : "ap.cancel_title")}</div>
+          <p className="small muted">{t(cx === "reverse" ? "ap.reverse_help" : "ap.cancel_help")}</p>
+          {cx === "cancel" && <Field label={t("ap.cancel_code")}><select value={c.code} onChange={e => setC({ ...c, code: e.target.value })}>
+            {["MISTAKE", "ACCOUNT_FROZEN", "INVALID_DATA", "ADMINISTRATIVE"].map(k => <option key={k} value={k}>{t(`ap.code_${k}`)}</option>)}</select></Field>}
+          <Field label={t("gl.reason")}><textarea value={c.reason} onChange={e => setC({ ...c, reason: e.target.value })} /></Field>
+          <div className="ctrl"><button className="btn danger" disabled={busy}>{t(cx === "reverse" ? "ap.reverse" : "ap.cancel_po")}</button><button type="button" className="btn ghost" onClick={() => setCx(null)}>{t("common.cancel")}</button></div>
+        </form>
+      )}
       {open && (
         <form className="stack" onSubmit={e => { e.preventDefault(); run(() => post(`/api/payment-orders/${po.id}/reissue`, f)); }}>
           <div className="eyebrow">{t("pay.reissue_title")}</div>

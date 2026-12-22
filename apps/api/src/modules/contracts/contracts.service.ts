@@ -31,6 +31,7 @@ import { signDecision, verifyDecision } from "../esign/esign.service.js";
 import { getRule } from "../rules/rules.service.js";
 import { lineAvailability, scopeFilter } from "../budget/budget.service.js";
 import { createDocument } from "../documents/documents.service.js";
+import { raiseCommitment } from "../commitments/commitments.service.js";
 
 const money = (n: any) => Math.round(Number(n) * 100) / 100;
 const cents = (n: any) => Math.round(Number(n) * 100);
@@ -41,6 +42,8 @@ const asDate = (d: any) => d instanceof Date ? d.toISOString().slice(0, 10) : d 
 const addDays = (d: string, n: number) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 export const CONTRACT_KINDS = ["GOODS", "WORKS", "SERVICES", "CONSULTING"];
+/** FP 4.3.7: how a contract is funded – from the current sub-warrant, from the year's planned allocation, or over several years. */
+export const FUNDING_TYPES = ["CURRENT", "YEARLY", "LONG_TERM"];
 const READERS = ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "REGIONAL_TREASURY", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"];
 const OPEN = ["ACTIVE", "COMPLETED"];
 const IN_APPROVAL = ["DRAFT", "SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ"];
@@ -61,7 +64,8 @@ function scope(u: AuthUser, start: number) {
 async function loadContract(c: Db, id: number, lock = false) {
   const ct = (await c.query(
     `SELECT ct.*, ct.original_amount::float8 AS original_amount, ct.advance_pct::float8 AS advance_pct, ct.retention_pct::float8 AS retention_pct,
-            ct.performance_pct::float8 AS performance_pct FROM contracts ct WHERE ct.id = $1 ${lock ? "FOR UPDATE" : ""}`, [id])).rows[0];
+            ct.performance_pct::float8 AS performance_pct, (SELECT k.year FROM commitments k WHERE k.id = ct.commitment_id) AS commitment_year
+       FROM contracts ct WHERE ct.id = $1 ${lock ? "FOR UPDATE OF ct" : ""}`, [id])).rows[0];
   if (!ct) throw notFound("contract.not_found");
   for (const k of ["signed_on", "start_date", "end_date", "completed_on"]) ct[k] = asDate(ct[k]);
   return ct;
@@ -154,9 +158,11 @@ type MilestoneInput = { description: string; dueDate: string; amount: number };
 export async function createContract(u: AuthUser, input: {
   commitmentId: number; title?: string; kind: string; signedOn: string; startDate: string; endDate: string;
   advancePct?: number; retentionPct?: number; performancePct?: number; defectsDays?: number; milestones: MilestoneInput[];
+  fundingType?: string; laterYears?: { year: number; amount: number }[];
 }) {
   if (u.role !== "PROCUREMENT_OFFICER") throw forbidden();
   if (!CONTRACT_KINDS.includes(input.kind)) throw badRequest("contract.invalid_kind");
+  if (input.fundingType !== undefined && !FUNDING_TYPES.includes(input.fundingType)) throw badRequest("contract.invalid_funding_type");
   for (const d of ["signedOn", "startDate", "endDate"] as const) if (!isDate(input[d])) throw badRequest("contract.invalid_date", { field: d });
   if (!(input.signedOn <= input.startDate && input.startDate <= input.endDate)) throw badRequest("contract.dates_order");
   const ms = Array.isArray(input.milestones) ? input.milestones : [];
@@ -182,23 +188,45 @@ export async function createContract(u: AuthUser, input: {
     if ((await c.query("SELECT 1 FROM contracts WHERE commitment_id = $1", [k.id])).rows.length) throw conflict("contract.already_registered", { ref: k.ref });
     const drawn = Number((await c.query("SELECT commitment_consumed($1)::float8 AS v", [k.id])).rows[0].v);
     if (drawn > 0) throw conflict("contract.commitment_drawn", { ref: k.ref });
+    // FP 4.3.7: the funding type decides what the contract may be funded from and how long it may run
+    const yearEnd = `${k.year}-12-31`;
+    // not stated: a contract running past the year is long term, otherwise it follows how its commitment was funded
+    const fundingType = input.fundingType ?? (input.endDate > yearEnd ? "LONG_TERM" : k.funding_basis === "ALLOTMENT" ? "YEARLY" : "CURRENT");
+    const later = Array.isArray(input.laterYears) ? input.laterYears.map(y => ({ year: Number(y?.year), amount: money(y?.amount) })) : [];
+    if (fundingType === "LONG_TERM") {
+      if (input.endDate <= yearEnd) throw badRequest("contract.long_term_one_year");
+      // the later years' budgets that will fund it (none when this year's commitment covers the whole value)
+      if (later.some((y, i) => !Number.isInteger(y.year) || y.year <= k.year || !(y.amount > 0) || later.findIndex(z => z.year === y.year) !== i)) throw badRequest("contract.invalid_later_years");
+    } else {
+      if (input.endDate > yearEnd) throw badRequest("contract.needs_long_term", { yearEnd });
+      if (later.length) throw badRequest("contract.invalid_later_years");
+      if (fundingType === "CURRENT") {
+        // funded from the sub-warrant now available: the commitment must have been reserved against released funds, and still be covered
+        if (k.funding_basis !== "RELEASED") throw conflict("contract.current_needs_release", { ref: k.ref });
+        const a = await lineAvailability(c, k.budget_line_id, undefined, k.agency_id);
+        if (a.available < 0) throw conflict("contract.current_needs_release", { ref: k.ref });
+      }
+    }
+    const totalValue = money(k.amount + later.reduce((t, y) => t + y.amount, 0));
     const total = ms.reduce((a, m) => a + cents(m.amount), 0);
-    if (total !== cents(k.amount)) throw badRequest("contract.milestones_total", { total: total / 100, amount: k.amount });
+    if (total !== cents(totalValue)) throw badRequest("contract.milestones_total", { total: total / 100, amount: totalValue });
     const seq = (await c.query("SELECT nextval('contract_ref_seq') AS n")).rows[0].n;
     const ref = `CT-${new Date().getFullYear()}-${String(seq).padStart(6, "0")}`;
     const title = String(input.title ?? "").trim() || k.description;
     const ct = (await c.query(
       `INSERT INTO contracts (ref, commitment_id, procurement_id, supplier_id, ministry_id, spending_unit_id, title, kind, signed_on, start_date, end_date,
-                             original_amount, currency, advance_pct, retention_pct, performance_pct, defects_days, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
+                             original_amount, currency, advance_pct, retention_pct, performance_pct, defects_days, created_by, funding_type, total_value)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$12) RETURNING id`,
       [ref, k.id, k.procurement_id, k.supplier_id, k.ministry_id, k.spending_unit_id, title, input.kind, input.signedOn, input.startDate, input.endDate,
-       k.amount, k.currency, advancePct, retentionPct, performancePct, defectsDays, u.id])).rows[0];
+       totalValue, k.currency, advancePct, retentionPct, performancePct, defectsDays, u.id, fundingType])).rows[0];
+    await c.query("INSERT INTO contract_years (contract_id, year, amount) VALUES ($1,$2,$3)", [ct.id, k.year, k.amount]);
+    for (const y of later) await c.query("INSERT INTO contract_years (contract_id, year, amount) VALUES ($1,$2,$3)", [ct.id, y.year, y.amount]);
     for (const [i, m] of ms.entries()) {
       await c.query("INSERT INTO contract_milestones (contract_id, seq, description, due_date, amount) VALUES ($1,$2,$3,$4,$5)",
         [ct.id, i + 1, m.description.trim(), m.dueDate, money(m.amount)]);
     }
     await audit(c, { actor: u.username, action: "contract.register", entity: "contract", entityId: ct.id,
-      data: { ref, commitment: k.ref, amount: k.amount, currency: k.currency, kind: input.kind, milestones: ms.length, advancePct, retentionPct, performancePct, endDate: input.endDate } });
+      data: { ref, commitment: k.ref, amount: k.amount, totalValue, fundingType, laterYears: later, currency: k.currency, kind: input.kind, milestones: ms.length, advancePct, retentionPct, performancePct, endDate: input.endDate } });
     await notify(c, { role: "SPENDING_UNIT", orgId: k.spending_unit_id, key: "contract.registered", params: { contractId: ct.id, ref, title } });
     return { id: ct.id, ref };
   });
@@ -500,6 +528,107 @@ export async function terminateContract(u: AuthUser, id: number, input: { reason
   });
 }
 
+/**
+ * FP 4.3.10: cancellation of a registered contract. The contract becomes "Contract cancelled"; the
+ * commitment records what was paid; the reservation of the unpaid amount is reversed – from the
+ * year's planned allocation or from the sub-warrant (sub-sub-warrant), whichever funded it.
+ */
+export async function cancelContract(u: AuthUser, id: number, input: { reason?: string }) {
+  if (u.role !== "MINISTRY_APPROVER") throw forbidden();
+  const reason = (input.reason ?? "").trim();
+  return tx(async c => {
+    const ct = await loadContract(c, id, true);
+    if (ct.ministry_id !== u.orgId) throw forbidden();
+    if (!OPEN.includes(ct.status)) throw conflict("contract.not_open");
+    if (reason.length < await minReason(c)) throw badRequest("contract.reason_required", { min: await minReason(c) });
+    const open = await openRequests(c, id);
+    if (open.length) throw conflict("contract.requests_open", { refs: open.join(", ") });
+    const f = await figures(c, ct);
+    if (f.live.some((p: any) => !p.paid && p.document_status === "AUTHORISED")) throw conflict("contract.payments_pending");
+    const k = (await c.query("SELECT k.*, k.amount::float8 AS amount FROM commitments k WHERE k.id = $1 FOR UPDATE", [ct.commitment_id])).rows[0];
+    const paid = money((await c.query(
+      `SELECT COALESCE(SUM(d.amount), 0)::float8 AS v FROM documents d WHERE d.commitment_id = $1 AND ${SETTLED}`, [k.id])).rows[0].v);
+    const sig = await signDecision(c, u.id, { type: "contract_cancellation", contractId: id, ref: ct.ref, reason, paid: paid.toFixed(2), commitment: k.ref });
+    const cancelled = (await c.query("UPDATE contract_milestones SET status = 'CANCELLED' WHERE contract_id = $1 AND status = 'PENDING' RETURNING seq", [id])).rows.map((r: any) => r.seq);
+    await c.query("UPDATE contract_guarantees SET status = 'RELEASED', released_by = $2, released_at = now() WHERE contract_id = $1 AND status = 'VALID'", [id, u.id]);
+    // the commitment keeps what was paid; the rest of its reservation goes back
+    await c.query("UPDATE commitments SET paid_at_close = $2 WHERE id = $1", [k.id, paid]);
+    const kc = await closeTheCommitment(c, u, ct, `Contract ${ct.ref} cancelled: ${reason}`);
+    await c.query("UPDATE contracts SET status = 'CANCELLED', close_reason = $2, closed_by = $3, closed_at = now(), signature = $4, signed_payload = $5 WHERE id = $1",
+      [id, reason, u.id, sig.signature, sig.payload]);
+    const returnedTo = k.agency_id ? "SUB_SUB_WARRANT" : k.funding_basis === "ALLOTMENT" ? "PLANNED_ALLOCATION" : "SUB_WARRANT";
+    await audit(c, { actor: u.username, action: "contract.cancel", entity: "contract", entityId: id,
+      data: { ref: ct.ref, reason, paid, cancelledMilestones: cancelled, returnedTo, signature: sig.fingerprint, ...kc } });
+    await notify(c, { role: "PROCUREMENT_OFFICER", orgId: ct.ministry_id, key: "contract.cancelled", params: { contractId: ct.id, ref: ct.ref } });
+    await notify(c, { role: "SPENDING_UNIT", orgId: ct.spending_unit_id, key: "contract.cancelled", params: { contractId: ct.id, ref: ct.ref } });
+    return { status: "CANCELLED", paid, returnedTo, cancelledMilestones: cancelled, ...kc };
+  });
+}
+
+/**
+ * FP 4.3.11: a contract not complete at the end of the fiscal year is registered again in the new
+ * year. The total value must be that of the original contract; the amount funded this year cannot be
+ * more than what is outstanding. The new registration is funded on a line (and sub-warrant or
+ * sub-sub-warrant) of the new year; the old one is closed as carried forward and its unpaid
+ * reservation returns to the old year.
+ */
+export async function reregisterContract(u: AuthUser, id: number, input: { totalValue?: number; currentYearAmount?: number; budgetLineId?: string; agencyId?: string | null; fundingBasis?: string }) {
+  if (u.role !== "PROCUREMENT_OFFICER") throw forbidden();
+  return tx(async c => {
+    const ct = await loadContract(c, id, true);
+    if (ct.ministry_id !== u.orgId) throw forbidden();
+    if (!OPEN.includes(ct.status)) throw conflict("contract.not_open");
+    const year = new Date().getFullYear();
+    if (!(ct.commitment_year < year)) throw conflict("contract.not_previous_year", { year: ct.commitment_year });
+    const open = await openRequests(c, id);
+    if (open.length) throw conflict("contract.requests_open", { refs: open.join(", ") });
+    const f = await figures(c, ct);
+    if (f.live.some((p: any) => !p.paid)) throw conflict("contract.payments_unpaid");
+    const total = money(input.totalValue);
+    const contractValue = money(f.current);
+    if (total !== contractValue) throw badRequest("contract.total_mismatch", { total: contractValue });
+    const paidAll = money(Number(ct.paid_before ?? 0) + f.paid);
+    const outstanding = money(contractValue - paidAll);
+    const now = money(input.currentYearAmount);
+    if (!(now > 0)) throw badRequest("contract.invalid_amount");
+    if (now > outstanding + 0.001) throw badRequest("contract.over_outstanding", { outstanding });
+    const line = (await c.query("SELECT * FROM budget_lines WHERE id = $1", [String(input.budgetLineId ?? "")])).rows[0];
+    if (!line || line.ministry_id !== ct.ministry_id || line.spending_unit_id !== ct.spending_unit_id) throw badRequest("contract.line_not_allowed");
+    if (line.year !== year) throw badRequest("commitment.line_not_this_year");
+    const k = await raiseCommitment(c, u, { lineId: line.id, supplierId: ct.supplier_id, description: `${ct.title} – ${ct.ref} carried forward to ${year}`, amount: now,
+      agencyId: input.agencyId ?? null, basis: input.fundingBasis ?? "RELEASED" });
+    // the old registration closes; its unpaid reservation returns to the old year
+    const old = await closeTheCommitment(c, u, ct, `Contract ${ct.ref} carried forward to ${year}`);
+    await c.query("UPDATE contracts SET status = 'CARRIED_FORWARD', closed_by = $2, closed_at = now(), close_reason = $3 WHERE id = $1", [id, u.id, `Re-registered for ${year}`]);
+    const seq = (await c.query("SELECT nextval('contract_ref_seq') AS n")).rows[0].n;
+    const ref = `CT-${year}-${String(seq).padStart(6, "0")}`;
+    const rest = f.milestones.filter((m: any) => m.status !== "CANCELLED" && !f.liveFor(m.id));
+    const original = money(rest.reduce((t: number, m: any) => t + m.amount, 0));
+    const longTerm = outstanding - now > 0.001;
+    const n = (await c.query(
+      `INSERT INTO contracts (ref, commitment_id, procurement_id, supplier_id, ministry_id, spending_unit_id, title, kind, signed_on, start_date, end_date, original_amount, currency,
+                              advance_pct, retention_pct, performance_pct, defects_days, created_by, funding_type, total_value, carried_from_id, paid_before)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id`,
+      [ref, k.id, ct.procurement_id, ct.supplier_id, ct.ministry_id, ct.spending_unit_id, ct.title, ct.kind, ct.signed_on, ct.start_date, ct.end_date, original || now, ct.currency,
+       ct.retention_pct, ct.performance_pct, ct.defects_days, u.id, longTerm ? "LONG_TERM" : ct.funding_type === "LONG_TERM" ? "YEARLY" : ct.funding_type, total, id, paidAll])).rows[0];
+    await c.query("INSERT INTO contract_years (contract_id, year, amount) VALUES ($1,$2,$3)", [n.id, year, now]);
+    if (longTerm) await c.query("INSERT INTO contract_years (contract_id, year, amount) VALUES ($1,$2,$3)", [n.id, year + 1, money(outstanding - now)]);
+    for (const [i, m] of rest.entries()) {
+      await c.query("INSERT INTO contract_milestones (contract_id, seq, description, due_date, amount, status, accepted_on, accepted_by, acceptance_note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [n.id, i + 1, m.description, m.due_date, m.amount, m.status, m.accepted_on, m.accepted_by, m.acceptance_note]);
+    }
+    for (const g of f.guarantees.filter((g: any) => g.status === "VALID")) {
+      await c.query("INSERT INTO contract_guarantees (contract_id, kind, issuer, number, amount, expiry, note, recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        [n.id, g.kind, g.issuer, g.number, g.amount, g.expiry, `Carried from ${ct.ref}`, u.id]);
+    }
+    await c.query("UPDATE contract_guarantees SET status = 'RELEASED', released_by = $2, released_at = now() WHERE contract_id = $1 AND status = 'VALID'", [id, u.id]);
+    await audit(c, { actor: u.username, action: "contract.reregister", entity: "contract", entityId: n.id,
+      data: { ref, from: ct.ref, totalValue: total, paidBefore: paidAll, outstanding, thisYear: now, commitment: k.ref, line: line.id, oldCommitment: old } });
+    await notify(c, { role: "SPENDING_UNIT", orgId: ct.spending_unit_id, key: "contract.registered", params: { contractId: n.id, ref, title: ct.title } });
+    return { id: n.id, ref, commitment: k.ref, outstanding, thisYear: now, nextYears: money(outstanding - now) };
+  });
+}
+
 /* ---------------- Alerts ---------------- */
 
 /** Guarantees about to lapse (or lapsed), milestones overdue and contracts past their end date. */
@@ -565,7 +694,7 @@ export async function listContracts(u: AuthUser, q: { status?: string; supplier?
   else if (q.status) { vals.push(q.status); where.push(`ct.status = $${vals.length}`); }
   if (q.supplier) { vals.push(Number(q.supplier)); where.push(`ct.supplier_id = $${vals.length}`); }
   const rows = (await db().query(
-    `SELECT ct.id, ct.ref, ct.title, ct.kind, ct.status, ct.ministry_id, ct.spending_unit_id, ct.signed_on, ct.start_date, ct.end_date, ct.currency,
+    `SELECT ct.id, ct.ref, ct.title, ct.kind, ct.status, ct.funding_type, ct.total_value::float8 AS total_value, ct.ministry_id, ct.spending_unit_id, ct.signed_on, ct.start_date, ct.end_date, ct.currency,
             ct.original_amount::float8 AS original_amount, k.ref AS commitment_ref, p.ref AS procurement_ref, s.name AS supplier_name, s.ref AS supplier_ref,
             (ct.original_amount + COALESCE((SELECT SUM(v.amount_change) FROM contract_variations v WHERE v.contract_id = ct.id AND v.status = 'APPROVED'), 0))::float8 AS current_amount,
             COALESCE((SELECT SUM(m.amount) FROM contract_milestones m WHERE m.contract_id = ct.id AND m.status = 'ACCEPTED'), 0)::float8 AS accepted,
@@ -664,10 +793,15 @@ export async function getContract(u: AuthUser, id: number) {
   if (isUnit && open) actions.push("pay");
   if (isProc && open) actions.push("guarantee", "propose_variation");
   if (isProc && ct.status === "COMPLETED") actions.push("close");
-  if (isMin && open) actions.push("terminate");
+  if (isMin && open) actions.push("terminate", "cancel");
+  if (isProc && open && ct.commitment_year < new Date().getFullYear()) actions.push("reregister");
   const alerts = (await alertRows(c, "ct.id = $1", [id]));
   return {
     id: ct.id, ref: ct.ref, title: ct.title, kind: ct.kind, status: ct.status, currency: ct.currency,
+    funding_type: ct.funding_type, total_value: ct.total_value === null ? null : Number(ct.total_value), paid_before: Number(ct.paid_before ?? 0), spending_unit_id: ct.spending_unit_id,
+    commitment_year: ct.commitment_year, years: (await c.query("SELECT year, amount::float8 AS amount FROM contract_years WHERE contract_id = $1 ORDER BY year", [id])).rows,
+    carried_from: ct.carried_from_id ? (await c.query("SELECT id, ref FROM contracts WHERE id = $1", [ct.carried_from_id])).rows[0] : null,
+    carried_to: (await c.query("SELECT id, ref FROM contracts WHERE carried_from_id = $1", [id])).rows[0] ?? null,
     signed_on: ct.signed_on, start_date: ct.start_date, end_date: ct.end_date, completed_on: ct.completed_on, defects_days: ct.defects_days,
     defects_end: ct.completed_on ? addDays(ct.completed_on, ct.defects_days) : null,
     advance_pct: ct.advance_pct, retention_pct: ct.retention_pct, performance_pct: ct.performance_pct,

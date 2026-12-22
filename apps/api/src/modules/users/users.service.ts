@@ -16,6 +16,8 @@ export const ROLE_ORG: Record<string, string[]> = {
   REVENUE_OFFICER: ["REGIONAL_TREASURY", "TREASURY_HQ"], HELPDESK: ["MOF"], HR_OFFICER: ["MINISTRY", "MOF"], BUDGET_DIRECTOR: ["MOF"], ACCOUNTANT: ["TREASURY_HQ", "MOF"], PROCUREMENT_OFFICER: ["MINISTRY"], STORES_OFFICER: ["MINISTRY"], PENSION_OFFICER: ["MOF"], DEBT_OFFICER: ["MOF"], EMPLOYEE: ["MINISTRY", "MOF"],
   // read-only roles (RFP 2.1.7)
   DEV_PARTNER: ["EXTERNAL"], TOP_MANAGEMENT: ["MINISTRY", "MOF"], SUPER_USER: ["MOF"],
+  // a supplier's own user on the claims portal (FP 4.2.1)
+  SUPPLIER: ["EXTERNAL"],
 };
 
 const MAX_FAILED = () => Number(process.env.LOGIN_MAX_FAILED ?? 5);
@@ -58,7 +60,7 @@ export async function listOrgs() {
 
 const tempPassword = () => "Zc" + crypto.randomBytes(6).toString("base64url") + "7";
 
-export async function createUser(admin: AuthUser, input: { username: string; role: string; orgId: string; fullNameEn: string; fullNameAr: string }) {
+export async function createUser(admin: AuthUser, input: { username: string; role: string; orgId: string; fullNameEn: string; fullNameAr: string; supplierId?: number }) {
   const username = String(input.username ?? "").trim().toLowerCase();
   if (!/^[a-z][a-z0-9._-]{2,39}$/.test(username)) throw badRequest("users.invalid_username");
   if (!ROLE_ORG[input.role]) throw badRequest("users.invalid_role");
@@ -69,11 +71,14 @@ export async function createUser(admin: AuthUser, input: { username: string; rol
     const org = (await c.query("SELECT kind FROM orgs WHERE id = $1", [input.orgId])).rows[0];
     if (!org || !ROLE_ORG[input.role].includes(org.kind)) throw badRequest("users.role_org_mismatch");
     if ((await c.query("SELECT 1 FROM users WHERE username = $1", [username])).rows.length) throw conflict("users.username_taken");
+    // a supplier portal account belongs to one supplier of the register (FP 4.2.1)
+    const supplierId = input.role === "SUPPLIER" ? Number(input.supplierId) : null;
+    if (input.role === "SUPPLIER" && !(await c.query("SELECT 1 FROM suppliers WHERE id = $1 AND status = 'ACTIVE' AND employee_no IS NULL", [supplierId])).rows.length) throw badRequest("users.supplier_required");
     const pw = tempPassword();
     const r = (await c.query(
-      `INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, must_change_password, user_group)
-       VALUES ($1,$2,$3,$4,$5,$6,TRUE,(SELECT code FROM user_groups WHERE $2 = ANY(roles) ORDER BY sort LIMIT 1)) RETURNING id`,
-      [username, input.role, input.orgId, input.fullNameEn.trim(), input.fullNameAr.trim(), hashPassword(pw)])).rows[0];
+      `INSERT INTO users (username, role, org_id, full_name_en, full_name_ar, password_hash, must_change_password, user_group, supplier_id)
+       VALUES ($1,$2,$3,$4,$5,$6,TRUE,(SELECT code FROM user_groups WHERE $2 = ANY(roles) ORDER BY sort LIMIT 1),$7) RETURNING id`,
+      [username, input.role, input.orgId, input.fullNameEn.trim(), input.fullNameAr.trim(), hashPassword(pw), supplierId])).rows[0];
     await audit(c, { actor: admin.username, action: "user.create", entity: "user", entityId: r.id, data: { username, role: input.role, orgId: input.orgId } });
     return { id: r.id, username, temporaryPassword: pw };
   });
@@ -88,6 +93,7 @@ export async function updateUser(admin: AuthUser, id: number, input: { active?: 
     if (input.role || input.orgId) {
       const role = input.role ?? u.role, orgId = input.orgId ?? u.org_id;
       if ((role === "EMPLOYEE") !== (u.role === "EMPLOYEE")) throw badRequest("users.employee_via_hr");
+      if ((role === "SUPPLIER") !== (u.role === "SUPPLIER")) throw badRequest("users.supplier_required"); // portal accounts stay portal accounts
       const org = (await c.query("SELECT kind FROM orgs WHERE id = $1", [orgId])).rows[0];
       if (!ROLE_ORG[role] || !org || !ROLE_ORG[role].includes(org.kind)) throw badRequest("users.role_org_mismatch");
       await c.query(`UPDATE users SET role = $2, org_id = $3,

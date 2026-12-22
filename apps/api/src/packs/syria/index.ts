@@ -9,6 +9,7 @@
  * Organisation, people and amount values are sample data, not real figures.
  */
 import { seedBudgetStage3 } from "./budget3.js";
+import { seedExpenditureStage5 } from "./expenditure5.js";
 import crypto from "node:crypto";
 import { sha256 } from "../../lib/security.js";
 import { computePension } from "../../modules/pensions/pensions.service.js";
@@ -196,6 +197,7 @@ export const syria: CountryPack = {
     if (ctx.demo) await seedSuppliers(c);
     if (ctx.demo) await seedAssetsAndStores(c, year);
     await seedBudgetStage3(c, year, ctx.demo);
+    await seedExpenditureStage5(c, year, ctx.demo);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };

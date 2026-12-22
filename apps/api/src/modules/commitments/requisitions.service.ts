@@ -96,7 +96,7 @@ async function travellerPayee(c: Db, u: AuthUser, employeeNo: string) {
 }
 
 type ReqInput = { kind?: string; budgetLineId?: string; agencyId?: string | null; supplierId?: number; employeeNo?: string; description?: string; amount?: number;
-  items?: { description: string; quantity: number; unitPrice: number }[]; travel?: { destination: string; from: string; to: string; purpose: string; perDiem?: number; transport?: number };
+  items?: { description: string; quantity: number; unitPrice: number; itemCode?: string }[]; travel?: { destination: string; from: string; to: string; purpose: string; perDiem?: number; transport?: number };
   advancePercent?: number; deliverTo?: string; deliverBy?: string };
 
 function checkInput(x: ReqInput) {
@@ -108,7 +108,8 @@ function checkInput(x: ReqInput) {
   if (x.kind === "PURCHASE") {
     if (!Array.isArray(x.items) || !x.items.length) throw badRequest("requisition.items_required");
     for (const it of x.items) if (!it.description?.trim() || !(Number(it.quantity) > 0) || !isMoney(it.unitPrice)) throw badRequest("requisition.invalid_item");
-    details.items = x.items.map(it => ({ description: it.description.trim(), quantity: Number(it.quantity), unitPrice: money(it.unitPrice), total: money(Number(it.quantity) * Number(it.unitPrice)) }));
+    details.items = x.items.map(it => ({ description: it.description.trim(), quantity: Number(it.quantity), unitPrice: money(it.unitPrice), total: money(Number(it.quantity) * Number(it.unitPrice)),
+      ...(it.itemCode ? { itemCode: String(it.itemCode) } : {}) }));
     amount = money(details.items.reduce((t: number, it: any) => t + it.total, 0));
     const adv = Number(x.advancePercent ?? 0);
     if (!(adv >= 0 && adv <= 30)) throw badRequest("requisition.invalid_advance");
@@ -140,6 +141,8 @@ export async function createRequisition(u: AuthUser, x: ReqInput) {
     if (line.year !== thisYear()) throw badRequest("commitment.line_not_this_year");
     const agency = x.agencyId ? await checkAgency(c, line, x.agencyId) : null;
     await assertNotFrozen(c, line, agency);
+    for (const it of details.items ?? []) if (it.itemCode && !(await c.query("SELECT 1 FROM item_master WHERE code = $1 AND active", [it.itemCode])).rows.length)
+      throw badRequest("item.unknown", { code: it.itemCode }); // FP 4.1.1: priced items are coded on the Item Master
     const supplierId = x.kind === "TRAVEL" ? await travellerPayee(c, u, String(x.employeeNo)) : Number(x.supplierId);
     const s = (await c.query("SELECT status FROM suppliers WHERE id = $1", [supplierId])).rows[0];
     if (!s) throw badRequest("commitment.supplier_not_found");

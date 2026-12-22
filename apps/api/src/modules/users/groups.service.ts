@@ -14,10 +14,19 @@ import { db, tx } from "../../db/index.js";
 import { badRequest, conflict, forbidden, notFound, type AuthUser } from "../../lib/http.js";
 import { audit } from "../audit/audit.service.js";
 
-export const READ_ONLY: Record<string, { as: string; paths?: string[] }> = {
+export const READ_ONLY: Record<string, { as: string; paths?: string[]; writes?: RegExp[] }> = {
   TOP_MANAGEMENT: { as: "AUDITOR" },
-  SUPER_USER: { as: "AUDITOR" },
+  // a super user's password is what unfreezes payments (FP 4.5.16): the one change a super user makes
+  SUPER_USER: { as: "AUDITOR", writes: [/^\/api\/payment-freezes(\/\d+\/lift)?$/] },
   DEV_PARTNER: { as: "AUDITOR", paths: ["/api/debt", "/api/gfs", "/api/statements", "/api/reports/budget-execution", "/api/budget-calls", "/api/budget-submissions", "/api/print/debt"] },
+};
+/**
+ * Portal accounts reach only their portal: a civil servant the self-service portal, a supplier the
+ * claims portal (FP 4.2.1). Everything else answers 403, whatever a service's own scoping would do.
+ */
+export const PORTAL_ONLY: Record<string, RegExp[]> = {
+  EMPLOYEE: [/^\/api\/portal(\/|$)/, /^\/api\/print\//, /^\/api\/orgs$/],
+  SUPPLIER: [/^\/api\/portal\/(orders|claims)$/, /^\/api\/invoices$/, /^\/api\/suppliers\/\d+\/history$/],
 };
 /** What any signed-in account may always do for itself. */
 const SELF = ["/api/auth/", "/api/me", "/api/notifications", "/api/health", "/api/help", "/api/messages", "/api/public"];
@@ -43,9 +52,12 @@ export function guard(u: AuthUser, method: string, path: string, profile: Record
     const rights = profile[moduleOf(path)] ?? profile["*"] ?? "";
     if (!rights.includes(op)) throw forbidden("auth.profile_denies");
   }
+  const fence = PORTAL_ONLY[u.role];
+  if (fence && !isSelf(path) && !fence.some(re => re.test(path))) throw forbidden("auth.outside_scope");
   const ro = READ_ONLY[u.role];
   if (!ro) return u;
   if (isSelf(path)) return u;
+  if (op !== "R" && ro.writes?.some(re => re.test(path))) return u; // acts in its own role there
   if (op !== "R") throw forbidden("auth.read_only");
   if (ro.paths && !ro.paths.some(p => path === p || path.startsWith(p + "/") || path.startsWith(p + "?"))) throw forbidden("auth.outside_scope");
   return { ...u, role: ro.as };

@@ -1,3 +1,4 @@
+import { payablesTabs } from "../pages/Payables";
 import React, { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
@@ -40,6 +41,9 @@ function Notifications({ role }: { role: string }) {
     else if (String(n.key).startsWith("hr.")) window.location.hash = "/hr";
     else if (String(n.key).startsWith("proc.")) window.location.hash = "/procurement";
     else if (String(n.key).startsWith("req.")) window.location.hash = "/procurement/requisitions";
+    else if (String(n.key).startsWith("inv.")) window.location.hash = role === "SUPPLIER" ? "/supplier" : "/payables/invoices";
+    else if (String(n.key).startsWith("inc.")) window.location.hash = "/payables/increases";
+    else if (["po.cheque", "cash.released", "pay.frozen"].includes(String(n.key))) window.location.hash = "/payables";
     else if (String(n.key) === "commit.frozen") window.location.hash = "/procurement/freezes";
     else if (String(n.key).startsWith("asset.")) window.location.hash = "/assets";
     else if (String(n.key).startsWith("stock.")) window.location.hash = "/assets/stores";
@@ -86,6 +90,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/budget-prep", "nav.budget_prep", ["BUDGET_DIRECTOR", "MINISTRY_APPROVER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/virements", "nav.virements", ["SPENDING_UNIT", "MINISTRY_APPROVER", "BUDGET_DIRECTOR", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/payments", "nav.payments", ["TREASURY_HQ", "REGIONAL_TREASURY", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/payables", "nav.payables", payablesTabs(me.real_role === "SUPER_USER" ? "SUPER_USER" : me.role).length > 0],
     ["/reconciliation", "nav.reconciliation", ["TREASURY_HQ", "REGIONAL_TREASURY", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/integration", "nav.integration", ["TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/receipts", "nav.receipts", ["REVENUE_OFFICER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
@@ -94,9 +99,10 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/debt", "nav.debt", ["DEBT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ACCOUNTANT", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/pensions", "nav.pensions", ["PENSION_OFFICER", "HR_OFFICER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/helpdesk", "nav.helpdesk", ["HELPDESK", "ADMIN", "AUDITOR"].includes(me.role)],
-    ["/reports", "nav.reports", !["HELPDESK", "REVENUE_OFFICER", "HR_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "EMPLOYEE"].includes(me.role)],
+    ["/reports", "nav.reports", !["HELPDESK", "REVENUE_OFFICER", "HR_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "EMPLOYEE", "SUPPLIER"].includes(me.role)],
     ["/portal", "nav.portal", me.role === "EMPLOYEE"],
-    ["/dashboard", "nav.dashboard", me.role !== "EMPLOYEE"],
+    ["/supplier", "nav.supplier_portal", me.role === "SUPPLIER"],
+    ["/dashboard", "nav.dashboard", !["EMPLOYEE", "SUPPLIER"].includes(me.role)],
     ["/help", "nav.help", true],
     ["/audit", "nav.audit", ["AUDITOR", "ADMIN"].includes(me.role)],
     ["/delegations", "nav.delegations", ["MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
@@ -120,7 +126,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
       <a className="skip" href="#main">{t("a11y.skip")}</a>
       <header className="top">
         <div className="wrap bar">
-          <a className="brand" href={me.role === "EMPLOYEE" ? "#/portal" : "#/inbox"}>
+          <a className="brand" href={me.role === "EMPLOYEE" ? "#/portal" : me.role === "SUPPLIER" ? "#/supplier" : "#/inbox"}>
             <Brand sub={t("app.edition")} />
           </a>
           <nav className="nav" aria-label="main">

@@ -61,7 +61,7 @@ test("a payment request drawn on the commitment consumes it, not the line, and s
   assert.equal((await (await app.as("min.health")).post(`/api/documents/${did}/actions/approve`, {})).body.status, "AWAITING_RTO", "no visa step: the visa is on the commitment");
   const rto = await app.as("rto.damascus");
   const checks = (await rto.get(`/api/documents/${did}`)).body.checks;
-  assert.deepEqual(checks.map((c: any) => `${c.key}:${c.ok}`), ["check.budget_commitment:true", "check.commitment_visa:true", "check.cash_limit:true"]);
+  assert.deepEqual(checks.map((c: any) => `${c.key}:${c.ok}`), ["check.budget_commitment:true", "check.commitment_visa:true", "check.sub_warrant:true", "check.cash_limit:true"]);
   assert.equal(checks[0].params.available, 800_000);
   assert.equal((await rto.post(`/api/documents/${did}/actions/approve`, {})).body.status, "AWAITING_HQ");
   assert.equal((await (await app.as("treasury.hq")).post(`/api/documents/${did}/actions/authorise`, {})).body.status, "AUTHORISED");
@@ -99,12 +99,13 @@ test("commitments show in budget execution and as a CSV encumbrance report", asy
   assert.equal(r.committed, 600_000);
   assert.equal(r.available, (await line()).available, "report and line agree");
   const open = (await (await app.as("auditor.cofc")).get("/api/commitments?status=open")).body;
-  assert.deepEqual(open.map((x: any) => x.ref), [k.body.ref]);
+  // last year's sample contract stays open until it is re-registered (stage 5 seed)
+  assert.deepEqual(open.filter((x: any) => !x.ref.startsWith(`CM-${new Date().getFullYear() - 1}-`)).map((x: any) => x.ref), [k.body.ref]);
   assert.equal((await (await app.as("su.education")).get("/api/commitments")).body.length, 0, "scoped to the unit");
   const res = await fetch(`${app.base}/api/commitments?format=csv`, { headers: { authorization: `Bearer ${(await login("treasury.hq"))}` } });
   const csv = await res.text();
   assert.match(csv.split("\r\n")[0], /^﻿?ref,budget_line_id,spending_unit_id,supplier_ref/);
-  assert.equal(csv.trim().split("\r\n").length, 4, "header and three commitments");
+  assert.equal(csv.trim().split("\r\n").filter(l => !l.includes(`CM-${new Date().getFullYear() - 1}-`)).length, 4, "header and three commitments (and last year's sample ones)");
 });
 
 async function login(user: string) {

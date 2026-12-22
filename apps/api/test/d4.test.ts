@@ -41,7 +41,7 @@ test("workflow route is configuration: new requests follow it, requests in progr
   assert.equal((await min.post(`/api/documents/${after}/actions/approve`)).body.status, "AWAITING_HQ");
   const view = await hq.get(`/api/documents/${after}`);
   assert.deepEqual(view.body.routeSteps, ["MINISTRY", "HQ"]);
-  assert.ok(view.body.checks?.length === 3, "with no RTO step the second-level controls run at HQ");
+  assert.ok(view.body.checks?.length === 4, "with no RTO step the second-level controls run at HQ");
   assert.equal((await hq.post(`/api/documents/${after}/actions/authorise`)).body.status, "AUTHORISED");
 
   // the earlier request still goes through the visa and the Regional Treasury

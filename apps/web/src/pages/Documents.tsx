@@ -38,7 +38,7 @@ export function NewDocument({ commitmentId }: { commitmentId?: number }) {
   const { t, money, name } = useI18n();
   const lines = useAsync(() => get<any[]>("/api/budget-lines"), []);
   const k = useAsync(() => commitmentId ? get<any>(`/api/commitments/${commitmentId}`) : Promise.resolve(null), [commitmentId]);
-  const [f, setF] = useState({ budgetLineId: "", supplierName: "", supplierIban: "", description: "", amount: "" });
+  const [f, setF] = useState({ budgetLineId: "", supplierName: "", supplierIban: "", description: "", amount: "", paymentMethod: "EFT" });
   const [error, setError] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [queued, setQueued] = useState(false);
@@ -49,10 +49,10 @@ export function NewDocument({ commitmentId }: { commitmentId?: number }) {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
-      const body = commitmentId ? { commitmentId, description: f.description, amount: Number(f.amount) } : { ...f, amount: Number(f.amount) };
+      const body = commitmentId ? { commitmentId, description: f.description, amount: Number(f.amount), paymentMethod: f.paymentMethod } : { ...f, amount: Number(f.amount) };
       const r = await sendOrQueue("document", "/api/documents", body);
       if (r) go(`/documents/${r.id}`);
-      else { setQueued(true); setF({ budgetLineId: f.budgetLineId, supplierName: "", supplierIban: "", description: "", amount: "" }); }
+      else { setQueued(true); setF({ budgetLineId: f.budgetLineId, supplierName: "", supplierIban: "", description: "", amount: "", paymentMethod: "EFT" }); }
     } catch (err) { setError(err); } finally { setBusy(false); }
   };
 
@@ -90,6 +90,8 @@ export function NewDocument({ commitmentId }: { commitmentId?: number }) {
         </>}
         <Field label={t("field.description")}><textarea value={f.description} onChange={set("description")} required rows={2} /></Field>
         <Field label={t("field.amount")}><input type="number" min="1" step="1" value={f.amount} onChange={set("amount")} required dir="ltr" /></Field>
+        <Field label={t("ap.method")} hint={t("ap.method_hint")}><select value={f.paymentMethod} onChange={set("paymentMethod")}>
+          {["EFT", "CHEQUE", "CASH"].map(m => <option key={m} value={m}>{t(`ap.m_${m}`)}</option>)}</select></Field>
         {queued && <div className="note warn" role="status">{t("offline.queued")} ({t("offline.waiting", { n: outbox().length })})</div>}
         <ErrorNote error={error} />
         <div className="ctrl"><button className="btn primary" disabled={busy}>{t("doc.create")}</button></div>

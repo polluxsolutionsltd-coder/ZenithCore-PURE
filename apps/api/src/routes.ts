@@ -57,7 +57,7 @@ import { createCall, decide as decideSubmission, enact, getSubmission, listCalls
 import { bridge, referenceCodes, setMapping, cashStatement as gfsStatement, economic as gfsEconomic, functional as gfsFunctional, matrix as gfsMatrix, GFS_READERS } from "./modules/gfs/gfs.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
 import { buildOpenApi } from "./api-docs/openapi.js";
-import { acceptMilestone, closeContract, createContract, decideVariation, getContract, listAlerts, listContracts, proposeVariation, publicContracts, raisePayment, recordGuarantee, registrable, releaseGuarantee, terminateContract } from "./modules/contracts/contracts.service.js";
+import { acceptMilestone, closeContract, createContract, decideVariation, getContract, listAlerts, listContracts, proposeVariation, publicContracts, raisePayment, recordGuarantee, registrable, releaseGuarantee, terminateContract, cancelContract, reregisterContract } from "./modules/contracts/contracts.service.js";
 import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
 import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } from "./modules/assets/stores.service.js";
@@ -71,6 +71,10 @@ import * as versions from "./modules/budgetprep/versions.service.js";
 import * as apportion from "./modules/budget/apportion.service.js";
 import * as funds from "./modules/budget/funds.service.js";
 import * as reqs from "./modules/commitments/requisitions.service.js";
+import * as items from "./modules/expenditure/items.service.js";
+import * as inv from "./modules/expenditure/invoices.service.js";
+import * as ap from "./modules/expenditure/payables.service.js";
+import * as ye from "./modules/expenditure/yearend.service.js";
 import { budgetBook } from "./modules/budget/book.js";
 import * as offline from "./modules/offline/offline.service.js";
 import { isExportFormat, MIME, toDocx, toHtml, toJson, toXlsx, toXml } from "./lib/export.js";
@@ -202,6 +206,63 @@ export function buildRoutes(): Router {
   r.get("/api/commitment-freezes", ctx => reqs.listFreezes(ctx.user!));
   r.post("/api/commitment-freezes", ctx => reqs.freeze(ctx.user!, ctx.body));
   r.post("/api/commitment-freezes/:id/lift", ctx => reqs.lift(ctx.user!, id(ctx.params.id), ctx.body));
+
+  // Expenditure and accounts payable – stage 5 (FP 4)
+  const q = (ctx: any, k: string) => ctx.query.get(k) ?? undefined;
+  r.get("/api/items", async ctx => maybeCsv(ctx, await items.listItems(ctx.user!, { search: q(ctx, "search"), segment: q(ctx, "segment"), all: ctx.query.get("all") === "1" }), "item-master",
+    ["code", "segment", "family", "class", "name_en", "name_ar", "name_fr", "unit", "economic", "indicative_price", "currency", "active", "price_set_at"]));
+  r.post("/api/items", ctx => items.saveItem(ctx.user!, ctx.body));
+  r.post("/api/items/costing", ctx => items.costItems(ctx.user!, ctx.body?.items));
+  r.get("/api/items/variance", async ctx => maybeCsv(ctx, await items.priceVariance(ctx.user!, { from: q(ctx, "from"), ministryId: q(ctx, "ministry") }), "price-variance",
+    ["code", "name_en", "unit", "indicative_price", "purchases", "quantity", "average_price", "lowest", "highest", "variance", "variance_pct"]));
+  r.get("/api/items/:code/history", ctx => items.itemHistory(ctx.user!, ctx.params.code));
+  r.post("/api/items/:code/deactivate", ctx => items.deactivateItem(ctx.user!, ctx.params.code));
+  r.get("/api/invoices", async ctx => maybeCsv(ctx, await inv.listInvoices(ctx.user!, { status: q(ctx, "status"), commitmentId: ctx.query.get("commitment") ? Number(ctx.query.get("commitment")) : undefined }), "invoices",
+    ["ref", "invoice_no", "supplier_name", "invoice_date", "due_date", "payment_method", "po_ref", "requisition_ref", "commitment_ref", "amount", "advance_offset", "net", "status", "document_ref", "payment_order_ref", "payment_order_status"]));
+  r.post("/api/invoices", ctx => inv.registerInvoice(ctx.user!, ctx.body));
+  r.post("/api/invoices/:id/reject", ctx => inv.rejectClaim(ctx.user!, id(ctx.params.id), ctx.body?.reason));
+  r.get("/api/portal/orders", ctx => inv.portalOrders(ctx.user!));
+  r.post("/api/portal/claims", ctx => inv.lodgeClaim(ctx.user!, ctx.body));
+  r.get("/api/commitment-increases", ctx => inv.listIncreases(ctx.user!));
+  r.post("/api/commitment-increases", ctx => inv.proposeIncrease(ctx.user!, ctx.body));
+  r.post("/api/commitment-increases/:id/decision", ctx => inv.decideIncrease(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/suppliers/enquiry", ctx => inv.vendorEnquiry(ctx.user!, { q: q(ctx, "q"), field: q(ctx, "field") }));
+  r.get("/api/suppliers/:id/history", ctx => inv.vendorHistory(ctx.user!, id(ctx.params.id)));
+  r.post("/api/documents/:id/reverse-authorisation", ctx => ap.reverseAuthorisation(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/payment-orders/:id/cancel", ctx => ap.cancelPaymentOrder(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/payment-orders/:id/manual-cheque", ctx => ap.recordManualCheque(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/payables/sub-warrants", async ctx => maybeCsv(ctx, await ap.subWarrantBalances(ctx.user!, { ministryId: q(ctx, "ministry"), unitId: q(ctx, "unit") }), "sub-warrant-balances",
+    ["line", "agency", "name_en", "currency", "limit", "in_payment", "paid", "balance"]));
+  r.get("/api/payables/awaiting", ctx => ap.awaitingPayment(ctx.user!, String(ctx.query.get("method") ?? "")));
+  r.get("/api/payables/analysis", async ctx => {
+    const a = await ap.paymentAnalysis(ctx.user!, { by: q(ctx, "by"), from: q(ctx, "from"), to: q(ctx, "to") });
+    return wantsExport(ctx) ? maybeCsv(ctx, a.rows, `payments-by-${a.by}`, ["key", "name_en", "payments", "amount_syp", "eft", "cheques", "cash"]) : a;
+  });
+  r.get("/api/cheque-registers", ctx => ap.listChequeRegisters(ctx.user!));
+  r.post("/api/cheque-registers", ctx => ap.createChequeRegister(ctx.user!, ctx.body));
+  r.get("/api/cheques", async ctx => maybeCsv(ctx, await ap.listCheques(ctx.user!, { status: q(ctx, "status"), batchId: ctx.query.get("batch") ? Number(ctx.query.get("batch")) : undefined, account: q(ctx, "account") }), "cheques",
+    ["cheque_no", "bank_account", "bank_code", "payee", "amount", "currency", "status", "issued_at", "cleared_on", "payment_order_ref", "batch_ref", "manual"]));
+  r.post("/api/cheques/print", ctx => ap.printCheques(ctx.user!, ctx.body));
+  r.post("/api/cheques/clear", ctx => ap.clearCheques(ctx.user!, ctx.body));
+  r.get("/api/cheque-batches/:id", ctx => ap.chequeBatch(ctx.user!, id(ctx.params.id)));
+  r.get("/api/bank-branches", ctx => ap.listBranches(ctx.user!));
+  r.get("/api/cash-advices", ctx => ap.listCashAdvices(ctx.user!));
+  r.post("/api/cash-advices", ctx => ap.prepareCashAdvice(ctx.user!, ctx.body));
+  r.post("/api/cash-advices/:id/send", ctx => ap.sendCashAdvice(ctx.user!, id(ctx.params.id), ctx.correlationId));
+  r.get("/api/payment-freezes", ctx => ap.listPaymentFreezes(ctx.user!));
+  r.post("/api/payment-freezes", ctx => ap.freezePayments(ctx.user!, ctx.body));
+  r.post("/api/payment-freezes/:id/lift", ctx => ap.liftPaymentFreeze(ctx.user!, id(ctx.params.id), ctx.body));
+  r.get("/api/year-end/status", ctx => ye.yearEndStatus(ctx.user!, q(ctx, "year")));
+  r.get("/api/year-end/reports/:report", async ctx => {
+    const x = await ye.yearEndReport(ctx.user!, ctx.params.report, q(ctx, "year"));
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `year-end-${x.report}-${x.year}`, x.columns) : x;
+  });
+  r.get("/api/year-end/purge-report", async ctx => maybeCsv(ctx, await ye.purgeReport(ctx.user!, q(ctx, "year")), "purge-audit-report",
+    ["invoice", "invoice_no", "supplier", "status", "amount", "unit", "archived_at", "archived_by"]));
+  r.get("/api/year-end/opening-balances", ctx => ye.openingBalances(ctx.user!, q(ctx, "year")));
+  r.post("/api/year-end/mark", ctx => ye.markCompleted(ctx.user!, ctx.body?.year));
+  r.post("/api/year-end/purge", ctx => ye.purgeInvoices(ctx.user!, ctx.body?.year));
+  r.post("/api/year-end/carry-forward", ctx => ye.carryForward(ctx.user!, ctx.body?.year));
   r.get("/api/sub-warrants/recipients", ctx => funds.recipients(ctx.user!));
   r.get("/api/sub-warrants", ctx => funds.listSubWarrants(ctx.user!, { tier: ctx.query.get("tier") ? Number(ctx.query.get("tier")) : undefined, status: ctx.query.get("status") ?? undefined }));
   r.post("/api/sub-warrants", ctx => funds.createSubWarrant(ctx.user!, ctx.body));
@@ -248,6 +309,8 @@ export function buildRoutes(): Router {
   r.post("/api/contracts/:id/variations/:vid/decision", ctx => decideVariation(ctx.user!, id(ctx.params.id), id(ctx.params.vid), ctx.body));
   r.post("/api/contracts/:id/close", ctx => closeContract(ctx.user!, id(ctx.params.id), ctx.body));
   r.post("/api/contracts/:id/terminate", ctx => terminateContract(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/contracts/:id/cancel", ctx => cancelContract(ctx.user!, id(ctx.params.id), ctx.body));
+  r.post("/api/contracts/:id/reregister", ctx => reregisterContract(ctx.user!, id(ctx.params.id), ctx.body));
   r.post("/api/commitments/:id/close", ctx => closeCommitment(ctx.user!, id(ctx.params.id), ctx.body));
   // GRP 4 – Fixed assets and stores
   r.get("/api/assets", async ctx => maybeCsv(ctx, await listAssets(ctx.user!), "asset-register",

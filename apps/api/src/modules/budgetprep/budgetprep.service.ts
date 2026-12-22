@@ -135,7 +135,9 @@ export async function getSubmission(u: AuthUser, id: number) {
             (SELECT f.amount::float8 FROM forward_estimates f WHERE f.year = $3 AND f.spending_unit_id = l.spending_unit_id AND f.economic = l.economic AND f.fund = l.fund
               ORDER BY f.source_call_id DESC LIMIT 1) AS baseline,
             (SELECT json_build_object('name_en', o.name_en, 'name_ar', o.name_ar, 'name_fr', o.name_fr) FROM orgs o WHERE o.id = l.spending_unit_id) AS unit,
-            (SELECT b.allotment::float8 FROM budget_lines b WHERE b.year = $2 AND b.spending_unit_id = l.spending_unit_id AND b.economic = l.economic AND b.fund = l.fund LIMIT 1) AS current_allotment
+            (SELECT b.allotment::float8 FROM budget_lines b WHERE b.year = $2 AND b.spending_unit_id = l.spending_unit_id AND b.economic = l.economic AND b.fund = l.fund LIMIT 1) AS current_allotment,
+            (SELECT COALESCE(json_agg(json_build_object('itemCode', x.item_code, 'quantity', x.quantity::float8, 'unitPrice', x.unit_price::float8, 'amount', x.amount::float8) ORDER BY x.item_code), '[]'::json)
+               FROM budget_costings x WHERE x.submission_id = l.submission_id AND x.spending_unit_id = l.spending_unit_id AND x.economic = l.economic AND x.fund = l.fund) AS costing
        FROM budget_submission_lines l WHERE l.submission_id = $1 ORDER BY l.spending_unit_id, l.economic`, [id, s.year - 1, s.year])).rows;
   const proposed = money(lines.reduce((t: number, l: any) => t + l.amount, 0));
   const sum = (k: string) => money(lines.reduce((t: number, l: any) => t + Number(l[k] ?? 0), 0));
@@ -200,15 +202,36 @@ export async function saveLines(u: AuthUser, id: number, lines: LineInput[]) {
          SELECT 1 FROM up WHERE kind = 'PROGRAMME' AND code = $2`, [(l as any).activityId, l.programme?.trim()])).rows.length;
       if (!ok) errors.push({ row: i + 1, field: "activityId", code: "budgetprep.activity_not_in_programme" });
     }
+    // a line costed from the Item Master (FP 4.1.1): its amount is the items' quantities at their indicative prices
+    const costed = new Map<number, { code: string; quantity: number; price: number; amount: number }[]>();
+    for (const [i, l] of lines.entries()) {
+      const items = (l as any).costing;
+      if (!Array.isArray(items) || !items.length) continue;
+      const rows: { code: string; quantity: number; price: number; amount: number }[] = [];
+      for (const it of items) {
+        const m = (await c.query("SELECT indicative_price::float8 AS price FROM item_master WHERE code = $1 AND active", [String(it?.itemCode ?? "")])).rows[0];
+        const q = Number(it?.quantity);
+        if (!m || !(q > 0) || rows.some(r => r.code === it.itemCode)) { errors.push({ row: i + 1, field: "costing", code: "budgetprep.invalid_costing" }); continue; }
+        rows.push({ code: it.itemCode, quantity: q, price: m.price, amount: money(q * m.price) });
+      }
+      const total = money(rows.reduce((t, r) => t + r.amount, 0));
+      if (rows.length && money(l.amount) !== total) errors.push({ row: i + 1, field: "amount", code: "budgetprep.costing_total" });
+      costed.set(i, rows);
+    }
     const keys = lines.map(l => `${l.spendingUnitId}|${l.economic}|${l.fund ?? "01"}`);
     keys.forEach((k, i) => { if (keys.indexOf(k) !== i) errors.push({ row: i + 1, field: "economic", code: "budgetprep.duplicate_line" }); });
     if (errors.length) throw badRequest("budgetprep.invalid_lines", { errors });
     await c.query("DELETE FROM budget_submission_lines WHERE submission_id = $1", [id]);
-    for (const l of lines) {
+    await c.query("DELETE FROM budget_costings WHERE submission_id = $1", [id]);
+    for (const [i, l] of lines.entries()) {
       await c.query(`INSERT INTO budget_submission_lines (submission_id, spending_unit_id, fund, economic, functional, programme, name_en, name_ar, name_fr, amount, justification, amount_y2, amount_y3, activity_id)
                      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [id, l.spendingUnitId, l.fund ?? "01", l.economic, l.functional, l.programme.trim(), l.nameEn.trim(), l.nameAr.trim(), l.nameFr.trim(), money(l.amount), l.justification.trim(),
          s.mtef ? money(l.amountY2!) : null, s.mtef ? money(l.amountY3!) : null, (l as any).activityId ?? null]);
+      for (const r of costed.get(i) ?? []) {
+        await c.query("INSERT INTO budget_costings (submission_id, spending_unit_id, economic, fund, item_code, quantity, unit_price, amount) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+          [id, l.spendingUnitId, l.economic, l.fund ?? "01", r.code, r.quantity, r.price, r.amount]);
+      }
     }
     const total = money(lines.reduce((t, l) => t + Number(l.amount), 0));
     await audit(c, { actor: u.username, action: "budgetprep.save", entity: "budget_submission", entityId: id, data: { lines: lines.length, total } });

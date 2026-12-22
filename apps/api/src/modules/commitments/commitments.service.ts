@@ -61,9 +61,11 @@ export async function commitmentRemaining(c: Db, id: number, excludeDoc = -1) {
  * Raises a commitment: funds are checked and reserved on the line at once. Used for direct
  * commitments by a spending unit and, through `procurement`, for an award.
  */
-export async function raiseCommitment(c: Db, u: AuthUser, input: { lineId: string; supplierId: number; description: string; amount: number; procurementId?: number; agencyId?: string | null }) {
+export async function raiseCommitment(c: Db, u: AuthUser, input: { lineId: string; supplierId: number; description: string; amount: number; procurementId?: number; agencyId?: string | null; basis?: string }) {
   const line = (await c.query("SELECT * FROM budget_lines WHERE id = $1 FOR UPDATE", [input.lineId])).rows[0];
   if (!line) throw badRequest("commitment.line_not_found");
+  const basis = input.basis ?? "RELEASED";
+  if (!["RELEASED", "ALLOTMENT"].includes(basis)) throw badRequest("commitment.invalid_basis");
   if (line.year !== thisYear()) throw badRequest("commitment.line_not_this_year");
   const supplier = (await c.query("SELECT * FROM suppliers WHERE id = $1", [input.supplierId])).rows[0];
   if (!supplier) throw badRequest("commitment.supplier_not_found");
@@ -73,17 +75,19 @@ export async function raiseCommitment(c: Db, u: AuthUser, input: { lineId: strin
   const agency = input.agencyId ? await checkAgency(c, line, input.agencyId) : null;
   await assertNotFrozen(c, line, agency); // FP 2.5.1
   const avail = await lineAvailability(c, line.id, undefined, agency);
-  if (avail.available < amount) throw conflict(agency ? "commitment.insufficient_sub_warrant" : "commitment.insufficient_funds", { available: avail.available, amount });
+  // FP 4.3.7: a yearly contract is funded from the free balance of the year's allocation, not from what is released yet
+  const free = basis === "ALLOTMENT" && !agency ? money(avail.allotment - avail.reserved - avail.held) : avail.available;
+  if (free < amount) throw conflict(agency ? "commitment.insufficient_sub_warrant" : "commitment.insufficient_funds", { available: free, amount });
   const visa = await needsVisa(c, line.ministry_id, amount, line.currency);
   const seq = (await c.query("SELECT nextval('commitment_ref_seq') AS n")).rows[0].n;
   const ref = `CM-${thisYear()}-${String(seq).padStart(6, "0")}`;
   const status = visa ? "PENDING_VISA" : "ACTIVE";
   const k = (await c.query(
-    `INSERT INTO commitments (ref, year, budget_line_id, spending_unit_id, ministry_id, supplier_id, procurement_id, description, amount, currency, status, created_by, agency_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-    [ref, thisYear(), line.id, line.spending_unit_id, line.ministry_id, supplier.id, input.procurementId ?? null, input.description.trim(), amount, line.currency, status, u.id, agency])).rows[0];
+    `INSERT INTO commitments (ref, year, budget_line_id, spending_unit_id, ministry_id, supplier_id, procurement_id, description, amount, currency, status, created_by, agency_id, funding_basis)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+    [ref, thisYear(), line.id, line.spending_unit_id, line.ministry_id, supplier.id, input.procurementId ?? null, input.description.trim(), amount, line.currency, status, u.id, agency, basis])).rows[0];
   await audit(c, { actor: u.username, action: "commitment.raise", entity: "commitment", entityId: k.id,
-    data: { ref, line: line.id, supplier: supplier.ref, amount, currency: line.currency, status, procurementId: input.procurementId, reservedFrom: avail.available, agency } });
+    data: { ref, line: line.id, supplier: supplier.ref, amount, currency: line.currency, status, procurementId: input.procurementId, reservedFrom: free, agency, basis } });
   if (visa) {
     const fc = (await c.query("SELECT id FROM orgs WHERE kind = 'CONTROLLER' AND parent_id = $1", [line.ministry_id])).rows[0]?.id;
     await notify(c, { role: "FIN_CONTROLLER", orgId: fc, key: "commit.awaiting_visa", params: { ref, amount } });
@@ -114,7 +118,7 @@ export async function checkAgency(c: Db, line: any, agencyId: string) {
   return agencyId;
 }
 
-export async function createCommitment(u: AuthUser, input: { budgetLineId: string; supplierId: number; description: string; amount: number; agencyId?: string | null }) {
+export async function createCommitment(u: AuthUser, input: { budgetLineId: string; supplierId: number; description: string; amount: number; agencyId?: string | null; fundingBasis?: string }) {
   if (u.role !== "SPENDING_UNIT") throw forbidden();
   if (!isMoney(input.amount)) throw badRequest("commitment.invalid_amount");
   if (!input.description || String(input.description).trim().length < 5) throw badRequest("commitment.description_required");
@@ -123,7 +127,7 @@ export async function createCommitment(u: AuthUser, input: { budgetLineId: strin
     if (!line || line.spending_unit_id !== u.orgId) throw badRequest("commitment.line_not_allowed");
     const band = await methodFor(c, Number(input.amount) * (await fxRate(line.currency, undefined, c)));
     if (band.method !== "DIRECT") throw badRequest("commitment.procurement_required", { method: band.method });
-    return raiseCommitment(c, u, { lineId: input.budgetLineId, supplierId: Number(input.supplierId), description: input.description, amount: Number(input.amount), agencyId: input.agencyId ?? null });
+    return raiseCommitment(c, u, { lineId: input.budgetLineId, supplierId: Number(input.supplierId), description: input.description, amount: Number(input.amount), agencyId: input.agencyId ?? null, basis: input.fundingBasis });
   });
 }
 

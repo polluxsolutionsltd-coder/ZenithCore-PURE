@@ -85,7 +85,7 @@ await form.getByLabel("Purpose", { exact: true }).fill("Supervise the campaign")
 await form.getByLabel("Per diem", { exact: true }).fill("25000");
 await form.getByLabel("Transport", { exact: true }).fill("40000");
 await form.getByRole("button", { name: "Enter the requisition" }).click();
-await page.locator("[data-testid^=rq-RQ]").nth(1).waitFor({ timeout: 8000 }).catch(async e => { await shot("travel-error"); throw new Error((await page.locator(".note").allInnerTexts()).join(" | ")); });
+await page.getByTestId("requisitions").getByText("SAMPLE: vaccination campaign supervision").waitFor({ timeout: 8000 }).catch(async e => { await shot("travel-error"); throw new Error((await page.locator(".note").allInnerTexts()).join(" | ")); });
 const trv = (await api("su.health", "GET", "/api/requisitions?kind=TRAVEL"))[0];
 must(trv.amount === 115_000, `travel amount ${trv.amount}`);
 

@@ -126,7 +126,7 @@ export function DelegationsPage({ me }: { me: any }) {
 
 /* ---------------- Users and roles (D4) ---------------- */
 const ROLES = ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN", "AUDITOR", "REVENUE_OFFICER", "HELPDESK", "HR_OFFICER",
-  "BUDGET_DIRECTOR", "ACCOUNTANT", "PROCUREMENT_OFFICER", "STORES_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "DEV_PARTNER", "TOP_MANAGEMENT", "SUPER_USER"];
+  "BUDGET_DIRECTOR", "ACCOUNTANT", "PROCUREMENT_OFFICER", "STORES_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "DEV_PARTNER", "TOP_MANAGEMENT", "SUPER_USER", "SUPPLIER"];
 
 export function UsersPage({ canEdit }: { canEdit: boolean }) {
   const { t, name, lang } = useI18n();

@@ -17,11 +17,13 @@ import { ibanValid } from "../documents/documents.service.js";
 import { startOutbound, updateOutbound } from "../integration/gateway.service.js";
 import { backoff, cbsUrl, maxAttempts, Outcome, queryStatus, sendOnce, sleep } from "./cbs.client.js";
 import { readPacs004 } from "../../../../cbs-sandbox/src/iso20022.js";
+import { paymentFreezeFor } from "../expenditure/controls.js";
 
 const TREASURY = ["TREASURY_HQ", "REGIONAL_TREASURY", "ADMIN", "AUDITOR"];
 const actorName = (u: AuthUser) => u.username;
 
 const PO_COLUMNS = `p.id, p.ref, p.document_id, p.amount::float8 AS amount, p.currency, p.fx_rate::float8 AS fx_rate, p.debit_account, p.via_tsa, p.beneficiary_name, p.beneficiary_iban, p.status,
+  p.method, p.cancel_code, p.cancel_reason, p.cancelled_at, p.completed_year,
   p.end_to_end_id, p.cbs_status, p.cbs_reason, p.created_at, p.sent_at, p.settled_at, p.returned_at, p.replaces_id,
   d.ref AS document_ref, d.spending_unit_id, d.budget_line_id`;
 
@@ -52,6 +54,9 @@ export async function sendPaymentOrder(u: AuthUser, id: number, correlationId: s
     const po = (await c.query(`SELECT p.*, d.ref AS document_ref, p.amount::float8 AS amt FROM payment_orders p JOIN documents d ON d.id = p.document_id WHERE p.id = $1 FOR UPDATE OF p`, [id])).rows[0];
     if (!po) throw notFound();
     if (!["ISSUED", "SEND_FAILED"].includes(po.status)) throw conflict("payment.not_sendable", { status: po.status });
+    if (po.method !== "EFT") throw conflict("payment.not_eft", { method: po.method }); // cheques are printed, cash is released by advice
+    const fz = po.status === "ISSUED" ? await paymentFreezeFor(c, { id: po.document_id }) : null; // FP 4.5.16
+    if (fz) throw conflict("payment.frozen", { freeze: fz.id, reason: fz.reason, by: fz.frozen_by_name });
     const e2e = po.end_to_end_id ?? `E2E-${po.ref}-${crypto.randomUUID().slice(0, 8)}`;
     await c.query("UPDATE payment_orders SET status = 'SENDING', end_to_end_id = $2, sent_at = COALESCE(sent_at, now()) WHERE id = $1", [id, e2e]);
     await audit(c, { actor: actorName(u), action: po.status === "SEND_FAILED" ? "payment_order.resend" : "payment_order.send", entity: "payment_order", entityId: id, data: { ref: po.ref, endToEndId: e2e, correlationId } });
@@ -120,7 +125,7 @@ async function spendingUnit(c: Db, documentId: number) {
  * The ledger is in SYP; a foreign-currency payment is posted at its SYP value and keeps
  * the original currency and amount beside it.
  */
-async function postSettlement(c: Db, ref: string, id: number) {
+export async function postSettlement(c: Db, ref: string, id: number) {
   const r = (await c.query(`SELECT p.amount, p.currency, p.fx_rate, p.debit_account, d.budget_line_id, b.economic FROM payment_orders p JOIN documents d ON d.id = p.document_id JOIN budget_lines b ON b.id = d.budget_line_id WHERE p.id = $1`, [id])).rows[0];
   const j = `PAY-${ref}`;
   const fc = r.currency !== "SYP";

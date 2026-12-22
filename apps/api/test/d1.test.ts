@@ -40,7 +40,7 @@ test("D1 happy path: spending unit → ministry → FC visa → RTO checks → H
   assert.equal((await fc.post(`/api/documents/${id}/actions/grant_visa`)).body.status, "AWAITING_RTO");
 
   const view = await rto.get(`/api/documents/${id}`);
-  assert.deepEqual(view.body.checks.map((c: any) => [c.key, c.ok]), [["check.budget", true], ["check.commitment", true], ["check.cash_limit", true]]);
+  assert.deepEqual(view.body.checks.map((c: any) => [c.key, c.ok]), [["check.budget", true], ["check.commitment", true], ["check.sub_warrant", true], ["check.cash_limit", true]]);
   assert.deepEqual(view.body.actions, ["approve", "reject"]);
 
   assert.equal((await rto.post(`/api/documents/${id}/actions/approve`)).body.status, "AWAITING_HQ");

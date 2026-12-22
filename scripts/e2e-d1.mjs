@@ -45,7 +45,7 @@ async function act(label, reason) {
 await login("su.health", "ar");
 await shot("su-inbox-ar");
 await page.goto(BASE + "/#/documents/new");
-await page.locator("select").selectOption("0203-01-2221");
+await page.locator("select").first().selectOption("0203-01-2221");
 const inputs = page.locator("form.form input");
 await inputs.nth(0).fill("Al-Sham Medical Supplies");
 await inputs.nth(1).fill(IBAN);

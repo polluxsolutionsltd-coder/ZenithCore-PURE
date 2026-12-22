@@ -79,7 +79,7 @@ must((await storeHolds()).length === 0, "the device still holds data after sign-
 await login("su.health", "ar");
 await go("/documents/new");
 await context.setOffline(true);
-await page.locator("select").selectOption("0203-01-2221");
+await page.locator("select").first().selectOption("0203-01-2221");
 const inputs = page.locator("form.form input");
 await inputs.nth(0).fill("Al-Sham Medical Supplies");
 await inputs.nth(1).fill(process.env.DEMO_IBAN ?? "SY600010000000123456789012");

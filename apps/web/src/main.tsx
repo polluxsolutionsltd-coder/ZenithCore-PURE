@@ -24,6 +24,8 @@ import { ReleasesPage } from "./pages/Releases";
 import { BudgetMorePage } from "./pages/BudgetMore";
 import { HRPage } from "./pages/HR";
 import { ProcurementPage } from "./pages/Procurement";
+import { PayablesPage } from "./pages/Payables";
+import { SupplierPortalPage } from "./pages/SupplierPortal";
 import { ContractPage, ContractsPage } from "./pages/Contracts";
 import { HelpPage } from "./pages/Help";
 import { AssetsPage } from "./pages/Assets";
@@ -82,8 +84,10 @@ function App() {
   const fsMatch = /^\/statements(?:\/(cash|budget|notes|yearend))?$/.exec(route);
   const contractMatch = /^\/contracts\/(\d+)$/.exec(route);
   const procMatch = /^\/procurement(?:\/(procurements|requisitions|commitments|freezes|suppliers))?$/.exec(route);
+  const apMatch = /^\/payables(?:\/([a-z]+))?$/.exec(route);
   let page: React.ReactNode;
   if ((route === "/inbox" || route === "/portal") && me.role === "EMPLOYEE") page = <PortalPage me={me} />;
+  else if (me.role === "SUPPLIER") page = <SupplierPortalPage />; // the claims portal is all a supplier's account reaches
   else if (route === "/inbox" && me.read_paths) page = <DebtPage role={me.role} />;
   else if (route === "/inbox" && me.real_role) page = <Dashboard />;
   else if (route === "/inbox" && me.role === "BUDGET_DIRECTOR") page = <BudgetPrepPage role={me.role} />;
@@ -97,6 +101,7 @@ function App() {
   else if (route === "/contracts") page = <ContractsPage role={me.role} />;
   else if (contractMatch) page = <ContractPage key={route} id={Number(contractMatch[1])} role={me.role} />;
   else if (procMatch) page = <ProcurementPage key={route} role={me.role} tab={procMatch[1] as any} />;
+  else if (apMatch) page = <PayablesPage key={route} role={me.real_role === "SUPER_USER" ? "SUPER_USER" : me.role} tab={apMatch[1]} />;
   else if (drawMatch) page = <NewDocument key={route} commitmentId={Number(drawMatch[1])} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;
   else if (route === "/releases") page = <ReleasesPage role={me.role} />;

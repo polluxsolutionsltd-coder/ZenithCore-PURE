@@ -20,17 +20,21 @@ import { getDocument } from "../documents/documents.service.js";
 import { getCommitment } from "../commitments/commitments.service.js";
 import { listSubWarrants } from "../budget/funds.service.js";
 import { getPurchaseOrder } from "../commitments/requisitions.service.js";
+import { chequeBatch, getCashAdvice } from "../expenditure/payables.service.js";
+import { getPaymentOrder } from "../payments/payments.service.js";
 import { listWarrants } from "../releases/releases.service.js";
 import { getProcurement } from "../procurement/procurement.service.js";
 import { getRun } from "../payroll/payroll.service.js";
 import { listReceipts } from "../receipts/receipts.service.js";
 import { label, pick, STATUS, STEP, DECISION, METHOD, EXCLUSION, type Lang, type LabelKey } from "./labels.js";
 
-export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "sub-warrant", "purchase-order", "lpo", "payslip", "receipt"] as const;
+export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "sub-warrant", "purchase-order", "lpo", "payslip", "receipt",
+  "cheques", "cheque-usage", "cash-advice", "po-cancellation"] as const;
 export type FormName = typeof FORMS[number];
 const TITLE: Record<FormName, LabelKey> = {
   "payment-request": "pr_title", "payment-order": "po_title", commitment: "cm_title", warrant: "wr_title", "sub-warrant": "sw_title",
   "purchase-order": "pp_title", lpo: "lpo_title", payslip: "ps_title", receipt: "rc_title",
+  cheques: "chq_title", "cheque-usage": "chq_usage_title", "cash-advice": "cda_title", "po-cancellation": "pc_title",
 };
 
 /* ---------- formatting ---------- */
@@ -257,6 +261,99 @@ const builders: Record<FormName, Builder> = {
     };
   },
 
+  /** FP 4.5.9: the cheques of a print batch, one per page, numbered in sequence. */
+  async cheques(u, id, lang) {
+    const b = await chequeBatch(u, Number(id));
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    return {
+      objectId: String(b.id), ref: b.ref, date: b.printed_at, issuer: [country(lang), nm(b, lang, "account_")],
+      facts: { batch: b.ref, account: b.bank_account, cheques: b.cheques.map((q: any) => [q.cheque_no, q.payee, q.amount]) },
+      body: f => b.cheques.forEach((q: any, i: number) => {
+        if (i > 0) f.newPage();
+        f.section(`${L("chq_no")} ${q.cheque_no}`);
+        f.fields([
+          [{ label: L("chq_date"), value: when(q.issued_at, lang, false), w: 0.3 }, { label: L("chq_account"), value: `${q.bank_account} (${q.bank_code})`, w: 0.4, mono: true }, { label: L("chq_no"), value: String(q.cheque_no), w: 0.3, mono: true, strong: true }],
+          [{ label: L("chq_pay"), value: q.payee, strong: true }],
+          [{ label: L("chq_address"), value: q.payee_address ?? "—" }],
+        ]);
+        f.amount(L("amount"), money(q.amount, q.currency, lang), amountInWords(q.amount, q.currency, lang), L("in_words"));
+        f.fields([[{ label: L("chq_payment_ref"), value: `${q.payment_order_ref} / ${q.document_ref}`, mono: true, w: 0.6 }, { label: L("chq_payer"), value: q.unit_id, w: 0.4, mono: true }]]);
+        f.note(L("chq_stationery"), { size: 8, color: C.ink });
+        f.signatures([{ title: L("cda_authorised") }, { title: L("stamp") }]);
+      }),
+    };
+  },
+
+  /** FP 4.5.10: the Cheque Usage report of a print batch. */
+  async "cheque-usage"(u, id, lang) {
+    const b = await chequeBatch(u, Number(id));
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    const cur = b.cheques[0]?.currency ?? "SYP";
+    const total = b.cheques.reduce((t: number, q: any) => t + q.amount, 0);
+    return {
+      objectId: String(b.id), ref: b.ref, date: b.printed_at, issuer: [country(lang), nm(b, lang, "account_")],
+      facts: { batch: b.ref, account: b.bank_account, count: b.cheques.length, total, from: b.cheques[0]?.cheque_no, to: b.cheques[b.cheques.length - 1]?.cheque_no },
+      body: f => {
+        f.fields([
+          [{ label: L("chq_batch"), value: b.ref, mono: true, w: 0.3 }, { label: L("chq_account"), value: `${b.bank_account} – ${nm(b, lang, "account_")}`, w: 0.45 }, { label: L("chq_bank_code"), value: b.bank_code, w: 0.25 }],
+          [{ label: L("chq_printer"), value: b.printer, w: 0.3 }, { label: L("chq_printed_by"), value: person(b, lang), w: 0.45 }, { label: L("chq_count"), value: String(b.cheques.length), w: 0.25 }],
+        ]);
+        f.table([{ title: L("chq_date"), w: 0.1 }, { title: L("chq_no"), w: 0.1 }, { title: L("chq_bank_code"), w: 0.07 }, { title: L("chq_account"), w: 0.12 },
+                 { title: L("chq_pay"), w: 0.2 }, { title: L("chq_payment_ref"), w: 0.16 }, { title: L("amount"), w: 0.15, align: "end" }, { title: L("chq_payer"), w: 0.1 }],
+          b.cheques.map((q: any) => [when(q.issued_at, lang, false), String(q.cheque_no), q.bank_code, q.bank_account, `${q.payee}${q.payee_address ? ` – ${q.payee_address}` : ""}`, q.payment_order_ref, money(q.amount, q.currency, lang), q.unit_id]),
+          { total: ["", "", "", "", "", L("lpo_total"), money(total, cur, lang), ""], size: 7.5 });
+        f.signatures([{ title: L("chq_printed_by"), name: person(b, lang), detail: when(b.printed_at, lang) }, { title: L("stamp") }]);
+      },
+    };
+  },
+
+  /** FP 4.5.15: the authorisation to a bank to release cash to a named employee. */
+  async "cash-advice"(u, id, lang) {
+    const a = await getCashAdvice(u, Number(id));
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    return {
+      objectId: String(a.id), ref: a.ref, date: a.advice_date, issuer: [country(lang), label(lang, "cda_authorised")],
+      facts: { ref: a.ref, bank: a.bank_name, branch: a.branch_code, releaseDate: a.release_date, collector: a.collector_name, idNo: a.collector_id_no, amount: a.amount, currency: a.currency, paymentOrder: a.payment_order_ref },
+      stamp: a.status === "CANCELLED" ? st("CANCELLED", lang) : undefined,
+      body: f => {
+        f.fields([
+          [{ label: L("cda_bank"), value: `${a.bank_name} (${a.branch_code})`, strong: true, w: 0.55 }, { label: L("cda_branch_address"), value: a.branch_address, w: 0.45 }],
+          [{ label: L("cda_advice_date"), value: when(a.advice_date, lang, false), w: 0.33 }, { label: L("cda_release_date"), value: when(a.release_date, lang, false), strong: true, w: 0.33 }, { label: L("chq_payment_ref"), value: a.payment_order_ref, mono: true, w: 0.34 }],
+          [{ label: L("cda_collector"), value: a.collector_name, strong: true, w: 0.55 }, { label: L("cda_id_no"), value: a.collector_id_no, mono: true, w: 0.45 }],
+          [{ label: L("cda_purpose"), value: a.purpose }],
+          [{ label: L("cda_agency"), value: nm(a, lang, "unit_") }],
+        ]);
+        f.amount(L("amount"), money(a.amount, a.currency, lang), amountInWords(a.amount, a.currency, lang), L("in_words"));
+        if (a.channel) f.note(L(`cda_channel_${a.channel}` as LabelKey), { size: 9, color: C.navy });
+        f.signatures([{ title: L("cda_authorised"), name: a.prepared_by_name }, { title: L("cda_authorised"), name: a.sent_by_name ?? "" }, { title: L("stamp") }]);
+      },
+    };
+  },
+
+  /** FP 4.5.19: the advice of a cancelled payment order, for the spending unit and its ministry. */
+  async "po-cancellation"(u, id, lang) {
+    const p = await getPaymentOrder(u, Number(id));
+    if (p.status !== "CANCELLED") throw badRequest("print.not_cancelled");
+    const L = (q: LabelKey, x?: any) => label(lang, q, x);
+    const reversed = p.ledger.some((l: any) => String(l.journal).startsWith("CAN-"));
+    return {
+      objectId: String(p.id), ref: p.ref, date: p.cancelled_at, issuer: [country(lang), label(lang, "cda_authorised")],
+      facts: { ref: p.ref, request: p.document_ref, amount: p.amount, currency: p.currency, beneficiary: p.beneficiary_name, code: p.cancel_code, reason: p.cancel_reason },
+      stamp: st("CANCELLED", lang),
+      body: f => {
+        f.fields([
+          [{ label: L("po_title"), value: p.ref, mono: true, strong: true, w: 0.35 }, { label: L("pc_request"), value: p.document_ref, mono: true, w: 0.35 }, { label: L("pc_cancelled_on"), value: when(p.cancelled_at, lang, false), w: 0.3 }],
+          [{ label: L("supplier"), value: p.beneficiary_name, w: 0.55 }, { label: L("iban"), value: iban(p.beneficiary_iban), w: 0.45 }],
+          [{ label: L("pc_reason_code"), value: L(`pc_code_${p.cancel_code}` as LabelKey), strong: true, w: 0.55 }, { label: L("pc_reversed"), value: reversed ? L("pc_yes") : L("pc_no"), w: 0.45 }],
+          [{ label: L("pc_note"), value: p.cancel_reason ?? "—" }],
+        ]);
+        f.amount(L("amount"), money(p.amount, p.currency, lang), amountInWords(p.amount, p.currency, lang), L("in_words"));
+        f.note(L("pc_next"), { size: 9, color: C.ink });
+        f.signatures([{ title: L("cda_authorised") }, { title: L("stamp") }]);
+      },
+    };
+  },
+
   async "purchase-order"(u, id, lang) {
     const p = await getProcurement(u, Number(id));
     if (p.status !== "AWARDED") throw badRequest("print.not_awarded");
@@ -427,6 +524,7 @@ export async function verifyPrinted(codeIn: string) {
     "sub-warrant": "SELECT status FROM sub_warrants WHERE ref = $1",
     "purchase-order": "SELECT status FROM procurements WHERE ref = $1", lpo: "SELECT k.status FROM purchase_orders p JOIN commitments k ON k.id = p.commitment_id WHERE p.ref = $1", receipt: "SELECT status FROM receipts WHERE ref = $1",
     "fee-document": "SELECT status FROM fee_documents WHERE ref = $1",
+    "cash-advice": "SELECT status FROM cash_advices WHERE ref = $1", "po-cancellation": "SELECT status FROM payment_orders WHERE ref = $1",
   };
   const status = STATUS_SQL[first.form] ? (await db().query(STATUS_SQL[first.form], [first.ref])).rows[0]?.status ?? null : null;
   const f = first.facts;

@@ -151,7 +151,7 @@ await shot("payroll-approved");
 // 8. Offline capture and sync (spending unit)
 await login("su.health", "en");
 await go("/documents/new");
-await page.locator("select").selectOption("0203-01-2221");
+await page.locator("select").first().selectOption("0203-01-2221");
 const nf = page.locator("form.form input");
 await nf.nth(0).fill("Al-Sham Medical Supplies"); await nf.nth(1).fill(IBAN); await nf.nth(2).fill("98000");
 await page.locator("form.form textarea").fill("Bandages – captured with no connection");

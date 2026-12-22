@@ -82,7 +82,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -363,7 +362,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -386,7 +384,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -409,7 +406,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -432,7 +428,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -582,7 +577,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -666,7 +660,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -715,6 +708,482 @@
    "query": [],
    "csv": false
   },
+  "GET /api/items": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "all",
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/items": {
+   "who": [
+    "ADMIN",
+    "BUDGET_DIRECTOR",
+    "PROCUREMENT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/items/costing": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/items/variance": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/items/:code/history": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/items/:code/deactivate": {
+   "who": [
+    "ADMIN",
+    "BUDGET_DIRECTOR",
+    "PROCUREMENT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/invoices": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "REGIONAL_TREASURY",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "SUPPLIER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "commitment",
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/invoices": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/invoices/:id/reject": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/portal/orders": {
+   "who": [
+    "SUPPLIER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/portal/claims": {
+   "who": [
+    "SUPPLIER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/commitment-increases": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "MINISTRY_APPROVER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/commitment-increases": {
+   "who": [
+    "SPENDING_UNIT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/commitment-increases/:id/decision": {
+   "who": [
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/suppliers/enquiry": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/suppliers/:id/history": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/documents/:id/reverse-authorisation": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payment-orders/:id/cancel": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payment-orders/:id/manual-cheque": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payables/sub-warrants": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "REGIONAL_TREASURY",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/payables/awaiting": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "method"
+   ],
+   "csv": false
+  },
+  "GET /api/payables/analysis": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/cheque-registers": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/cheque-registers": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/cheques": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "batch",
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/cheques/print": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/cheques/clear": {
+   "who": [
+    "ACCOUNTANT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/cheque-batches/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/bank-branches": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/cash-advices": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/cash-advices": {
+   "who": [
+    "REGIONAL_TREASURY",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/cash-advices/:id/send": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/payment-freezes": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payment-freezes": {
+   "who": [
+    "SUPER_USER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/payment-freezes/:id/lift": {
+   "who": [
+    "SUPER_USER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/year-end/status": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/year-end/reports/:report": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/year-end/purge-report": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/year-end/opening-balances": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "MINISTRY_APPROVER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/year-end/mark": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/year-end/purge": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/year-end/carry-forward": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
   "GET /api/sub-warrants/recipients": {
    "who": [
     "MINISTRY_APPROVER",
@@ -747,7 +1216,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -784,7 +1252,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -866,7 +1333,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HR_OFFICER",
     "MINISTRY_APPROVER",
@@ -942,7 +1408,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -965,7 +1430,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -988,7 +1452,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1011,7 +1474,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1034,7 +1496,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1228,6 +1689,20 @@
    "query": [],
    "csv": false
   },
+  "POST /api/contracts/:id/cancel": {
+   "who": [
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/contracts/:id/reregister": {
+   "who": [
+    "PROCUREMENT_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
   "POST /api/commitments/:id/close": {
    "who": [
     "ACCOUNTANT",
@@ -1235,7 +1710,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1274,7 +1748,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1404,7 +1877,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1427,7 +1899,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1450,7 +1921,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1630,7 +2100,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -1687,7 +2156,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -2093,7 +2561,6 @@
    "who": [
     "ADMIN",
     "AUDITOR",
-    "EMPLOYEE",
     "HR_OFFICER",
     "MINISTRY_APPROVER",
     "SUPER_USER",
@@ -2819,7 +3286,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3155,7 +3621,27 @@
    "csv": false
   },
   "GET /api/budget-submissions/:id": {
-   "who": "scoped",
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "DEV_PARTNER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
    "query": [],
    "csv": false
   },
@@ -3187,7 +3673,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3221,7 +3706,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3246,7 +3730,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3269,7 +3752,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3292,7 +3774,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3358,7 +3839,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3405,7 +3885,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3433,7 +3912,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -3547,7 +4025,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -4142,7 +4619,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -4670,7 +5146,27 @@
    "csv": false
   },
   "GET /api/debt/reports": {
-   "who": "scoped",
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "DEV_PARTNER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
    "query": [],
    "csv": false
   },
@@ -4719,7 +5215,27 @@
    "csv": false
   },
   "GET /api/debt/query": {
-   "who": "scoped",
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "DEV_PARTNER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
    "query": [],
    "csv": false
   },
@@ -5200,7 +5716,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5413,7 +5928,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5438,7 +5952,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5461,7 +5974,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5478,7 +5990,27 @@
    "csv": false
   },
   "GET /api/reports/budget-execution": {
-   "who": "scoped",
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "DEV_PARTNER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
    "query": [
     "format"
    ],
@@ -5535,7 +6067,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5833,7 +6364,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5856,7 +6386,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5879,7 +6408,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -5955,7 +6483,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -6324,7 +6851,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",
@@ -6372,7 +6898,6 @@
     "AUDITOR",
     "BUDGET_DIRECTOR",
     "DEBT_OFFICER",
-    "EMPLOYEE",
     "FIN_CONTROLLER",
     "HELPDESK",
     "HR_OFFICER",

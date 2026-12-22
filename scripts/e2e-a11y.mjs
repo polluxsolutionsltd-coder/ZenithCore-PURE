@@ -99,6 +99,12 @@ const plan = [
   ["su.health", "ar", ["/procurement", "/procurement/commitments", "/documents/new",
     ["/procurement/requisitions", async function newReq() { await page.locator(".view .ctrl button.btn.primary").first().click(); await page.waitForSelector("[data-testid=new-requisition]"); }], "/procurement/freezes"]],
   ["treasury.hq", "fr", ["/procurement/freezes"]],
+  // stage 5: accounts payable (FP 4) and the supplier claims portal
+  ["treasury.hq", "en", ["/payables/invoices", "/payables/cheques", "/payables/cash", "/payables/freezes", "/payables/subwarrants", "/payables/analysis", "/payables/yearend", "/payables/vendors"]],
+  ["su.health", "fr", ["/payables/invoices", "/payables/increases", "/payables/items", ["/payables/invoices", async function newInvoice() { await page.locator(".view .ctrl button.btn.primary").first().click(); await page.waitForSelector("[data-testid=invoice-form]"); }]]],
+  ["budget.mof", "ar", ["/payables/items"]],
+  ["sup.alsham", "ar", ["/supplier"]],
+  ["super.support", "en", ["/payables/freezes"]],
   ["proc.health", "ar", [["/procurement", async function details() { await page.locator("[data-testid^=pp-PP-]").first().getByRole("button").click(); await page.waitForSelector("[data-testid=pp-detail]"); }], "/procurement/suppliers"]],
   ["proc.health", "en", ["/procurement", ["/contracts", async function register() { await page.getByRole("button", { name: "Register a contract" }).click(); await page.waitForSelector("[data-testid=new-contract]"); }],
     [`/contracts/${ctr.id}`, async function forms() { await page.getByRole("button", { name: "Propose a variation" }).click(); await page.waitForSelector("[data-testid=variation-form]"); }],
