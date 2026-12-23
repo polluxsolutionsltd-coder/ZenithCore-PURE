@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { get, post, session } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
+import { ExportMenu } from "./Governance";
 
 const TABS = ["tb", "vouchers", "accounts", "periods"] as const;
 type Tab = typeof TABS[number];
@@ -33,7 +34,8 @@ function TrialBalance() {
   const { t, money, name, day } = useI18n();
   const y = new Date().toISOString().slice(0, 4);
   const [range, setRange] = useState({ from: `${y}-01-01`, to: new Date().toISOString().slice(0, 10) });
-  const tb = useAsync(() => get<any>(`/api/ledger/trial-balance?from=${range.from}&to=${range.to}`), [range.from, range.to]);
+  const [level, setLevel] = useState("0");
+  const tb = useAsync(() => get<any>(`/api/ledger/trial-balance?from=${range.from}&to=${range.to}&level=${level}`), [range.from, range.to, level]);
   const [acct, setAcct] = useState<string | null>(null);
   const csv = async () => {
     const r = await fetch(`/api/ledger/trial-balance?from=${range.from}&to=${range.to}&format=csv`, { headers: { authorization: `Bearer ${session.token}` } });
@@ -45,14 +47,17 @@ function TrialBalance() {
       <div className="panel row-end ctrl">
         <Field label={t("gl.from")}><input type="date" value={range.from} onChange={e => setRange({ ...range, from: e.target.value })} /></Field>
         <Field label={t("gl.to")}><input type="date" value={range.to} onChange={e => setRange({ ...range, to: e.target.value })} /></Field>
+        <Field label={t("gl.level")}><select value={level} onChange={e => setLevel(e.target.value)} data-testid="tb-level">
+          {["0", "1", "2", "3"].map(l => <option key={l} value={l}>{t(`gl.level_${l}`)}</option>)}</select></Field>
         <button className="btn" onClick={csv}>{t("gl.csv")}</button>
+        <ExportMenu path={`/api/ledger/trial-balance?from=${range.from}&to=${range.to}&level=${level}`} name={`trial-balance-${range.from}-${range.to}`} title={t("gl.tab_tb")} />
       </div>
       <ErrorNote error={tb.error} />
       {!d ? <Loading /> : <>
         <div className={`note ${d.balanced ? "ok" : "bad"}`} role="status" data-testid="tb-status">
           {d.balanced ? t("gl.balanced", { debits: money(d.totals.debits), from: day(d.from), to: day(d.to) }) : t("gl.unbalanced", { debits: money(d.totals.debits), credits: money(d.totals.credits) })}
         </div>
-        <div className="tbl"><table data-testid="tb">
+        <div className="tbl" tabIndex={0} role="region" aria-label={t("gl.tab_tb")}><table data-testid="tb">
           <thead><tr><th>{t("gl.account")}</th><th className="n">{t("gl.opening")}</th><th className="n">{t("gl.debits")}</th><th className="n">{t("gl.credits")}</th><th className="n">{t("gl.closing")}</th></tr></thead>
           {CLASSES.map(cls => {
             const rows = d.rows.filter((r: any) => r.class === cls);
@@ -61,7 +66,7 @@ function TrialBalance() {
               <tr className="group"><th colSpan={5}>{t(`gl.class_${cls}`)}</th></tr>
               {rows.map((r: any) => (
                 <tr key={r.code}>
-                  <td><button className="link" onClick={() => setAcct(r.code)}><span className="mono">{r.code}</span> · {name(r)}</button></td>
+                  <td>{d.level ? <><span className="mono">{r.code}</span> · {name(r)} <span className="small muted">({t("gl.n_accounts", { n: r.accounts })})</span></> : <button className="link" onClick={() => setAcct(r.code)}><span className="mono">{r.code}</span> · {name(r)}</button>}</td>
                   <td className="n">{money(r.opening)}</td><td className="n">{money(r.debits)}</td><td className="n">{money(r.credits)}</td><td className="n"><b>{money(r.closing)}</b></td>
                 </tr>
               ))}
@@ -98,7 +103,7 @@ function Vouchers({ role }: { role: string }) {
   const { t, money, name, date } = useI18n();
   const list = useAsync(() => get<any[]>("/api/ledger/vouchers"), []);
   const accounts = useAsync(() => get<any[]>("/api/ledger/accounts"), []);
-  const [f, setF] = useState({ valueDate: new Date().toISOString().slice(0, 10), description: "" });
+  const [f, setF] = useState({ valueDate: new Date().toISOString().slice(0, 10), description: "", adjustment: false, year: new Date().getFullYear() - 1 });
   const [lines, setLines] = useState<L[]>([{ account: "", debit: "", credit: "", memo: "" }, { account: "", debit: "", credit: "", memo: "" }]);
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [error, setError] = useState<any>(null);
@@ -107,7 +112,7 @@ function Vouchers({ role }: { role: string }) {
   const set = (i: number, k: keyof L, v: string) => setLines(lines.map((l, j) => j === i ? { ...l, [k]: v } : l));
   const act = async (fn: () => Promise<any>, ok: (r: any) => string) => { setError(null); setMsg(null); try { const r = await fn(); setMsg(ok(r)); list.reload(); } catch (e) { setError(e); } };
   const submit = (e: React.FormEvent) => { e.preventDefault(); act(async () => {
-    const r = await post<any>("/api/ledger/vouchers", { ...f, lines: lines.map(l => ({ account: l.account, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, memo: l.memo })) });
+    const r = await post<any>("/api/ledger/vouchers", { ...f, valueDate: f.adjustment ? undefined : f.valueDate, lines: lines.map(l => ({ account: l.account, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, memo: l.memo })) });
     setF({ ...f, description: "" }); setLines([{ account: "", debit: "", credit: "", memo: "" }, { account: "", debit: "", credit: "", memo: "" }]); return r;
   }, r => t("gl.submitted", { ref: r.ref })); };
   const rowErr: Record<string, string> = {};
@@ -119,9 +124,13 @@ function Vouchers({ role }: { role: string }) {
         <form className="panel form" onSubmit={submit} data-testid="new-voucher">
           <div className="eyebrow">{t("gl.new_voucher")}</div>
           <div className="grid2">
-            <Field label={t("gl.value_date")}><input type="date" required value={f.valueDate} onChange={e => setF({ ...f, valueDate: e.target.value })} /></Field>
+            {f.adjustment
+              ? <Field label={t("gl.adjustment_year")} hint={t("gl.adjustment_hint")}><select value={f.year} onChange={e => setF({ ...f, year: Number(e.target.value) })}>
+                  {[1, 2, 3].map(k => new Date().getFullYear() - k).map(y => <option key={y} value={y}>{y}</option>)}</select></Field>
+              : <Field label={t("gl.value_date")}><input type="date" required value={f.valueDate} onChange={e => setF({ ...f, valueDate: e.target.value })} /></Field>}
             <Field label={t("gl.description")}><input required value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></Field>
           </div>
+          <label className="check"><input type="checkbox" checked={f.adjustment} onChange={e => setF({ ...f, adjustment: e.target.checked })} data-testid="jv-adjustment" /> {t("gl.adjustment_voucher")}</label>
           <div className="tbl"><table>
             <thead><tr><th>{t("gl.account")}</th><th className="n">{t("gl.debit")}</th><th className="n">{t("gl.credit")}</th><th>{t("gl.memo")}</th><th></th></tr></thead>
             <tbody>{lines.map((l, i) => (
@@ -153,6 +162,7 @@ function Vouchers({ role }: { role: string }) {
               <span className={`chip ${v.status === "POSTED" ? "ok" : v.status === "REJECTED" ? "bad" : "warn"}`}>{t(`gl.status_${v.status}`)}</span>
               {v.signed && (v.signatureValid ? <span className="chip ok">✓ {t("sig.valid")}</span> : <span className="chip bad">✕ {t("sig.invalid")}</span>)}
               {v.reversed_by && <span className="chip quiet">{t("gl.reversed_by", { ref: v.reversed_by })}</span>}
+              {v.adjustment && <span className="chip warn">{t("gl.adjustment_chip", { year: v.value_date.slice(0, 4) })}</span>}
             </div>
           </div>
           <div className="tbl"><table>
@@ -175,11 +185,15 @@ function Accounts({ role }: { role: string }) {
   const { t, money, name } = useI18n();
   const list = useAsync(() => get<any[]>("/api/ledger/accounts"), []);
   const [f, setF] = useState({ code: "", class: "ASSET", nameEn: "", nameAr: "", nameFr: "" });
+  const [edit, setEdit] = useState<any>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<any>(null);
-  const add = async (e: React.FormEvent) => { e.preventDefault(); setError(null); try { await post("/api/ledger/accounts", f); setF({ code: "", class: "ASSET", nameEn: "", nameAr: "", nameFr: "" }); list.reload(); } catch (err) { setError(err); } };
+  const can = ["ACCOUNTANT", "ADMIN"].includes(role);
+  const act = async (fn: () => Promise<any>, ok: string) => { setError(null); setMsg(null); try { await fn(); setMsg(ok); setEdit(null); list.reload(); } catch (err) { setError(err); } };
+  const add = (e: React.FormEvent) => { e.preventDefault(); act(async () => { await post("/api/ledger/accounts", f); setF({ code: "", class: "ASSET", nameEn: "", nameAr: "", nameFr: "" }); }, t("gl.account_added", { code: f.code.toUpperCase() })); };
   return (
     <div className="stack">
-      {["ACCOUNTANT", "ADMIN"].includes(role) && (
+      {can && (
         <form className="panel form" onSubmit={add}>
           <div className="eyebrow">{t("gl.add_account")}</div>
           <div className="grid4">
@@ -189,13 +203,39 @@ function Accounts({ role }: { role: string }) {
             <Field label={t("bp.name_en")}><input required value={f.nameEn} onChange={e => setF({ ...f, nameEn: e.target.value })} /></Field>
             <Field label={t("bp.name_fr")}><input required value={f.nameFr} onChange={e => setF({ ...f, nameFr: e.target.value })} /></Field>
           </div>
-          <ErrorNote error={error} />
           <div className="ctrl"><button className="btn primary">{t("common.save")}</button></div>
         </form>
       )}
-      {!list.data ? <Loading /> : <div className="tbl"><table>
-        <thead><tr><th>{t("gl.code")}</th><th>{t("gl.account")}</th><th>{t("gl.class")}</th><th className="n">{t("gl.balance")}</th></tr></thead>
-        <tbody>{list.data.map(a => <tr key={a.code}><td className="mono">{a.code}</td><td>{name(a)}</td><td>{t(`gl.class_${a.class}`)}</td><td className="n">{money(a.balance)}</td></tr>)}</tbody>
+      {msg && <div className="note ok" role="status">{msg}</div>}
+      <ErrorNote error={error} />
+      {edit && (
+        <div className="panel form stack" data-testid="account-edit">
+          <div className="eyebrow"><span className="mono">{edit.code}</span> · {t("gl.edit_account")}</div>
+          <div className="grid4">
+            <Field label={t("bp.name_ar")}><input lang="ar" dir="rtl" value={edit.nameAr} onChange={e => setEdit({ ...edit, nameAr: e.target.value })} /></Field>
+            <Field label={t("bp.name_en")}><input value={edit.nameEn} onChange={e => setEdit({ ...edit, nameEn: e.target.value })} /></Field>
+            <Field label={t("bp.name_fr")}><input value={edit.nameFr} onChange={e => setEdit({ ...edit, nameFr: e.target.value })} /></Field>
+            <Field label={t("gl.retired_from")} hint={t("gl.retired_hint")}><input dir="ltr" inputMode="numeric" value={edit.retiredFrom} onChange={e => setEdit({ ...edit, retiredFrom: e.target.value })} /></Field>
+          </div>
+          <div className="ctrl">
+            <label className="check"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /> {t("gl.active")}</label>
+            <label className="check"><input type="checkbox" checked={edit.manual} onChange={e => setEdit({ ...edit, manual: e.target.checked })} /> {t("gl.manual")}</label>
+          </div>
+          <div className="ctrl">
+            <button className="btn primary" onClick={() => act(() => post(`/api/ledger/accounts/${encodeURIComponent(edit.code)}`, { nameEn: edit.nameEn, nameAr: edit.nameAr, nameFr: edit.nameFr, active: edit.active, manual: edit.manual, retiredFrom: edit.retiredFrom === "" ? null : Number(edit.retiredFrom) }), t("gl.account_saved", { code: edit.code }))}>{t("common.save")}</button>
+            {!edit.used && <button className="btn danger" onClick={() => act(() => post(`/api/ledger/accounts/${encodeURIComponent(edit.code)}/delete`), t("gl.account_deleted", { code: edit.code }))}>{t("gl.delete_account")}</button>}
+            <button className="btn" onClick={() => setEdit(null)}>{t("common.cancel")}</button>
+          </div>
+        </div>
+      )}
+      {!list.data ? <Loading /> : <div className="tbl" tabIndex={0} role="region" aria-label={t("gl.tab_accounts")}><table data-testid="accounts">
+        <thead><tr><th>{t("gl.code")}</th><th>{t("gl.account")}</th><th>{t("gl.class")}</th><th>{t("gl.summary_levels")}</th><th className="n">{t("gl.balance")}</th><th /></tr></thead>
+        <tbody>{list.data.map(a => <tr key={a.code} className={a.active ? "" : "muted"}>
+          <td className="mono">{a.code}</td>
+          <td>{name(a)}{!a.active && <span className="chip quiet"> {t("gl.inactive")}</span>}{a.retired_from && <span className="chip warn"> {t("gl.retired_chip", { year: String(a.retired_from) })}</span>}</td>
+          <td>{t(`gl.class_${a.class}`)}</td><td className="mono small">{(a.summary ?? []).join(" ‹ ")}</td><td className="n">{money(a.balance)}</td>
+          <td>{can && <button className="btn small" onClick={() => setEdit({ code: a.code, nameEn: a.name_en, nameAr: a.name_ar, nameFr: a.name_fr, active: a.active, manual: a.manual, used: a.used, retiredFrom: a.retired_from ?? "" })}>{t("gl.edit")}</button>}</td>
+        </tr>)}</tbody>
       </table></div>}
     </div>
   );
@@ -209,11 +249,11 @@ function Periods({ role }: { role: string }) {
   return (
     <div className="stack">
       <ErrorNote error={error || list.error} />
-      {!list.data ? <Loading /> : <div className="tbl"><table data-testid="periods">
-        <thead><tr><th>{t("gl.period")}</th><th className="n">{t("gl.entries")}</th><th className="n">{t("gl.debits")}</th><th className="n">{t("gl.credits")}</th><th>{t("pay.status")}</th><th></th></tr></thead>
+      {!list.data ? <Loading /> : <div className="tbl" tabIndex={0} role="region" aria-label={t("gl.tab_periods")}><table data-testid="periods">
+        <thead><tr><th>{t("gl.period")}</th><th>{t("gl.dates")}</th><th className="n">{t("gl.entries")}</th><th className="n">{t("gl.debits")}</th><th className="n">{t("gl.credits")}</th><th>{t("pay.status")}</th><th></th></tr></thead>
         <tbody>{list.data.map(p => (
           <tr key={p.period}>
-            <td className="mono">{p.period}</td><td className="n">{p.entries}</td><td className="n">{money(p.debits)}</td><td className="n">{money(p.credits)}</td>
+            <td className="mono">{p.period}{p.adjustment && <span className="chip warn"> {t("gl.adjustment_period")}</span>}</td><td className="nowrap small">{p.start} … {p.end ?? t("gl.open_ended")}</td><td className="n">{p.entries}</td><td className="n">{money(p.debits)}</td><td className="n">{money(p.credits)}</td>
             <td>{p.status === "CLOSED" ? <span className="chip ok">{t("gl.closed_by", { who: p.closed.closed_by, at: date(p.closed.closed_at) })}</span>
               : p.current ? <span className="chip quiet">{t("gl.current")}</span> : <span className="chip warn">{t("gl.open")}{p.pendingVouchers ? ` · ${t("gl.pending", { n: p.pendingVouchers })}` : ""}</span>}</td>
             <td>{role === "TREASURY_HQ" && p.status === "OPEN" && !p.current && <button className="btn" onClick={() => close(p.period)}>✒ {t("gl.close")}</button>}</td>

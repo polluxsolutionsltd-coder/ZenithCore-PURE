@@ -19,6 +19,8 @@ import { audit } from "../audit/audit.service.js";
 import { signDecision, verifyDecision } from "../esign/esign.service.js";
 import { assetSummary, MEMO_ACCOUNTS_SQL } from "../assets/assets.service.js";
 import { syncChart } from "../ledger/ledger.service.js";
+import { periodsOf } from "../accounting/calendar.service.js";
+import { afterClose, closingEntries } from "../accounting/years.service.js";
 
 const READERS = ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"];
 const IN_APPROVAL = ["SUBMITTED", "AWAITING_VISA", "AWAITING_RTO", "AWAITING_HQ"];
@@ -117,8 +119,11 @@ async function checklist(c: Db, year: number) {
   const from = `${year}-01-01`, to = `${year}-12-31`;
   const ended = today() > to;
   const closedPeriods = new Set((await c.query("SELECT period FROM gl_periods WHERE period LIKE $1", [`${year}-%`])).rows.map((r: any) => r.period));
-  const withEntries = (await c.query("SELECT DISTINCT to_char(value_date,'YYYY-MM') AS p FROM ledger_entries WHERE value_date BETWEEN $1 AND $2 AND source <> 'year_end' ORDER BY 1", [from, to])).rows.map((r: any) => r.p);
-  const openPeriods = withEntries.filter((p: string) => !closedPeriods.has(p));
+  const openPeriods: string[] = [];
+  for (const p of (await periodsOf(c, year)).periods) {
+    if (p.adjustment || closedPeriods.has(p.key)) continue;
+    if ((await c.query("SELECT 1 FROM ledger_entries WHERE value_date BETWEEN $1 AND $2 AND source <> 'year_end' AND gl_period IS NULL LIMIT 1", [p.start, p.end])).rows[0]) openPeriods.push(p.key);
+  }
   const pendingVouchers = (await c.query("SELECT ref FROM journal_vouchers WHERE status = 'SUBMITTED' AND value_date BETWEEN $1 AND $2", [from, to])).rows.map((r: any) => r.ref);
   const inApproval = (await c.query("SELECT d.ref FROM documents d JOIN budget_lines b ON b.id = d.budget_line_id WHERE b.year = $1 AND d.status = ANY($2) ORDER BY d.id", [year, IN_APPROVAL])).rows.map((r: any) => r.ref);
   const depreciationDue = (await c.query("SELECT COUNT(*)::int AS n FROM assets WHERE status <> 'DISPOSED' AND acquired_on <= $1 AND depreciated_to < $2", [to, `${year}-12`])).rows[0].n;
@@ -180,27 +185,16 @@ export async function closeYear(u: AuthUser, y: any) {
       }
     }
 
-    // 2. close revenue and expenditure into the accumulated surplus or deficit
-    const bal = (await c.query(
-      `SELECT account, SUM(debit - credit)::float8 AS b FROM ledger_entries
-        WHERE (account LIKE 'REV:%' OR account LIKE 'EXP:%') AND value_date <= $1 GROUP BY account HAVING SUM(debit - credit) <> 0 ORDER BY account`, [`${year}-12-31`])).rows;
-    let revenue = 0, expenditure = 0, net = 0;
-    const journal = `YE-${year}`, vd = `${year}-12-31`;
-    for (const r of bal) {
-      const b = money(r.b);
-      if (r.account.startsWith("REV:")) revenue = money(revenue - b); else expenditure = money(expenditure + b);
-      net = money(net + b);
-      await c.query("INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date) VALUES ($1,$2,$3,$4,'year_end',$1,$5,$6)",
-        [journal, r.account, b < 0 ? -b : 0, b > 0 ? b : 0, `Year-end close ${year}`, vd]);
-    }
-    if (net !== 0) await c.query("INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date) VALUES ($1,'NET:ACCUMULATED',$2,$3,'year_end',$1,$4,$5)",
-      [journal, net > 0 ? net : 0, net < 0 ? -net : 0, `Surplus or deficit ${year}`, vd]);
+    // 2. revenue to the credit and expenditure to the debit of the State Consolidated Fund (GS 1.4.2)
+    const { revenue, expenditure } = await closingEntries(c, year);
 
     // 3. lock the year (signed)
     const sig = await signDecision(c, u.id, { type: "year_end_close", year, revenue: revenue.toFixed(2), expenditure: expenditure.toFixed(2), carried, lapsed });
     await c.query("INSERT INTO gl_years (year, closed_by, revenue, expenditure, carried, lapsed, signature, signed_payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
       [year, u.id, revenue, expenditure, carried, lapsed, sig.signature, sig.payload]);
-    await audit(c, { actor: u.username, action: "ledger.year_close", entity: "gl_year", entityId: String(year), data: { revenue, expenditure, surplus: money(revenue - expenditure), carried, lapsed, signature: sig.fingerprint } });
-    return { year, status: "CLOSED", revenue, expenditure, surplus: money(revenue - expenditure), carried, lapsed };
+    // 4. monthly revenue, the new year's opening balances (the Fund's carried forward), the adjustment period
+    const after = await afterClose(c, u, year);
+    await audit(c, { actor: u.username, action: "ledger.year_close", entity: "gl_year", entityId: String(year), data: { revenue, expenditure, surplus: money(revenue - expenditure), carried, lapsed, ...after, signature: sig.fingerprint } });
+    return { year, status: "CLOSED", revenue, expenditure, surplus: money(revenue - expenditure), carried, lapsed, ...after };
   });
 }

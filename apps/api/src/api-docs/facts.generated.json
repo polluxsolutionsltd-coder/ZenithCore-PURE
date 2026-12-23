@@ -148,9 +148,26 @@
    "query": [
     "format",
     "from",
+    "level",
     "to"
    ],
    "csv": true
+  },
+  "POST /api/ledger/accounts/:code": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/ledger/accounts/:code/delete": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
   },
   "GET /api/ledger/periods": {
    "who": [
@@ -159,6 +176,242 @@
     "AUDITOR",
     "SUPER_USER",
     "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/calendar": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/accounting/calendar/preview": {
+   "who": [
+    "ACCOUNTANT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/accounting/calendar": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/days": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "from",
+    "to"
+   ],
+   "csv": false
+  },
+  "POST /api/accounting/days/close": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/daily-trial-balance": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "date",
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/accounting/budget-execution": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format",
+    "month"
+   ],
+   "csv": true
+  },
+  "GET /api/accounting/regional/batches": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "governorate",
+    "status"
+   ],
+   "csv": false
+  },
+  "POST /api/accounting/regional/batches": {
+   "who": [
+    "REGIONAL_TREASURY",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/regional/batches/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/regional/batches/:id/exceptions": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/accounting/regional/batches/:id/post": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/regional/local-ledger": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "REGIONAL_TREASURY",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format",
+    "from",
+    "governorate",
+    "to"
+   ],
+   "csv": true
+  },
+  "GET /api/accounting/regional/sample": {
+   "who": [
+    "REGIONAL_TREASURY",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "batchNo",
+    "date",
+    "governorate"
+   ],
+   "csv": false
+  },
+  "GET /api/accounting/years": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/accounting/years/:year/prepare": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/accounting/years/:year/revenue-months": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/accounting/years/:year/opening-balances": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/accounting/years/:year/purge": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/accounting/years/:year/restore": {
+   "who": [
     "TREASURY_HQ"
    ],
    "query": [],

@@ -11,6 +11,7 @@
 import { seedBudgetStage3 } from "./budget3.js";
 import { seedExpenditureStage5 } from "./expenditure5.js";
 import { seedCashStage6 } from "./cash6.js";
+import { seedAccountingStage7 } from "./accounting7.js";
 import crypto from "node:crypto";
 import { sha256 } from "../../lib/security.js";
 import { computePension } from "../../modules/pensions/pensions.service.js";
@@ -184,7 +185,7 @@ export const syria: CountryPack = {
       ["ADV:STAFF", "ASSET", "Staff advances", "سلف العاملين", "Avances au personnel"],
       ["REC:SUSPENSE", "ASSET", "Suspense – items to clear", "حساب معلق – بنود قيد التسوية", "Compte d’attente"],
       ["PAY:TAX-WITHHELD", "LIABILITY", "Income tax withheld on salaries", "ضريبة الدخل المقتطعة من الرواتب", "Impôt retenu sur les salaires"],
-      ["NET:ACCUMULATED", "NET_ASSETS", "Accumulated surplus or deficit", "الفائض أو العجز المتراكم", "Excédent ou déficit cumulé"],
+      ["NET:ACCUMULATED", "NET_ASSETS", "State Consolidated Fund (accumulated surplus or deficit)", "الصندوق الموحد للدولة (الفائض أو العجز المتراكم)", "Fonds consolidé de l’État (excédent ou déficit cumulé)"],
     ];
     for (const a of accounts) await c.query("INSERT INTO gl_accounts (code, class, name_en, name_ar, name_fr) VALUES ($1,$2,$3,$4,$5)", a);
     if (ctx.demo) {
@@ -200,6 +201,7 @@ export const syria: CountryPack = {
     await seedBudgetStage3(c, year, ctx.demo);
     await seedExpenditureStage5(c, year, ctx.demo);
     await seedCashStage6(c, year, ctx.demo);
+    await seedAccountingStage7(c, year, ctx.demo);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };

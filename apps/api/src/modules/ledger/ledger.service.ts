@@ -16,19 +16,21 @@ import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/h
 import { audit } from "../audit/audit.service.js";
 import { notify } from "../notifications/notifications.service.js";
 import { signDecision, verifyDecision } from "../esign/esign.service.js";
+import { closedReason, periodsOf, Period } from "../accounting/calendar.service.js";
+import { getRule } from "../rules/rules.service.js";
+import { gfsCode } from "../gfs/gfs-codes.js";
 
 export const CLASSES = ["ASSET", "LIABILITY", "NET_ASSETS", "REVENUE", "EXPENSE"] as const;
 type Class = typeof CLASSES[number];
 const READERS = ["ACCOUNTANT", "TREASURY_HQ", "AUDITOR", "ADMIN"];
 const money = (n: any) => Math.round(Number(n) * 100) / 100;
 const today = () => new Date().toISOString().slice(0, 10);
-const periodOf = (d: string) => d.slice(0, 7);
 const isDate = (d: any) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d));
 
 /** Class of a posting key by its prefix (the chart may also list keys explicitly). */
 export function classOf(key: string): Class | null {
   const p = key.split(":")[0];
-  return ({ EXP: "EXPENSE", BANK: "ASSET", ADV: "ASSET", REC: "ASSET", FA: "ASSET", ACD: "ASSET", REV: "REVENUE", GOV: "LIABILITY", PAY: "LIABILITY", DEP: "LIABILITY", DEBT: "LIABILITY", LOAN: "ASSET", NET: "NET_ASSETS" } as Record<string, Class>)[p] ?? null;
+  return ({ EXP: "EXPENSE", BANK: "ASSET", CC: "ASSET", ADV: "ASSET", REC: "ASSET", FA: "ASSET", ACD: "ASSET", REV: "REVENUE", GOV: "LIABILITY", PAY: "LIABILITY", DEP: "LIABILITY", DEBT: "LIABILITY", RES: "LIABILITY", LOAN: "ASSET", NET: "NET_ASSETS" } as Record<string, Class>)[p] ?? null;
 }
 
 /**
@@ -64,9 +66,95 @@ export async function listAccounts(u: AuthUser) {
   if (!READERS.includes(u.role)) throw forbidden();
   await syncChart(db());
   return (await db().query(
-    `SELECT g.code, g.class, g.name_en, g.name_ar, g.name_fr, g.manual, g.active,
+    `SELECT g.code, g.class, g.name_en, g.name_ar, g.name_fr, g.manual, g.active, g.retired_from,
+            EXISTS (SELECT 1 FROM ledger_entries l WHERE l.account = g.code) OR EXISTS (SELECT 1 FROM journal_voucher_lines j WHERE j.account = g.code) AS used,
             COALESCE((SELECT SUM(debit - credit) FROM ledger_entries l WHERE l.account = g.code), 0)::float8 AS balance
-       FROM gl_accounts g ORDER BY array_position(ARRAY['ASSET','LIABILITY','NET_ASSETS','REVENUE','EXPENSE'], g.class), g.code`)).rows;
+       FROM gl_accounts g ORDER BY array_position(ARRAY['ASSET','LIABILITY','NET_ASSETS','REVENUE','EXPENSE'], g.class), g.code`)).rows
+    .map((r: any) => ({ ...r, summary: [1, 2, 3].map(l => summaryOf(r.code, l)).filter((x, i, a) => x !== r.code && a.indexOf(x) === i) }));
+}
+
+/* ---------------- Chart maintenance (GS 1.1.2) ---------------- */
+
+/** Who may change the chart: the roles and organisations in rule COA_MAINTAINERS (default: accountants and administrators of the Ministry). */
+async function canMaintain(c: Db, u: AuthUser) {
+  const r = (await getRule("COA_MAINTAINERS", [], today(), c)) ?? { roles: ["ACCOUNTANT", "ADMIN"], orgs: ["MOF", "TRE-HQ"] };
+  if (!(r.roles ?? []).includes(u.role) || ((r.orgs ?? []).length && !(r.orgs as string[]).includes(u.orgId))) throw forbidden("ledger.chart_restricted");
+}
+
+export async function updateAccount(u: AuthUser, code: string, input: { nameEn?: string; nameAr?: string; nameFr?: string; active?: boolean; manual?: boolean; retiredFrom?: number | null }) {
+  return tx(async c => {
+    await canMaintain(c, u);
+    const acc = (await c.query("SELECT * FROM gl_accounts WHERE code = $1 FOR UPDATE", [code])).rows[0];
+    if (!acc) throw notFound("ledger.unknown_account");
+    const names = ["nameEn", "nameAr", "nameFr"] as const;
+    for (const k of names) if (k in input && !String(input[k] ?? "").trim()) throw badRequest("ledger.names_required");
+    if ("retiredFrom" in input && input.retiredFrom !== null && !(Number.isInteger(input.retiredFrom) && input.retiredFrom! >= new Date().getFullYear())) throw badRequest("ledger.invalid_retire_year");
+    const next = {
+      name_en: input.nameEn?.trim() ?? acc.name_en, name_ar: input.nameAr?.trim() ?? acc.name_ar, name_fr: input.nameFr?.trim() ?? acc.name_fr,
+      active: typeof input.active === "boolean" ? input.active : acc.active, manual: typeof input.manual === "boolean" ? input.manual : acc.manual,
+      retired_from: "retiredFrom" in input ? input.retiredFrom : acc.retired_from,
+    };
+    await c.query("UPDATE gl_accounts SET name_en=$2, name_ar=$3, name_fr=$4, active=$5, manual=$6, retired_from=$7, updated_by=$8, updated_at=now() WHERE code = $1",
+      [code, next.name_en, next.name_ar, next.name_fr, next.active, next.manual, next.retired_from, u.id]);
+    const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== acc[k]).map(([k, v]) => [k, { from: acc[k], to: v }]));
+    await audit(c, { actor: u.username, action: "ledger.account_update", entity: "gl_account", entityId: code, data: changed });
+    return { code, ...next };
+  });
+}
+
+/** Deletes an account nothing has been posted to and that no source record implies; otherwise it can only be made inactive or retired. */
+export async function deleteAccount(u: AuthUser, code: string) {
+  return tx(async c => {
+    await canMaintain(c, u);
+    const acc = (await c.query("SELECT * FROM gl_accounts WHERE code = $1 FOR UPDATE", [code])).rows[0];
+    if (!acc) throw notFound("ledger.unknown_account");
+    const used = (await c.query("SELECT (SELECT count(*) FROM ledger_entries WHERE account = $1) + (SELECT count(*) FROM journal_voucher_lines WHERE account = $1) + (SELECT count(*) FROM local_ledger_entries WHERE account = $1) AS n", [code])).rows[0];
+    if (Number(used.n) > 0) throw conflict("ledger.account_in_use", { code });
+    await c.query("DELETE FROM gl_accounts WHERE code = $1", [code]);
+    await syncChart(c);
+    if ((await c.query("SELECT 1 FROM gl_accounts WHERE code = $1", [code])).rows[0]) throw conflict("ledger.account_derived", { code });
+    await audit(c, { actor: u.username, action: "ledger.account_delete", entity: "gl_account", entityId: code, data: { class: acc.class, name: acc.name_en } });
+    return { code, deleted: true };
+  });
+}
+
+/* ---------------- Roll-up to summary levels ---------------- */
+
+const GROUPS: Record<string, [string, string, string]> = {
+  BANK: ["Cash at bank (TSA and other accounts)", "النقد في المصارف (حساب الخزينة الموحد وغيره)", "Trésorerie en banque (CUT et autres comptes)"],
+  CC: ["Cash control accounts of the regions", "حسابات مراقبة النقد في المحافظات", "Comptes de contrôle de trésorerie des régions"],
+  ADV: ["Advances", "السلف", "Avances"], REC: ["Receivables and suspense", "الذمم المدينة والحسابات المعلقة", "Créances et comptes d’attente"],
+  FA: ["Fixed assets", "الأصول الثابتة", "Immobilisations"], ACD: ["Accumulated depreciation", "مجمع الاستهلاك", "Amortissements cumulés"],
+  LOAN: ["Loans granted (repayable credits)", "القروض الممنوحة (الائتمانات المستردة)", "Prêts accordés (crédits remboursables)"],
+  GOV: ["Due to governorates", "مستحقات المحافظات", "Dû aux gouvernorats"], PAY: ["Payables and withholdings", "الدائنون والاقتطاعات", "Dettes et retenues"],
+  DEP: ["Deposits to the Government", "الأمانات لدى الحكومة", "Dépôts auprès de l’État"], DEBT: ["Loans received", "القروض المستلمة", "Emprunts reçus"],
+  RES: ["Government reserve", "الاحتياطي الحكومي", "Réserve de l’État"], NET: ["Net assets / State Consolidated Fund", "صافي الأصول / الصندوق الموحد للدولة", "Actif net / Fonds consolidé de l’État"],
+  EXP: ["Expenditure", "النفقات", "Dépenses"], REV: ["Revenue", "الإيرادات", "Recettes"],
+};
+
+/** The summary code of a posting key at a level (1–3): EXP:2221 → EXP:2, EXP:22, EXP:222; other keys roll up to their group. */
+export function summaryOf(code: string, level: number) {
+  const [p, rest = ""] = code.split(":");
+  if ((p === "EXP" || p === "REV") && /^\d+$/.test(rest)) return rest.length <= level ? code : `${p}:${rest.slice(0, level)}`;
+  return p;
+}
+/** Names of the national revenue categories (rule REVENUE_CATEGORIES, first two digits). */
+export async function revenueCategoryNames(c: Db): Promise<Record<string, [string, string, string]>> {
+  const cats = (await getRule("REVENUE_CATEGORIES", [], today(), c))?.categories ?? {};
+  return Object.fromEntries(Object.entries(cats).map(([k, v]: [string, any]) => [k, [v.name_en, v.name_ar, v.name_fr]]));
+}
+
+/**
+ * Name of a summary code. Expenditure codes follow the GFSM 2014 economic classification; revenue codes follow
+ * the national chart, whose categories are named by rule (the national revenue codes are not GFSM codes).
+ */
+export function summaryName(code: string, revCats: Record<string, [string, string, string]> = {}): [string, string, string] {
+  const [p, rest] = code.split(":");
+  if (!rest) return GROUPS[p] ?? [p, p, p];
+  if (p === "REV" && revCats[rest]) return revCats[rest];
+  const g = p === "EXP" ? gfsCode(rest) : null;
+  if (g) return [g.en, g.ar, g.fr];
+  return [`${(GROUPS[p] ?? [p])[0]} ${rest}`, `${(GROUPS[p] ?? [p, p])[1]} ${rest}`, `${(GROUPS[p] ?? [p, p, p])[2]} ${rest}`];
 }
 
 /** The Ministry adds an account for manual entries (e.g. staff advances, suspense). */
@@ -88,63 +176,93 @@ export async function addAccount(u: AuthUser, input: { code: string; class: Clas
 
 /* ---------------- Periods ---------------- */
 
-async function closedPeriods(c: Db): Promise<Set<string>> {
-  return new Set((await c.query("SELECT period FROM gl_periods")).rows.map((r: any) => r.period));
+/** Totals of a period: entries value-dated in it (adjustment periods: entries posted in them). */
+async function periodTotals(c: Db, p: Period) {
+  return (await c.query(p.adjustment
+    ? "SELECT COALESCE(SUM(debit),0)::float8 AS debits, COALESCE(SUM(credit),0)::float8 AS credits, count(*)::int AS entries FROM ledger_entries WHERE gl_period = $1"
+    : "SELECT COALESCE(SUM(debit),0)::float8 AS debits, COALESCE(SUM(credit),0)::float8 AS credits, count(*)::int AS entries FROM ledger_entries WHERE value_date BETWEEN $1 AND $2 AND gl_period IS NULL AND source <> 'year_end'",
+    p.adjustment ? [p.key] : [p.start, p.end])).rows[0];
+}
+async function pendingIn(c: Db, p: Period) {
+  return (await c.query(p.adjustment
+    ? "SELECT ref FROM journal_vouchers WHERE status = 'SUBMITTED' AND adjustment AND extract(year FROM value_date) = $1"
+    : "SELECT ref FROM journal_vouchers WHERE status = 'SUBMITTED' AND NOT adjustment AND value_date BETWEEN $1 AND $2",
+    p.adjustment ? [Number(p.key.slice(0, 4))] : [p.start, p.end])).rows.map((r: any) => r.ref);
 }
 
+/** Periods from the first year with entries to the current one, newest first (calendar periods, or months). */
 export async function listPeriods(u: AuthUser) {
   if (!READERS.includes(u.role)) throw forbidden();
-  const first = (await db().query("SELECT min(value_date)::text AS d FROM ledger_entries")).rows[0].d ?? today();
-  const closed = new Map((await db().query("SELECT period, closed_at, debits::float8 AS debits, u.username AS closed_by FROM gl_periods p JOIN users u ON u.id = p.closed_by")).rows.map((r: any) => [r.period, r]));
+  const c = db(), t = today();
+  const first = Number(((await c.query("SELECT min(value_date)::text AS d FROM ledger_entries")).rows[0].d ?? t).slice(0, 4));
+  const closed = new Map((await c.query("SELECT period, closed_at, debits::float8 AS debits, u.username AS closed_by FROM gl_periods p JOIN users u ON u.id = p.closed_by")).rows.map((r: any) => [r.period, r]));
+  const yearsClosed = new Set((await c.query("SELECT year FROM gl_years")).rows.map((r: any) => r.year));
   const out: any[] = [];
-  const d = new Date(periodOf(first) + "-01T00:00:00Z"), end = periodOf(today());
-  for (;;) {
-    const p = d.toISOString().slice(0, 7);
-    const t = (await db().query("SELECT COALESCE(SUM(debit),0)::float8 AS debits, COALESCE(SUM(credit),0)::float8 AS credits, count(*)::int AS entries FROM ledger_entries WHERE to_char(value_date,'YYYY-MM') = $1", [p])).rows[0];
-    const pending = (await db().query("SELECT count(*)::int AS n FROM journal_vouchers WHERE status = 'SUBMITTED' AND to_char(value_date,'YYYY-MM') = $1", [p])).rows[0].n;
-    out.push({ period: p, status: closed.has(p) ? "CLOSED" : "OPEN", current: p === end, ...t, pendingVouchers: pending, closed: closed.get(p) ?? null });
-    if (p >= end) break;
-    d.setUTCMonth(d.getUTCMonth() + 1);
+  for (let y = first; y <= Number(t.slice(0, 4)); y++) {
+    const { periods } = await periodsOf(c, y);
+    for (const p of periods) {
+      if (p.start > t) continue;
+      if (p.adjustment && !closed.has(p.key) && yearsClosed.has(y)) continue;
+      const tot = await periodTotals(c, p);
+      if (p.adjustment && !tot.entries && !closed.has(p.key)) continue;
+      out.push({ period: p.key, name: p.name, start: p.start, end: p.end, adjustment: p.adjustment, status: closed.has(p.key) ? "CLOSED" : "OPEN",
+        current: !p.adjustment && t >= p.start && t <= p.end!, ...tot, pendingVouchers: (await pendingIn(c, p)).length, closed: closed.get(p.key) ?? null });
+    }
   }
-  return out.reverse();
+  return out.sort((a, b) => (b.adjustment ? `${b.period.slice(0, 4)}-12-31~` : b.start).localeCompare(a.adjustment ? `${a.period.slice(0, 4)}-12-31~` : a.start));
 }
 
 export async function closePeriod(u: AuthUser, period: string) {
   if (u.role !== "TREASURY_HQ") throw forbidden();
-  if (!/^\d{4}-\d{2}$/.test(period ?? "")) throw badRequest("ledger.invalid_period");
-  if (period >= periodOf(today())) throw badRequest("ledger.period_not_ended");
+  if (!/^\d{4}-(\d{2}|P\d{2,3}|ADJ)$/.test(period ?? "")) throw badRequest("ledger.invalid_period");
   return tx(async c => {
     await c.query("LOCK TABLE gl_periods IN EXCLUSIVE MODE");
-    const closed = await closedPeriods(c);
-    if (closed.has(period)) throw conflict("ledger.period_closed", { period });
-    const earlier = (await c.query("SELECT DISTINCT to_char(value_date,'YYYY-MM') AS p FROM ledger_entries WHERE to_char(value_date,'YYYY-MM') < $1 ORDER BY 1", [period])).rows
-      .map((r: any) => r.p).filter((p: string) => !closed.has(p));
-    if (earlier.length) throw conflict("ledger.earlier_period_open", { period: earlier[0] });
-    const pending = (await c.query("SELECT ref FROM journal_vouchers WHERE status = 'SUBMITTED' AND to_char(value_date,'YYYY-MM') = $1", [period])).rows;
-    if (pending.length) throw conflict("ledger.pending_vouchers", { refs: pending.map((r: any) => r.ref).join(", ") });
-    const t = (await c.query("SELECT COALESCE(SUM(debit),0)::float8 AS d, COALESCE(SUM(credit),0)::float8 AS c FROM ledger_entries WHERE to_char(value_date,'YYYY-MM') = $1", [period])).rows[0];
-    if (money(t.d) !== money(t.c)) throw conflict("ledger.period_unbalanced", { debits: t.d, credits: t.c });
-    const sig = await signDecision(c, u.id, { type: "period_close", period, debits: money(t.d).toFixed(2), credits: money(t.c).toFixed(2) });
-    await c.query("INSERT INTO gl_periods (period, closed_by, debits, credits, signature, signed_payload) VALUES ($1,$2,$3,$4,$5,$6)", [period, u.id, money(t.d), money(t.c), sig.signature, sig.payload]);
-    await audit(c, { actor: u.username, action: "ledger.period_close", entity: "gl_period", entityId: period, data: { debits: t.d, credits: t.c, signature: sig.fingerprint } });
-    return { period, status: "CLOSED", debits: money(t.d), credits: money(t.c) };
+    const year = Number(period.slice(0, 4));
+    const { periods } = await periodsOf(c, year);
+    const p = periods.find(x => x.key === period);
+    if (!p) throw badRequest("ledger.invalid_period");
+    if (p.adjustment ? today() <= `${year}-12-31` : p.end! >= today()) throw badRequest("ledger.period_not_ended");
+    if ((await c.query("SELECT 1 FROM gl_periods WHERE period = $1", [period])).rows[0]) throw conflict("ledger.period_closed", { period });
+    // every earlier period with entries must be closed first
+    const closed = new Set((await c.query("SELECT period FROM gl_periods")).rows.map((r: any) => r.period));
+    const firstY = Number(((await c.query("SELECT min(value_date)::text AS d FROM ledger_entries")).rows[0].d ?? today()).slice(0, 4));
+    for (let y = firstY; y <= year; y++) {
+      for (const q of (await periodsOf(c, y)).periods) {
+        const earlier = y < year ? !q.adjustment : (p.adjustment ? !q.adjustment : !q.adjustment && q.start < p.start);
+        if (!earlier || closed.has(q.key)) continue;
+        if ((await periodTotals(c, q)).entries > 0) throw conflict("ledger.earlier_period_open", { period: q.key });
+      }
+    }
+    const pending = await pendingIn(c, p);
+    if (pending.length) throw conflict("ledger.pending_vouchers", { refs: pending.join(", ") });
+    const t = await periodTotals(c, p);
+    if (money(t.debits) !== money(t.credits)) throw conflict("ledger.period_unbalanced", { debits: t.debits, credits: t.credits });
+    return insertPeriodClose(c, u, period, t.debits, t.credits);
   });
+}
+
+export async function insertPeriodClose(c: Db, u: AuthUser, period: string, debits: number, credits: number) {
+  const sig = await signDecision(c, u.id, { type: "period_close", period, debits: money(debits).toFixed(2), credits: money(credits).toFixed(2) });
+  await c.query("INSERT INTO gl_periods (period, closed_by, debits, credits, signature, signed_payload) VALUES ($1,$2,$3,$4,$5,$6)", [period, u.id, money(debits), money(credits), sig.signature, sig.payload]);
+  await audit(c, { actor: u.username, action: "ledger.period_close", entity: "gl_period", entityId: period, data: { debits, credits, signature: sig.fingerprint } });
+  return { period, status: "CLOSED", debits: money(debits), credits: money(credits) };
 }
 
 /* ---------------- Journal vouchers ---------------- */
 
 type VLine = { account: string; debit?: number; credit?: number; memo?: string };
 
-async function checkLines(c: Db, lines: VLine[]) {
+async function checkLines(c: Db, lines: VLine[], year: number) {
   if (!Array.isArray(lines) || lines.length < 2) throw badRequest("ledger.two_lines_needed");
   await syncChart(c);
   const errors: { row: number; code: string }[] = [];
   let d = 0, cr = 0;
   for (const [i, l] of lines.entries()) {
     const debit = Number(l.debit ?? 0), credit = Number(l.credit ?? 0);
-    const acc = (await c.query("SELECT manual, active FROM gl_accounts WHERE code = $1", [l.account])).rows[0];
+    const acc = (await c.query("SELECT manual, active, retired_from FROM gl_accounts WHERE code = $1", [l.account])).rows[0];
     if (!acc) errors.push({ row: i + 1, code: "ledger.unknown_account" });
     else if (!acc.manual || !acc.active) errors.push({ row: i + 1, code: "ledger.account_not_manual" });
+    else if (acc.retired_from !== null && year >= acc.retired_from) errors.push({ row: i + 1, code: "ledger.account_retired" });
     const ok = (n: number) => Number.isFinite(n) && n >= 0 && Math.round(n * 100) === n * 100;
     if (!ok(debit) || !ok(credit) || (debit > 0) === (credit > 0)) errors.push({ row: i + 1, code: "ledger.one_side" });
     d += debit; cr += credit;
@@ -154,26 +272,38 @@ async function checkLines(c: Db, lines: VLine[]) {
   return money(d);
 }
 
-export async function createVoucher(u: AuthUser, input: { valueDate: string; description: string; lines: VLine[] }) {
+/**
+ * An accountant prepares a voucher. An adjustment voucher (GS 1.1.2) is posted in the adjustment period of a
+ * fiscal year that has ended but is not yet closed; it is value-dated the last day of that year.
+ */
+export async function createVoucher(u: AuthUser, input: { valueDate?: string; description: string; lines: VLine[]; adjustment?: boolean; year?: number }) {
   if (u.role !== "ACCOUNTANT") throw forbidden();
-  if (!isDate(input.valueDate) || input.valueDate > today()) throw badRequest("ledger.invalid_value_date");
+  const adjustment = input.adjustment === true;
+  let valueDate = input.valueDate ?? "";
+  if (adjustment) {
+    const year = Number(input.year ?? valueDate.slice(0, 4));
+    if (!Number.isInteger(year) || today() <= `${year}-12-31`) throw badRequest("ledger.adjustment_year_not_ended");
+    valueDate = `${year}-12-31`;
+  }
+  if (!isDate(valueDate) || valueDate > today()) throw badRequest("ledger.invalid_value_date");
   if ((input.description ?? "").trim().length < 10) throw badRequest("ledger.description_required");
   return tx(async c => {
-    if ((await closedPeriods(c)).has(periodOf(input.valueDate))) throw badRequest("ledger.period_closed", { period: periodOf(input.valueDate) });
-    const total = await checkLines(c, input.lines);
-    return insertVoucher(c, u, input.valueDate, input.description.trim(), input.lines, total, null);
+    const why = await closedReason(c, valueDate, adjustment);
+    if (why) throw badRequest(why.code, why.params);
+    const total = await checkLines(c, input.lines, Number(valueDate.slice(0, 4)));
+    return insertVoucher(c, u, valueDate, input.description.trim(), input.lines, total, null, adjustment);
   });
 }
 
-async function insertVoucher(c: Db, u: AuthUser, valueDate: string, description: string, lines: VLine[], total: number, reverses: number | null) {
+async function insertVoucher(c: Db, u: AuthUser, valueDate: string, description: string, lines: VLine[], total: number, reverses: number | null, adjustment = false) {
   const seq = (await c.query("SELECT nextval('jv_ref_seq') AS n")).rows[0].n;
   const ref = `JV-${valueDate.slice(0, 4)}-${String(seq).padStart(5, "0")}`;
-  const v = (await c.query("INSERT INTO journal_vouchers (ref, value_date, description, created_by, reverses) VALUES ($1,$2,$3,$4,$5) RETURNING id", [ref, valueDate, description, u.id, reverses])).rows[0];
+  const v = (await c.query("INSERT INTO journal_vouchers (ref, value_date, description, created_by, reverses, adjustment) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [ref, valueDate, description, u.id, reverses, adjustment])).rows[0];
   for (const l of lines) await c.query("INSERT INTO journal_voucher_lines (voucher_id, account, debit, credit, memo) VALUES ($1,$2,$3,$4,$5)",
     [v.id, l.account, money(l.debit ?? 0), money(l.credit ?? 0), l.memo?.trim() || null]);
   await audit(c, { actor: u.username, action: "ledger.voucher_submit", entity: "journal_voucher", entityId: v.id, data: { ref, valueDate, total, lines: lines.length, reverses } });
   await notify(c, { role: "TREASURY_HQ", key: "ledger.voucher_awaiting", params: { ref } });
-  return { id: v.id, ref, status: "SUBMITTED", total };
+  return { id: v.id, ref, status: "SUBMITTED", total, adjustment, valueDate };
 }
 
 /** A posted voucher is never edited: a reversing voucher (debits and credits swapped) goes through the same approval. */
@@ -188,7 +318,8 @@ export async function reverseVoucher(u: AuthUser, id: number, input: { valueDate
     if (!v) throw notFound();
     if (v.status !== "POSTED") throw conflict("ledger.not_posted");
     if ((await c.query("SELECT 1 FROM journal_vouchers WHERE reverses = $1 AND status <> 'REJECTED'", [id])).rows[0]) throw conflict("ledger.already_reversed");
-    if ((await closedPeriods(c)).has(periodOf(valueDate))) throw badRequest("ledger.period_closed", { period: periodOf(valueDate) });
+    const why = await closedReason(c, valueDate);
+    if (why) throw badRequest(why.code, why.params);
     const lines = (await c.query("SELECT account, debit::float8 AS debit, credit::float8 AS credit FROM journal_voucher_lines WHERE voucher_id = $1 ORDER BY id", [id])).rows
       .map((l: any) => ({ account: l.account, debit: l.credit, credit: l.debit, memo: `Reversal of ${v.ref}` }));
     const total = money(lines.reduce((s: number, l: any) => s + l.debit, 0));
@@ -212,12 +343,13 @@ export async function decideVoucher(u: AuthUser, id: number, input: { decision: 
       await notify(c, { userId: v.created_by, key: "ledger.voucher_rejected", params: { ref: v.ref } });
       return { status: "REJECTED" };
     }
-    if ((await closedPeriods(c)).has(periodOf(v.vd))) throw conflict("ledger.period_closed", { period: periodOf(v.vd) });
+    const why = await closedReason(c, v.vd, v.adjustment);
+    if (why) throw conflict(why.code, why.params);
     const lines = (await c.query("SELECT account, debit::float8 AS debit, credit::float8 AS credit, memo FROM journal_voucher_lines WHERE voucher_id = $1 ORDER BY id", [id])).rows;
     const total = money(lines.reduce((s: number, l: any) => s + l.debit, 0));
     for (const l of lines) await c.query(
-      "INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date) VALUES ($1,$2,$3,$4,'journal_voucher',$1,$5,$6)",
-      [v.ref, l.account, l.debit, l.credit, l.memo ?? v.description, v.vd]);
+      "INSERT INTO ledger_entries (journal, account, debit, credit, source, source_ref, memo, value_date, gl_period) VALUES ($1,$2,$3,$4,'journal_voucher',$1,$5,$6,$7)",
+      [v.ref, l.account, l.debit, l.credit, l.memo ?? v.description, v.vd, v.adjustment ? `${v.vd.slice(0, 4)}-ADJ` : null]);
     const sig = await signDecision(c, u.id, { type: "journal_voucher", voucherId: id, ref: v.ref, valueDate: v.vd, total: total.toFixed(2), lines: lines.map((l: any) => `${l.account}:${l.debit.toFixed(2)}:${l.credit.toFixed(2)}`).join("|") });
     await c.query("UPDATE journal_vouchers SET status = 'POSTED', decided_by = $2, decided_at = now(), decision_reason = $3, signature = $4, signed_payload = $5 WHERE id = $1", [id, u.id, reason || null, sig.signature, sig.payload]);
     await audit(c, { actor: u.username, action: "ledger.voucher_post", entity: "journal_voucher", entityId: id, data: { ref: v.ref, total, signature: sig.fingerprint } });
@@ -229,7 +361,7 @@ export async function decideVoucher(u: AuthUser, id: number, input: { decision: 
 export async function listVouchers(u: AuthUser) {
   if (!READERS.includes(u.role)) throw forbidden();
   const rows = (await db().query(
-    `SELECT v.id, v.ref, v.value_date::text AS value_date, v.description, v.status, v.reverses, v.created_at, v.decided_at, v.decision_reason,
+    `SELECT v.id, v.ref, v.value_date::text AS value_date, v.description, v.status, v.reverses, v.adjustment, v.created_at, v.decided_at, v.decision_reason,
             v.decided_by, v.signature, v.signed_payload, cu.username AS created_by_name, du.username AS decided_by_name, v.created_by,
             (SELECT SUM(debit)::float8 FROM journal_voucher_lines l WHERE l.voucher_id = v.id) AS total,
             (SELECT json_agg(json_build_object('account', l.account, 'debit', l.debit::float8, 'credit', l.credit::float8, 'memo', l.memo,
@@ -256,7 +388,7 @@ export async function listVouchers(u: AuthUser) {
 /* ---------------- Reports ---------------- */
 
 /** Trial balance between two value dates (inclusive): opening, period movements and closing per account. */
-export async function trialBalance(u: AuthUser, from?: string, to?: string) {
+export async function trialBalance(u: AuthUser, from?: string, to?: string, level?: any) {
   if (!READERS.includes(u.role)) throw forbidden();
   const t = to && isDate(to) ? to : today();
   const f = from && isDate(from) ? from : `${t.slice(0, 4)}-01-01`;
@@ -273,7 +405,19 @@ export async function trialBalance(u: AuthUser, from?: string, to?: string) {
     .map((r: any) => ({ ...r, closing: money(r.opening + r.debits - r.credits) }));
   const sum = (k: string) => money(rows.reduce((s: number, r: any) => s + r[k], 0));
   const totals = { opening: sum("opening"), debits: sum("debits"), credits: sum("credits"), closing: sum("closing") };
-  return { from: f, to: t, rows, totals, balanced: totals.debits === totals.credits && totals.opening === 0 && totals.closing === 0 };
+  const lv = Number(level);
+  if ([1, 2, 3].includes(lv)) {
+    // entries to posting-level codes roll up to the summary levels (GS 1.1.2)
+    const m = new Map<string, any>(), revCats = await revenueCategoryNames(db());
+    for (const r of rows) {
+      const code = summaryOf(r.code, lv), n = summaryName(code, revCats);
+      const x = m.get(code) ?? { code, class: r.class, name_en: n[0], name_ar: n[1], name_fr: n[2], opening: 0, debits: 0, credits: 0, closing: 0, accounts: 0 };
+      for (const k of ["opening", "debits", "credits", "closing"]) x[k] = money(x[k] + r[k]);
+      x.accounts++; m.set(code, x);
+    }
+    return { from: f, to: t, level: lv, rows: [...m.values()], totals, balanced: totals.debits === totals.credits && totals.opening === 0 && totals.closing === 0 };
+  }
+  return { from: f, to: t, level: 0, rows, totals, balanced: totals.debits === totals.credits && totals.opening === 0 && totals.closing === 0 };
 }
 
 export async function accountEntries(u: AuthUser, account: string, from?: string, to?: string) {

@@ -52,7 +52,11 @@ import { load } from "./modules/loaders/loaders.service.js";
 import { packInfo } from "./packs/index.js";
 import { createPosition, decideAction, decideLeave, employee, employees, grades, listActions, listLeave, positions, requestLeave, submitAction } from "./modules/hr/hr.service.js";
 import { cashPlanReport, createWarrant, decideWarrant, listWarrants, releasePosition, releaseMinistries, saveCashPlan } from "./modules/releases/releases.service.js";
-import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance } from "./modules/ledger/ledger.service.js";
+import { accountEntries, addAccount, closePeriod, createVoucher, decideVoucher, deleteAccount, listAccounts, listPeriods, listVouchers, reverseVoucher, trialBalance, updateAccount } from "./modules/ledger/ledger.service.js";
+import * as cal from "./modules/accounting/calendar.service.js";
+import * as regional from "./modules/accounting/regional.service.js";
+import * as daily from "./modules/accounting/daily.service.js";
+import * as glYears from "./modules/accounting/years.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units, setFramework, approveFramework, prefillFromBaseline, mtefReport } from "./modules/budgetprep/budgetprep.service.js";
 import { bridge, referenceCodes, setMapping, cashStatement as gfsStatement, economic as gfsEconomic, functional as gfsFunctional, matrix as gfsMatrix, GFS_READERS } from "./modules/gfs/gfs.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
@@ -145,10 +149,49 @@ export function buildRoutes(): Router {
   r.post("/api/ledger/accounts", ctx => addAccount(ctx.user!, ctx.body));
   r.get("/api/ledger/accounts/:code/entries", ctx => accountEntries(ctx.user!, decodeURIComponent(ctx.params.code), ctx.query.get("from") ?? undefined, ctx.query.get("to") ?? undefined));
   r.get("/api/ledger/trial-balance", async ctx => {
-    const tb = await trialBalance(ctx.user!, ctx.query.get("from") ?? undefined, ctx.query.get("to") ?? undefined);
+    const tb = await trialBalance(ctx.user!, ctx.query.get("from") ?? undefined, ctx.query.get("to") ?? undefined, ctx.query.get("level") ?? undefined);
     return maybeCsv(ctx, tb.rows, `trial-balance-${tb.from}-${tb.to}`, ["code", "class", "name_en", "name_ar", "opening", "debits", "credits", "closing"]) === undefined ? undefined : tb;
   });
+  r.post("/api/ledger/accounts/:code", ctx => updateAccount(ctx.user!, decodeURIComponent(ctx.params.code), ctx.body ?? {}));
+  r.post("/api/ledger/accounts/:code/delete", ctx => deleteAccount(ctx.user!, decodeURIComponent(ctx.params.code)));
   r.get("/api/ledger/periods", ctx => listPeriods(ctx.user!));
+
+  // Stage 7 – accounting core (GS 1.1, 1.2, 1.4)
+  r.get("/api/accounting/calendar", ctx => cal.getCalendar(ctx.user!, ctx.query.get("year") ?? undefined));
+  r.post("/api/accounting/calendar/preview", ctx => cal.previewCalendar(ctx.user!, ctx.body));
+  r.post("/api/accounting/calendar", ctx => cal.confirmCalendar(ctx.user!, ctx.body));
+  r.get("/api/accounting/days", ctx => daily.listDays(ctx.user!, { from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined }));
+  r.post("/api/accounting/days/close", ctx => daily.closeDays(ctx.user!, ctx.body ?? {}));
+  r.get("/api/accounting/daily-trial-balance", async ctx => {
+    const x = await daily.dailyTrialBalance(ctx.user!, ctx.query.get("date") ?? undefined);
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `daily-trial-balance-${x.date}`, ["code", "class", "category", "name_en", "name_ar", "opening", "debits", "credits", "day_debits", "day_credits", "balance"]) : x;
+  });
+  r.get("/api/accounting/budget-execution", async ctx => {
+    const x = await daily.budgetExecution(ctx.user!, ctx.query.get("month") ?? undefined);
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `budget-execution-${x.month}`, ["section", "code", "class", "name_en", "name_ar", "opening", "debits", "credits", "closing"]) : x;
+  });
+  r.get("/api/accounting/regional/batches", ctx => regional.listBatches(ctx.user!, { governorate: ctx.query.get("governorate") ?? undefined, status: ctx.query.get("status") ?? undefined }));
+  r.post("/api/accounting/regional/batches", ctx => regional.receiveBatch(ctx.user!, ctx.body));
+  r.get("/api/accounting/regional/batches/:id", ctx => regional.getBatch(ctx.user!, id(ctx.params.id)));
+  r.get("/api/accounting/regional/batches/:id/exceptions", async ctx => {
+    const b = await regional.getBatch(ctx.user!, id(ctx.params.id));
+    return wantsExport(ctx) ? maybeCsv(ctx, b.exceptions ?? [], `regional-exceptions-${b.ref}`, ["section", "line", "account", "check", "amount", "warrants", "excess"]) : { ref: b.ref, exceptions: b.exceptions ?? [] };
+  });
+  r.post("/api/accounting/regional/batches/:id/post", ctx => regional.postBatch(ctx.user!, id(ctx.params.id)));
+  r.get("/api/accounting/regional/local-ledger", async ctx => {
+    const x = await regional.localLedger(ctx.user!, { governorate: ctx.query.get("governorate") ?? undefined, from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined });
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `local-ledger-${x.governorate}-${x.to}`, ["account", "class", "name_en", "name_ar", "opening", "debits", "credits", "closing"]) : x;
+  });
+  r.get("/api/accounting/regional/sample", async ctx => ({ csv: await regional.sampleBatch(ctx.user!, { date: ctx.query.get("date") ?? undefined, governorate: ctx.query.get("governorate") ?? undefined, batchNo: ctx.query.get("batchNo") ?? undefined }) }));
+  r.get("/api/accounting/years", ctx => glYears.listYears(ctx.user!));
+  r.post("/api/accounting/years/:year/prepare", ctx => glYears.prepareYear(ctx.user!, ctx.params.year, ctx.body ?? {}));
+  r.get("/api/accounting/years/:year/revenue-months", async ctx => {
+    const x = await glYears.revenueMonths(ctx.user!, ctx.params.year);
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `revenue-months-${x.year}`, ["code", "name_en", "name_ar", "month", "collected", "refunded", "net"]) : x;
+  });
+  r.get("/api/accounting/years/:year/opening-balances", ctx => glYears.openingBalances(ctx.user!, ctx.params.year));
+  r.post("/api/accounting/years/:year/purge", ctx => glYears.purgeYear(ctx.user!, ctx.params.year));
+  r.post("/api/accounting/years/:year/restore", ctx => glYears.restoreYear(ctx.user!, ctx.params.year));
   r.post("/api/ledger/periods/:period/close", ctx => closePeriod(ctx.user!, ctx.params.period));
   r.get("/api/ledger/vouchers", ctx => listVouchers(ctx.user!));
   r.post("/api/ledger/vouchers", ctx => createVoucher(ctx.user!, ctx.body));

@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-627 operations in 33 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+649 operations in 34 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -237,7 +237,9 @@ Chart of accounts, vouchers, periods, warrants.
 | `GET` | `/api/ledger/accounts` | Chart of accounts | Accountant (general ledger), Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/ledger/accounts` | Add an account to the chart | Accountant (general ledger), Administrator |
 | `GET` | `/api/ledger/accounts/{code}/entries` | Entries on an account, with running balance <br><small>query: `from`, `to`</small> | Accountant (general ledger), Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
-| `GET` | `/api/ledger/trial-balance` | Trial balance for a period <br><small>query: `format`, `from`, `to`</small> | Accountant (general ledger), Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/ledger/trial-balance` | Trial balance for a period <br><small>query: `format`, `from`, `level`, `to`</small> | Accountant (general ledger), Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/ledger/accounts/{code}` | Change an account's names, status or the year it is retired from (authorised levels only) | Accountant (general ledger), Administrator |
+| `POST` | `/api/ledger/accounts/{code}/delete` | Delete an account nothing has been posted to and no source record implies | Accountant (general ledger), Administrator |
 | `GET` | `/api/ledger/periods` | Accounting periods and their status | Accountant (general ledger), Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/ledger/periods/{period}/close` | Close an accounting period | Treasury HQ |
 | `GET` | `/api/ledger/vouchers` | Manual journal vouchers | Accountant (general ledger), Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
@@ -812,6 +814,33 @@ Item Master, invoices and the supplier claims portal, commitment increases, vend
 | `POST` | `/api/year-end/mark` | Mark the payment orders completed in a year | Treasury HQ |
 | `POST` | `/api/year-end/purge` | Move a past year's finished invoices off line, keeping a summary | Treasury HQ |
 | `POST` | `/api/year-end/carry-forward` | Carry the balances of asset and liability accounts to the new year | Treasury HQ |
+
+## Accounting core
+
+Accounting calendar and adjustment period, chart maintenance and roll-up, regional batches, the daily close and daily trial balance, the balance of budget execution and fiscal years (GS 1.1, 1.2, 1.4).
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/accounting/calendar` | The accounting calendar of a year: its periods, the adjustment period and their status <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/accounting/calendar` | Confirm a year's calendar; the open-ended adjustment period is added | Treasury HQ |
+| `POST` | `/api/accounting/calendar/preview` | Check a calendar definition (month, quarter, week or user-defined periods) without saving it | Accountant (general ledger), Treasury HQ |
+| `GET` | `/api/accounting/days` | Days with entries and their close, with the TSA balance and the difference with the Central Bank <br><small>query: `from`, `to`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/accounting/days/close` | Close every open day up to a date (signed), with the balance on the Central Bank's statement | Treasury HQ |
+| `GET` | `/api/accounting/daily-trial-balance` | Daily trial balance of a day, with the cash control accounts added up to the TSA position <br><small>query: `date`, `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/accounting/budget-execution` | Monthly balance of budget execution by accounts, with the extra-balance accounts apart <br><small>query: `format`, `month`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/accounting/regional/batches` | Batches received from regional treasury systems <br><small>query: `governorate`, `status`</small> | Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/accounting/regional/batches` | Send a regional batch (JSON, or CSV in `csv`): every total, count and hash is checked | Regional Treasury, Treasury HQ |
+| `GET` | `/api/accounting/regional/batches/{id}` | A regional batch: control record, records, errors and the report at the end of posting | Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/accounting/regional/batches/{id}/exceptions` | Expenditure accounts whose running balance or commitments exceed the year-to-date warrants <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/accounting/regional/batches/{id}/post` | Post a valid batch to the central and local ledgers | Treasury HQ |
+| `GET` | `/api/accounting/regional/local-ledger` | The local ledger of a governorate (local budget accounts) <br><small>query: `format`, `from`, `governorate`, `to`</small> | Accountant (general ledger), Administrator, Auditor, Regional Treasury, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/accounting/regional/sample` | A SAMPLE regional batch, sealed with its control totals and hashes <br><small>query: `batchNo`, `date`, `governorate`</small> | Regional Treasury, Treasury HQ |
+| `GET` | `/api/accounting/years` | Fiscal years: open (two at a time), prepared, closed; adjustment periods; archives | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/accounting/years/{year}/prepare` | Prepare the accounts of a year: calendar confirmed, accounts retired from it | Treasury HQ |
+| `GET` | `/api/accounting/years/{year}/revenue-months` | Revenue collected and refunded by classification and month, recorded at the year-end close <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/accounting/years/{year}/opening-balances` | Opening balances carried forward to a year (the State Consolidated Fund among them) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/accounting/years/{year}/purge` | Summarise, archive and purge the detail entries of a locked year | Treasury HQ |
+| `POST` | `/api/accounting/years/{year}/restore` | Restore a purged year's detail entries from its archive | Treasury HQ |
 
 ## Cash management
 

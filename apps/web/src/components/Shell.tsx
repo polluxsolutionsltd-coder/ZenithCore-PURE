@@ -1,5 +1,6 @@
 import { payablesTabs } from "../pages/Payables";
 import { cashTabs } from "../pages/Cash";
+import { accountingTabs } from "../pages/Accounting";
 import React, { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { useI18n } from "../i18n";
@@ -36,6 +37,7 @@ function Notifications({ role }: { role: string }) {
     else if (String(n.key).startsWith("virement.")) window.location.hash = "/virements";
     else if (String(n.key).startsWith("budgetprep.") || String(n.key).startsWith("mtef.")) window.location.hash = "/budget-prep";
     else if (String(n.key).startsWith("ledger.")) window.location.hash = "/ledger";
+    else if (String(n.key).startsWith("regional.")) window.location.hash = "/accounting/regional";
     else if (String(n.key).startsWith("release.")) window.location.hash = "/releases";
     else if (String(n.key).startsWith("funds.") || String(n.key).startsWith("apportion.")) window.location.hash = "/budget";
     else if (String(n.key).startsWith("portal.") || (String(n.key).startsWith("hr.") && role === "EMPLOYEE")) window.location.hash = "/portal";
@@ -85,6 +87,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/statements", "nav.statements", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/gfs", "nav.gfs", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/ledger", "nav.ledger", ["ACCOUNTANT", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/accounting", "nav.accounting", accountingTabs(me.role).length > 0],
     ["/hr", "nav.hr", ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/releases", "nav.releases", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/budget", "nav.budget", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR", "SPENDING_UNIT"].includes(me.role)],
