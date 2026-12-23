@@ -148,6 +148,14 @@
    "description": "Supplier and citizen enquiries."
   },
   {
+   "name": "Service desk",
+   "description": "Incidents and service requests from SIFMIS users: knowledge base, priorities, routing to support groups, service levels, reminders and escalation (GS 1.6.1)."
+  },
+  {
+   "name": "Documents",
+   "description": "Scanned and uploaded supporting documents on the content server, with their metadata and search (GS 1.5.13)."
+  },
+  {
    "name": "Public",
    "description": "The public portal: no sign-in."
   },
@@ -313,6 +321,499 @@
        "example": {
         "mfaToken": "<from the first step>",
         "code": "123456"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/logout": {
+   "post": {
+    "operationId": "postAuthLogout",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Sign out: ends the session on the server; after a government sign-in, returns the provider's sign-out address",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/sso/start": {
+   "get": {
+    "operationId": "getAuthSsoStart",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Single sign-on: sends the browser to the government identity provider (OpenID Connect, PKCE)",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/auth/sso/callback": {
+   "get": {
+    "operationId": "getAuthSsoCallback",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Single sign-on: the provider's return; checks the ID token and opens a session",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/security/sessions": {
+   "get": {
+    "operationId": "getSecuritySessions",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Sessions: who is signed in, from which workstation and address, and how sessions ended",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "parameters": [
+     {
+      "name": "active",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/sessions/{sid}/end": {
+   "post": {
+    "operationId": "postSecuritySessionsBySidEnd",
+    "tags": [
+     "Security"
+    ],
+    "summary": "End a user's session",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "parameters": [
+     {
+      "name": "sid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/workstations": {
+   "get": {
+    "operationId": "getSecurityWorkstations",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Workstations, their failed sign-ins and whether they are disabled",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/workstations/{id}/unlock": {
+   "post": {
+    "operationId": "postSecurityWorkstationsByIdUnlock",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Enable a disabled workstation, with the reason",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "Checked with the user at the desk"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/trail": {
+   "get": {
+    "operationId": "getSecurityTrail",
+    "tags": [
+     "Audit"
+    ],
+    "summary": "The audit trail by date: every access, every change to data (before and after) or every business event",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
        }
       }
      }
@@ -40184,47 +40685,15 @@
     "tags": [
      "Administration"
     ],
-    "summary": "Client configuration (demonstration mode, sandbox link)",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
-    "x-who": [
-     "ACCOUNTANT",
-     "ADMIN",
-     "AUDITOR",
-     "BUDGET_DIRECTOR",
-     "DEBT_OFFICER",
-     "FIN_CONTROLLER",
-     "HELPDESK",
-     "HR_OFFICER",
-     "MINISTRY_APPROVER",
-     "PENSION_OFFICER",
-     "PROCUREMENT_OFFICER",
-     "REGIONAL_TREASURY",
-     "REVENUE_OFFICER",
-     "SPENDING_UNIT",
-     "STORES_OFFICER",
-     "SUPER_USER",
-     "TOP_MANAGEMENT",
-     "TREASURY_HQ"
-    ],
+    "summary": "Client configuration, read before sign-in: demonstration mode, sandbox link, single sign-on, inactivity time",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
     "responses": {
      "200": {
       "description": "Success (JSON)"
      },
      "400": {
       "description": "The request is not valid",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     },
-     "401": {
-      "description": "Not signed in, or the session has ended"
-     },
-     "403": {
-      "description": "Not allowed for this role, organisation or step",
       "content": {
        "application/json": {
         "schema": {
@@ -40245,8 +40714,12 @@
         }
        }
       }
+     },
+     "429": {
+      "description": "Too many requests from this address"
      }
-    }
+    },
+    "security": []
    }
   },
   "/api/payment-orders": {
@@ -47501,6 +47974,3093 @@
       "metricsToken": []
      }
     ]
+   }
+  },
+  "/api/security/role-matrix": {
+   "get": {
+    "operationId": "getSecurityRoleMatrix",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Role–permission matrix generated from the configuration, with what each role used",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/threshold-matrix": {
+   "get": {
+    "operationId": "getSecurityThresholdMatrix",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Approval threshold matrix from the rules in force on a date",
+    "description": "**Who may call it:** Administrator, Auditor, Budget Directorate, Financial Controller, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "FIN_CONTROLLER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/messaging/templates": {
+   "get": {
+    "operationId": "getMessagingTemplates",
+    "tags": [
+     "Administration"
+    ],
+    "summary": "E-mail and SMS templates by event, channel and language",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postMessagingTemplates",
+    "tags": [
+     "Administration"
+    ],
+    "summary": "Create or change a template",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "event": "doc.awaiting_visa",
+        "channel": "EMAIL",
+        "lang": "ar",
+        "subject": "طلب الدفع {ref}",
+        "body": "…",
+        "attachForm": "payment-request",
+        "active": true
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/messaging/templates/preview": {
+   "post": {
+    "operationId": "postMessagingTemplatesPreview",
+    "tags": [
+     "Administration"
+    ],
+    "summary": "Preview a template with sample values",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/me/contact": {
+   "get": {
+    "operationId": "getMeContact",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Your e-mail and mobile number for notifications, and the channels you receive",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postMeContact",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Change your notification addresses and channels",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "email": "rania.haddad@mof.gov.sy",
+        "mobile": "+963 944 000 000",
+        "notifyEmail": true,
+        "notifySms": false
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/me/calendar": {
+   "get": {
+    "operationId": "getMeCalendar",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Whether your calendar feed is active",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postMeCalendar",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Create or replace your private iCalendar feed address (shown once)",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/me/calendar/stop": {
+   "post": {
+    "operationId": "postMeCalendarStop",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Stop your calendar feed",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/calendar/{token}": {
+   "get": {
+    "operationId": "getPublicCalendarByToken",
+    "tags": [
+     "Public"
+    ],
+    "summary": "A user's private calendar feed (iCalendar), by its secret address",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/me/signing-key": {
+   "get": {
+    "operationId": "getMeSigningKey",
+    "tags": [
+     "Sign-in and session"
+    ],
+    "summary": "Your signing key, its X.509 certificate and earlier keys",
+    "description": "**Who may call it:** Any signed-in user.",
+    "x-who": "signed-in",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/users/{id}/signing-key/retire": {
+   "post": {
+    "operationId": "postSecurityUsersByIdSigningKeyRetire",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Rotate or revoke a user's signing key and certificate",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "reason": "ROTATION"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/certificates": {
+   "get": {
+    "operationId": "getSecurityCertificates",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Certificate register: signing, TLS, VPN, 802.1X and partner certificates with their expiry",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postSecurityCertificates",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Register a certificate from its PEM",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "kind": "TLS",
+        "owner": "MoF data centre",
+        "pem": "-----BEGIN CERTIFICATE-----…"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/certificates/{id}/retire": {
+   "post": {
+    "operationId": "postSecurityCertificatesByIdRetire",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Mark a certificate replaced or revoked",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/public/pki/ca.pem": {
+   "get": {
+    "operationId": "getPublicPkiCaPem",
+    "tags": [
+     "Public"
+    ],
+    "summary": "The certification authority's certificate",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/public/pki/crl.pem": {
+   "get": {
+    "operationId": "getPublicPkiCrlPem",
+    "tags": [
+     "Public"
+    ],
+    "summary": "The certificate revocation list",
+    "description": "**Who may call it:** Anyone (no sign-in).",
+    "x-who": "public",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many requests from this address"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/edm/documents": {
+   "get": {
+    "operationId": "getEdmDocuments",
+    "tags": [
+     "Documents"
+    ],
+    "summary": "Search documents by text, type, year, month, ministry, transaction or tag",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postEdmDocuments",
+    "tags": [
+     "Documents"
+    ],
+    "summary": "Upload a document to the content server with its metadata",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "filename": "invoice-1234.pdf",
+        "mime": "application/pdf",
+        "contentBase64": "JVBERi0…",
+        "title": "Invoice 1234",
+        "docType": "INVOICE",
+        "docDate": "2026-12-01",
+        "entity": "document",
+        "entityRef": "PR-2026-000123",
+        "tags": [
+         "medicines"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/edm/documents/{id}/content": {
+   "get": {
+    "operationId": "getEdmDocumentsByIdContent",
+    "tags": [
+     "Documents"
+    ],
+    "summary": "The file, checked against its hash",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "download",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/edm/meta": {
+   "get": {
+    "operationId": "getEdmMeta",
+    "tags": [
+     "Documents"
+    ],
+    "summary": "Document types and the transactions documents attach to",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/kb": {
+   "get": {
+    "operationId": "getServicedeskKb",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Knowledge-base articles, best matches first",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postServicedeskKb",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Add a knowledge-base article (three languages)",
+    "description": "**Who may call it:** Administrator, Help desk.",
+    "x-who": [
+     "ADMIN",
+     "HELPDESK"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/kb/{id}": {
+   "post": {
+    "operationId": "postServicedeskKbById",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Change a knowledge-base article",
+    "description": "**Who may call it:** Administrator, Help desk.",
+    "x-who": [
+     "ADMIN",
+     "HELPDESK"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/kb/{id}/feedback": {
+   "post": {
+    "operationId": "postServicedeskKbByIdFeedback",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Record that an article was read, helpful or answered the question",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/tickets": {
+   "get": {
+    "operationId": "getServicedeskTickets",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Tickets: yours, your support queue or all",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postServicedeskTickets",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Log an incident or request; priority, group and due times are set from the rules",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "kind": "INCIDENT",
+        "module": "documents",
+        "category": "printing",
+        "impact": "MEDIUM",
+        "urgency": "HIGH",
+        "subject": "Cannot print the payment order",
+        "description": "The PDF opens empty since this morning."
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/tickets/{id}": {
+   "get": {
+    "operationId": "getServicedeskTicketsById",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "A ticket with its history",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/tickets/{id}/act": {
+   "post": {
+    "operationId": "postServicedeskTicketsByIdAct",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Assign, start, wait, resolve, close, reopen, transfer or add a note",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "action": "resolve",
+        "note": "Printer driver updated"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/dashboard": {
+   "get": {
+    "operationId": "getServicedeskDashboard",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Service levels: targets, results, late tickets, knowledge-base deflection",
+    "description": "**Who may call it:** Administrator, Auditor, Help desk, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "HELPDESK",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/servicedesk/sweep": {
+   "post": {
+    "operationId": "postServicedeskSweep",
+    "tags": [
+     "Service desk"
+    ],
+    "summary": "Run the reminders and escalations now (they also run every few minutes)",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/fiscal/code-maps": {
+   "get": {
+    "operationId": "getFiscalCodeMaps",
+    "tags": [
+     "Fiscal reporting"
+    ],
+    "summary": "Code maps of a year: how last year's codes became this year's, by segment",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "REVENUE_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postFiscalCodeMaps",
+    "tags": [
+     "Fiscal reporting"
+    ],
+    "summary": "Record a renamed, split, merged or excluded code",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Budget Directorate, Revenue officer (cashier).",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "BUDGET_DIRECTOR",
+     "REVENUE_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "segment": "ECONOMIC",
+        "year": 2026,
+        "previousCode": "2221",
+        "code": "2225",
+        "kind": "SPLIT",
+        "share": 0.4
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/fiscal/code-maps/{id}/delete": {
+   "post": {
+    "operationId": "postFiscalCodeMapsByIdDelete",
+    "tags": [
+     "Fiscal reporting"
+    ],
+    "summary": "Remove a code map",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Budget Directorate, Revenue officer (cashier).",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "BUDGET_DIRECTOR",
+     "REVENUE_OFFICER"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/fiscal/restatement": {
+   "get": {
+    "operationId": "getFiscalRestatement",
+    "tags": [
+     "Fiscal reporting"
+    ],
+    "summary": "Year against the previous year restated in this year's codes, by segment, in pounds or another currency",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "REVENUE_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reference": {
+   "get": {
+    "operationId": "getV1Reference",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "Reference datasets available to partner systems (scope reference.read)",
+    "description": "**Who may call it:** Interface client with an API key.",
+    "x-who": "api-key",
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiKey": []
+     }
+    ]
+   }
+  },
+  "/api/v1/reference/{dataset}": {
+   "get": {
+    "operationId": "getV1ReferenceByDataset",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "One reference dataset with its version (ETag; If-None-Match answers 304)",
+    "description": "**Who may call it:** Interface client with an API key.",
+    "x-who": "api-key",
+    "parameters": [
+     {
+      "name": "dataset",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiKey": []
+     }
+    ]
+   }
+  },
+  "/api/integration/webhooks": {
+   "get": {
+    "operationId": "getIntegrationWebhooks",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "Webhook subscriptions and their deliveries",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postIntegrationWebhooks",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "Subscribe a partner to events; the signing secret is shown once",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "clientId": "EGP",
+        "url": "https://egp.gov.sy/hooks/sifmis",
+        "events": [
+         "reference.changed"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/integration/webhooks/{id}/stop": {
+   "post": {
+    "operationId": "postIntegrationWebhooksByIdStop",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "Stop a subscription",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/integration/webhooks/run": {
+   "post": {
+    "operationId": "postIntegrationWebhooksRun",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "Announce reference-data changes and deliver due webhooks now",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/integration/interfaces": {
+   "get": {
+    "operationId": "getIntegrationInterfaces",
+    "tags": [
+     "Integration"
+    ],
+    "summary": "The interface catalogue (RFP Section 2.17) with each interface's status",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/masking": {
+   "get": {
+    "operationId": "getSecurityMasking",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Masking of personal data in this database: the runs recorded and a check of its state",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/security/access-reviews": {
+   "get": {
+    "operationId": "getSecurityAccessReviews",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Signed access reviews of the backups and user accounts, and when the next is due",
+    "description": "**Who may call it:** Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR",
+     "SUPER_USER",
+     "TOP_MANAGEMENT"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postSecurityAccessReviews",
+    "tags": [
+     "Security"
+    ],
+    "summary": "Sign an access review",
+    "description": "**Who may call it:** Administrator, Auditor.",
+    "x-who": [
+     "ADMIN",
+     "AUDITOR"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       },
+       "example": {
+        "scope": "BACKUP",
+        "period": "2026-Q4",
+        "accounts": [
+         {
+          "account": "backup-operator",
+          "access": "storage read/write",
+          "decision": "KEEP"
+         }
+        ]
+       }
+      }
+     }
+    }
    }
   },
   "/api/indicators": {

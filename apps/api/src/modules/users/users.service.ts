@@ -8,6 +8,7 @@ import { checkPasswordAsync, hashPassword, signToken } from "../../lib/security.
 import { audit } from "../audit/audit.service.js";
 import { profile } from "../auth/auth.service.js";
 import { afterPassword, failAttempt } from "../security/security.service.js";
+import { ClientInfo, checkWorkstation, workstationFailed } from "../security/sessions.service.js";
 
 /** Which organisation kinds each role may belong to. */
 export const ROLE_ORG: Record<string, string[]> = {
@@ -29,8 +30,9 @@ export function passwordAcceptable(pw: string, username: string) {
 }
 
 /** Sign-in with lock-out after repeated failures (the lock and every attempt are audited). */
-export async function login(username: string, password: string) {
+export async function login(username: string, password: string, info?: ClientInfo) {
   const name = String(username ?? "").trim().toLowerCase();
+  if (info) await checkWorkstation(info);
   const u = (await db().query("SELECT * FROM users WHERE username = $1 AND active", [name])).rows[0];
   if (u?.locked_until && new Date(u.locked_until) > new Date()) {
     await tx(c => audit(c, { actor: name, action: "auth.login_locked", entity: "user", entityId: u.id }));
@@ -38,13 +40,16 @@ export async function login(username: string, password: string) {
   }
   if (!u || !(await checkPasswordAsync(String(password ?? ""), u.password_hash))) {
     await tx(async c => {
-      if (u) await failAttempt(c, u, "auth.login_failed");
-      else await audit(c, { actor: name || "?", action: "auth.login_failed", entity: "user", entityId: name || "?" });
+      if (u) await failAttempt(c, u, "auth.login_failed", info);
+      else {
+        await audit(c, { actor: name || "?", action: "auth.login_failed", entity: "user", entityId: name || "?", data: info ? { workstation: info.workstation, ip: info.ip } : undefined });
+        if (info) await workstationFailed(c, info, name);
+      }
     });
     throw unauthorized("auth.invalid_credentials");
   }
   // password accepted: a second step if the user has two-step sign-in, otherwise the session starts
-  return afterPassword(u);
+  return afterPassword(u, info);
 }
 
 export async function listUsers() {

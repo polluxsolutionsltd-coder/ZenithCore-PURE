@@ -38,7 +38,8 @@ export function sourceFacts() {
   return out;
 }
 
-const SIGNED_IN = [/^GET \/api\/me/, /^POST \/api\/me\//, /^GET \/api\/notifications$/, /^POST \/api\/notifications\/:id\/read$/];
+// signing out is for every signed-in account (and probing it would end the probe's own sessions)
+const SIGNED_IN = [/^GET \/api\/me/, /^POST \/api\/me\//, /^GET \/api\/notifications$/, /^POST \/api\/notifications\/:id\/read$/, /^POST \/api\/auth\/logout$/];
 const FILL: Record<string, string> = { id: "999999", gid: "999999", mid: "999999", vid: "999999", no: "E-999999", code: "999999", period: "2099-12", year: "2099", kind: "suppliers", form: "payment-request", action: "approve" };
 
 export async function probeFacts(): Promise<Facts> {
@@ -55,7 +56,7 @@ export async function probeFacts(): Promise<Facts> {
       const key = `${r.method} ${r.path}`;
       const s = src[key] ?? { query: [], csv: false };
       let who: Facts[string]["who"];
-      if (key === "POST /api/v1/moad/personnel") who = "api-key";
+      if (key === "POST /api/v1/moad/personnel" || key.startsWith("GET /api/v1/reference")) who = "api-key";
       else if (key === "GET /api/metrics") who = "metrics-token";
       else if (!r.auth) who = "public";
       else if (SIGNED_IN.some(x => x.test(key))) who = "signed-in";

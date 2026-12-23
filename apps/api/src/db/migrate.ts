@@ -17,6 +17,8 @@ export async function migrate(opts: { reset?: boolean; quiet?: boolean } = {}) {
     await pool.simpleQuery(`BEGIN;\n${sql}\nINSERT INTO schema_migrations (name) VALUES ('${f}');\nCOMMIT;`);
     if (!opts.quiet) console.log(`applied ${f}`);
   }
+  // every business table records its changes with before and after values (GS 1.5.10), later tables included
+  await pool.query("SELECT zc_capture_all()");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

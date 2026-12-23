@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { get, session } from "./api";
+import { get, post, session } from "./api";
 import { I18nProvider } from "./i18n";
 import { Shell, Me } from "./components/Shell";
 import { Loading } from "./components/common";
@@ -35,6 +35,7 @@ import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
 import { EnrolMfa, SecurityPage } from "./pages/Security";
+import { EdmPage, ServiceDeskPage, SystemPage } from "./pages/System";
 import { PortalPage } from "./pages/Portal";
 import { purgeOffline, registerServiceWorker, setOfflineUser, syncOutbox } from "./offline";
 
@@ -49,10 +50,22 @@ function useRoute() {
   return route;
 }
 
+/** Returning from the government sign-in: the session token arrives in the address fragment (GS 1.5.3). */
+function takeSsoReturn(): string | null {
+  const h = window.location.hash;
+  const m = /^#sso=([^&]+)(&enrol=1)?$/.exec(h), e = /^#sso_error=([a-z_.]+)$/.exec(h);
+  if (!m && !e) return null;
+  history.replaceState(null, "", window.location.pathname + "#/inbox");
+  if (m) { session.token = decodeURIComponent(m[1]); session.mustChange = false; session.mustEnroll = !!m[2]; return null; }
+  return e![1];
+}
+const ssoNotice = takeSsoReturn();
+
 function App() {
   const route = useRoute();
   const [me, setMe] = useState<Me | null>(null);
   const [checking, setChecking] = useState(true);
+  const [notice, setNotice] = useState<string | null>(ssoNotice);
 
   const loadMe = () => {
     if (!session.token) { setMe(null); setChecking(false); return; }
@@ -66,18 +79,44 @@ function App() {
   };
   useEffect(() => {
     loadMe();
-    const out = () => setMe(null);
+    const out = (e: Event) => {
+      const code = (e as CustomEvent).detail;
+      if (code === "auth.session_idle" || code === "auth.session_ended") setNotice(code);
+      setMe(null);
+    };
     window.addEventListener("zc:logout", out);
     return () => window.removeEventListener("zc:logout", out);
   }, []);
 
+  // automatic sign-out after the inactivity time set by the Ministry (SECURITY.idleMinutes); the server enforces it too
+  useEffect(() => {
+    if (!me) return;
+    let last = Date.now(), limit = 0;
+    get("/api/config").then(c => { limit = (c?.idleMinutes ?? 0) * 60_000; }).catch(() => undefined);
+    const seen = () => { last = Date.now(); };
+    const evs = ["pointerdown", "keydown", "wheel", "touchstart"];
+    evs.forEach(e => window.addEventListener(e, seen, { passive: true }));
+    const timer = setInterval(() => {
+      if (limit > 0 && Date.now() - last > limit) {
+        post("/api/auth/logout").catch(() => undefined);
+        purgeOffline(); session.token = null; setNotice("auth.session_idle"); setMe(null);
+      }
+    }, 20_000);
+    return () => { evs.forEach(e => window.removeEventListener(e, seen)); clearInterval(timer); };
+  }, [me]);
+
   if (route.split("?")[0] === "/public") return <PublicPortal />;
   if (checking) return <Loading />;
-  if (!me) return <Login onLogin={loadMe} />;
+  if (!me) return <Login onLogin={() => { setNotice(null); loadMe(); }} notice={notice} />;
   if (session.mustEnroll) return <Shell me={me} route={route} onLogout={() => { session.mustEnroll = false; session.token = null; setMe(null); }}><EnrolMfa onDone={() => { session.mustEnroll = false; loadMe(); window.location.hash = "/inbox"; }} /></Shell>;
   if (session.mustChange) return <Shell me={me} route={route} onLogout={() => { session.mustChange = false; session.token = null; setMe(null); }}><ChangePassword onDone={() => { session.mustChange = false; loadMe(); }} /></Shell>;
 
-  const logout = () => { purgeOffline(); session.token = null; session.mustChange = false; session.mustEnroll = false; setMe(null); window.location.hash = "/inbox"; };
+  const logout = async () => {
+    // the session ends on the server too; after a government sign-in, the provider's session ends as well (single logout)
+    const r = await post("/api/auth/logout").catch(() => null);
+    purgeOffline(); session.token = null; session.mustChange = false; session.mustEnroll = false; setMe(null); window.location.hash = "/inbox";
+    if (r?.ssoLogout) window.location.href = r.ssoLogout;
+  };
   const docMatch = /^\/documents\/(\d+)$/.exec(route);
   const subMatch = /^\/budget-prep\/(\d+)$/.exec(route);
   const mtefMatch = /^\/budget-prep\/mtef\/(\d+)$/.exec(route);
@@ -91,6 +130,7 @@ function App() {
   const cashMatch = /^\/cash(?:\/([a-z]+))?$/.exec(route);
   const accMatch = /^\/accounting(?:\/([a-z]+))?$/.exec(route);
   const fiscalMatch = /^\/fiscal(?:\/([a-z]+))?$/.exec(route);
+  const sysMatch = /^\/system(?:\/([a-z]+))?$/.exec(route);
   let page: React.ReactNode;
   if ((route === "/inbox" || route === "/portal") && me.role === "EMPLOYEE") page = <PortalPage me={me} />;
   else if (me.role === "SUPPLIER") page = <SupplierPortalPage />; // the claims portal is all a supplier's account reaches
@@ -139,6 +179,9 @@ function App() {
   else if (gfsMatch) page = <GfsPage role={me.role} tab={(gfsMatch[1] as any) ?? undefined} />;
   else if (route === "/data-load") page = <DataLoadPage />;
   else if (route === "/security") page = <SecurityPage role={me.role} />;
+  else if (sysMatch) page = <SystemPage key={route} role={me.role} tab={sysMatch[1]} />;
+  else if (route === "/servicedesk") page = <ServiceDeskPage role={me.role} />;
+  else if (route === "/edm") page = <EdmPage canAdd={me.role !== "AUDITOR" && !me.real_role} />;
   else if (route === "/help") page = <HelpPage role={me.role} />;
   else if (route === "/migration") page = <MigrationPage role={me.role} />;
   else if (route === "/rules") page = <RulesPage canEdit={me.role === "ADMIN"} />;

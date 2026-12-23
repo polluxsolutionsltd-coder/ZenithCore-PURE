@@ -14,8 +14,8 @@ COPY . .
 ARG GIT_SHA=dev
 ENV GIT_SHA=$GIT_SHA
 RUN npm run build:web \
- && mkdir -p /app/backups \
- && chown -R node:node /app/backups
+ && mkdir -p /app/backups /app/content-store \
+ && chown -R node:node /app/backups /app/content-store
 
 # Never run as root
 USER node

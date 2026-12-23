@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { Pool, PoolClient, QueryResult } from "../lib/pg/pool.js";
+import { currentContext } from "../lib/context.js";
 
 export type Db = Pick<PoolClient, "query">;
 
@@ -23,10 +24,21 @@ export const DB_DRIVER = (process.env.DB_DRIVER ?? "builtin").toLowerCase();
 
 let pool: DbPool | null = null;
 
+const WRITE = /^\s*(INSERT|UPDATE|DELETE)\b/i;
+const ctxJson = () => { const w = currentContext()?.who; return w ? JSON.stringify(w) : null; };
+
 export function db(): DbPool {
   if (!pool) {
     const max = Number(process.env.DB_POOL_MAX ?? 10);
-    pool = DB_DRIVER === "pg" ? nodePostgres(max) : new Pool({ connectionString: DATABASE_URL, max });
+    const raw: DbPool = DB_DRIVER === "pg" ? nodePostgres(max) : new Pool({ connectionString: DATABASE_URL, max });
+    // a single write made during a request runs in a small transaction that carries who made it, so the
+    // change trail records the user, workstation, address and function (GS 1.5.10)
+    pool = {
+      query: (text: string, values?: any[]) => (WRITE.test(text) && ctxJson()) ? tx(c => c.query(text, values)) as any : raw.query(text, values),
+      simpleQuery: text => raw.simpleQuery(text),
+      connect: () => raw.connect(),
+      end: () => raw.end(),
+    };
   }
   return pool;
 }
@@ -60,6 +72,8 @@ export async function tx<T>(fn: (c: Db) => Promise<T>): Promise<T> {
   (c as any).beforeCommit = (h: () => Promise<void>) => hooks.push(h);
   try {
     await c.query("BEGIN");
+    const who = ctxJson();
+    if (who) await c.query("SELECT set_config('zc.ctx', $1, true)", [who]);
     const r = await fn(c);
     for (const h of hooks) await h();
     await c.query("COMMIT");

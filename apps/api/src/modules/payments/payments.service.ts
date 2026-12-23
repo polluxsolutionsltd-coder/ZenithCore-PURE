@@ -8,6 +8,7 @@
  * A rejected or returned order can be reissued (new order, same document,
  * corrected beneficiary); the old order is kept for the audit trail.
  */
+import { publish } from "../integration/reference.service.js";
 import crypto from "node:crypto";
 import { Db, db, tx } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
@@ -106,6 +107,8 @@ export async function sendPaymentOrder(u: AuthUser, id: number, correlationId: s
       await c.query("UPDATE payment_orders SET status = 'SETTLED', cbs_status = 'ACSC', cbs_reason = NULL, settled_at = COALESCE($2::timestamptz, now()), paid_at = COALESCE($2::timestamptz, now()) WHERE id = $1", [id, final.settledAt]);
       await postSettlement(c, po.ref, id);
       await audit(c, { actor: "system", action: "payment_order.settled", entity: "payment_order", entityId: id, data: { ref: po.ref, endToEndId: e2e, attempts } });
+      // other systems subscribed to settlements are told (GS 1.5.5)
+      await publish(c, "payment.settled", { ref: po.ref, endToEndId: e2e, settledAt: final.settledAt ?? new Date().toISOString() });
       await notify(c, { orgId: (await spendingUnit(c, po.document_id)), role: "SPENDING_UNIT", key: "po.settled", params: { ref: po.ref }, documentId: po.document_id });
     } else {
       await c.query("UPDATE payment_orders SET status = 'REJECTED', cbs_status = 'RJCT', cbs_reason = $2 WHERE id = $1", [id, final.reason]);

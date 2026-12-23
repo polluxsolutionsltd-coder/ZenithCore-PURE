@@ -109,6 +109,14 @@ const plan = [
   ["treasury.hq", "ar", ["/cash/plans", "/cash/forecast", "/cash/revenue", "/cash/reports", "/cash/rollover"]],
   ["min.health", "fr", ["/cash/plans", ["/cash/plans", async function planForm() { await page.getByTestId("plan-0203-01-2121").getByRole("button").click(); await page.waitForSelector("[data-testid=plan-form]"); }], "/cash/forecast"]],
   ["rto.damascus", "en", ["/cash/revenue", "/cash/reports"]],
+  // stage 9: system-wide requirements (GS 1.5.x, 1.6.1, IN 1.1.16)
+  ["admin", "en", ["/system/sessions", "/system/trail", "/system/roles", "/system/thresholds", "/system/pki", "/system/messages", "/system/interfaces", "/system/masking"]],
+  ["admin", "ar", ["/system/sessions", "/system/trail", "/system/roles", "/system/pki", "/system/messages", "/system/interfaces"]],
+  ["auditor.cofc", "fr", ["/system/thresholds", "/system/masking", "/edm"]],
+  ["su.health", "ar", [["/servicedesk", async function newTicket() { await page.getByRole("tab").first().click(); await page.getByTestId("sd-subject").fill("الطباعة"); await page.getByTestId("sd-description").fill("لا تعمل الطباعة منذ الصباح على جهاز القسم"); await page.getByTestId("sd-next").click(); await page.waitForSelector("[data-testid=sd-log]"); }], "/edm", "/security"]],
+  ["helpdesk.mof", "en", [["/servicedesk", async function queue() { await page.getByRole("tab", { name: "Service levels" }).click(); await page.waitForSelector("table"); }], "/security"]],
+  ["budget.mof", "fr", ["/fiscal/restatement"]],
+  ["budget.mof", "ar", ["/fiscal/restatement"]],
   // stage 8: fiscal reporting (FP 7)
   ["treasury.hq", "en", ["/fiscal/daily", "/fiscal/monthly", "/fiscal/vendors", "/fiscal/analytics", "/fiscal/settings"]],
   ["treasury.hq", "ar", [["/fiscal/monthly", async function sgfo() { await page.getByTestId("fr-report").selectOption("sgfo"); await page.getByTestId("fr-run").click(); await page.waitForSelector("[data-testid=fr-view][data-report=sgfo]"); }]]],

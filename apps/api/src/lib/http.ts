@@ -14,6 +14,8 @@ export const notFound = (code = "not_found") => new AppError(404, code);
 export const conflict = (code: string, details?: any) => new AppError(409, code, code, details);
 
 export interface AuthUser {
+  /** the session the token belongs to (GS 1.5.10) */
+  sid?: string;
   id: number;
   username: string;
   role: string;

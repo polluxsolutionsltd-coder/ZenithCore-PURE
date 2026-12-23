@@ -20,7 +20,7 @@ export function userFromToken(header?: string): AuthUser | undefined {
   if (!header?.startsWith("Bearer ")) return undefined;
   const p = verifyToken(header.slice(7));
   if (!p || p.mfa || typeof p.sub !== "number") return undefined; // a pending second-step token is not a session
-  return { id: p.sub, username: p.username, role: p.role, orgId: p.org, name: p.name, iat: typeof p.ims === "number" ? p.ims : (p.iat ?? 0) * 1000, enroll: p.enroll === true || undefined };
+  return { id: p.sub, sid: typeof p.sid === "string" ? p.sid : undefined, username: p.username, role: p.role, orgId: p.org, name: p.name, iat: typeof p.ims === "number" ? p.ims : (p.iat ?? 0) * 1000, enroll: p.enroll === true || undefined };
 }
 
 export async function profile(id: number) {

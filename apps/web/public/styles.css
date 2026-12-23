@@ -166,6 +166,9 @@ tr.total td { font-weight: 700; background: var(--sunk); }
 .bar-cell { display: inline-block; width: 60px; height: 8px; border-radius: 4px; background: var(--sunk); margin-inline-end: 8px; vertical-align: middle; overflow: hidden; }
 .bar-cell span { display: block; height: 100%; background: var(--accent); }
 .portal-link { text-align: center; margin: 12px 0 0; }
+.login-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--muted); font-size: 13px; }
+.login-or::before, .login-or::after { content: ""; flex: 1; border-top: 1px solid var(--line, #ccd); }
+.login form a.btn[data-testid="sso"] { display: block; text-align: center; }
 .receipt { max-width: 640px; }
 .receipt-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--accent); padding-bottom: 10px; margin-bottom: 10px; }
 @media print {

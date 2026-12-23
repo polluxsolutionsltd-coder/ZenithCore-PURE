@@ -1,3 +1,4 @@
+import { systemTabs } from "../pages/System";
 import { payablesTabs } from "../pages/Payables";
 import { cashTabs } from "../pages/Cash";
 import { accountingTabs } from "../pages/Accounting";
@@ -105,6 +106,9 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/debt", "nav.debt", ["DEBT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ACCOUNTANT", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/pensions", "nav.pensions", ["PENSION_OFFICER", "HR_OFFICER", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/helpdesk", "nav.helpdesk", ["HELPDESK", "ADMIN", "AUDITOR"].includes(me.role)],
+    ["/servicedesk", "nav.servicedesk", !["EMPLOYEE", "SUPPLIER"].includes(me.role)],
+    ["/edm", "nav.edm", ["ADMIN", "AUDITOR", "TREASURY_HQ", "BUDGET_DIRECTOR", "ACCOUNTANT", "TOP_MANAGEMENT", "MINISTRY_APPROVER", "SPENDING_UNIT", "FIN_CONTROLLER", "REGIONAL_TREASURY", "PROCUREMENT_OFFICER", "REVENUE_OFFICER", "STORES_OFFICER", "HR_OFFICER", "DEBT_OFFICER"].includes(me.real_role ?? me.role) || me.role === "AUDITOR"],
+    ["/system", "nav.system", systemTabs(me.role).length > 0],
     ["/reports", "nav.reports", !["HELPDESK", "REVENUE_OFFICER", "HR_OFFICER", "PENSION_OFFICER", "DEBT_OFFICER", "EMPLOYEE", "SUPPLIER"].includes(me.role)],
     ["/portal", "nav.portal", me.role === "EMPLOYEE"],
     ["/supplier", "nav.supplier_portal", me.role === "SUPPLIER"],

@@ -18,8 +18,19 @@ export const session: { token: string | null; mustChange: boolean; mustEnroll: b
 /** Offline support plugs in here (offline.ts): an encrypted copy of some reads, used when the network is down. */
 export const readCache: { save?: (path: string, data: any) => void; load?: (path: string) => Promise<any | undefined>; online?: () => void } = {};
 
+/** This browser's workstation identifier, sent with every request for the access trail and the workstation lock (GS 1.5.10). */
+export function workstationId() {
+  try {
+    let d = localStorage.getItem("zc.device");
+    if (!d || !/^[A-Za-z0-9_-]{8,80}$/.test(d)) { d = (crypto.randomUUID?.() ?? String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9]/g, ""); localStorage.setItem("zc.device", d); }
+    return d;
+  } catch { return ""; }
+}
+
 export async function api<T = any>(method: string, path: string, body?: any, extra: Record<string, string> = {}): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json", ...extra };
+  const ws = workstationId();
+  if (ws) headers["x-workstation-id"] = ws;
   if (session.token) headers.authorization = `Bearer ${session.token}`;
   let r: Response;
   try { r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
@@ -33,7 +44,7 @@ export async function api<T = any>(method: string, path: string, body?: any, ext
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
   if (!r.ok) {
-    if (r.status === 401) { session.token = null; window.dispatchEvent(new Event("zc:logout")); }
+    if (r.status === 401) { session.token = null; window.dispatchEvent(new CustomEvent("zc:logout", { detail: data?.error })); }
     throw new ApiError(r.status, data?.error ?? "error.generic", data?.details, r.headers.get("x-correlation-id") ?? undefined);
   }
   if (method === "GET") readCache.save?.(path, data);

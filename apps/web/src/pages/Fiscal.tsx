@@ -32,7 +32,7 @@ export function FiscalPage({ role, tab: initial }: { role: string; tab?: string 
   const allowed = useAsync(() => get<string[]>("/api/fiscal/reports"), []);
   const ds = useAsync(() => get<any[]>("/api/analytics"), []);
   if (!allowed.data || !ds.data) return <section className="view"><h1>{t("fr.title")}</h1><Loading /></section>;
-  const tabs = [...Object.keys(GROUPS).filter(g => GROUPS[g].some(r => allowed.data!.includes(r))), ...(ds.data.length ? ["analytics"] : []), ...(["TREASURY_HQ", "REVENUE_OFFICER", "BUDGET_DIRECTOR", "ADMIN"].includes(role) ? ["settings"] : [])];
+  const tabs = [...Object.keys(GROUPS).filter(g => GROUPS[g].some(r => allowed.data!.includes(r))), ...(ds.data.length ? ["analytics"] : []), ...(["TREASURY_HQ", "REVENUE_OFFICER", "BUDGET_DIRECTOR", "ACCOUNTANT", "ADMIN", "AUDITOR"].includes(role) ? ["restatement"] : []), ...(["TREASURY_HQ", "REVENUE_OFFICER", "BUDGET_DIRECTOR", "ADMIN"].includes(role) ? ["settings"] : [])];
   const tab = initial && tabs.includes(initial) ? initial : tabs[0];
   return (
     <section className="view">
@@ -43,6 +43,7 @@ export function FiscalPage({ role, tab: initial }: { role: string; tab?: string 
       </div>
       {GROUPS[tab] && <Reports key={tab} reports={GROUPS[tab].filter(r => allowed.data!.includes(r))} role={role} />}
       {tab === "analytics" && <Analytics datasets={ds.data} />}
+      {tab === "restatement" && <Restatement canEdit={["BUDGET_DIRECTOR", "ACCOUNTANT", "ADMIN", "REVENUE_OFFICER"].includes(role)} />}
       {tab === "settings" && <Settings role={role} />}
     </section>
   );
@@ -250,6 +251,62 @@ function Settings({ role }: { role: string }) {
       </div>
       {msg && <div className="note ok" role="status">{msg}</div>}
       <ErrorNote error={error} />
+    </div>
+  );
+}
+
+/* ---------------- prior-year restatement through the code maps (GS 1.5.8) ---------------- */
+
+function Restatement({ canEdit }: { canEdit: boolean }) {
+  const { t, money, num } = useI18n();
+  const SEG = ["ECONOMIC", "FUNCTIONAL", "PROGRAMME", "FUND", "ORG", "REVENUE", "ACCOUNT"];
+  const [p, setP] = useState({ segment: "ECONOMIC", year: String(Y), month: String(M), currency: "SYP" });
+  const qs = new URLSearchParams(p).toString();
+  const r = useAsync(() => get<any>(`/api/fiscal/restatement?${qs}`), [qs]);
+  const maps = useAsync(() => get<any[]>(`/api/fiscal/code-maps?segment=${p.segment}&year=${p.year}`), [p.segment, p.year]);
+  const [f, setF] = useState({ previousCode: "", code: "", kind: "RENAMED", share: "1", note: "" });
+  const [err, setErr] = useState<any>(null);
+  const set = (k: string, v: string) => setP({ ...p, [k]: v });
+  const fmt = (n: number) => (p.currency === "SYP" ? money(n) : `${num(n, 2)} ${p.currency}`);
+  return (
+    <div className="stack">
+      <div className="panel stack">
+        <p className="small muted">{t("cm.help")}</p>
+        <div className="row-end ctrl">
+          <Field label={t("cm.segment")}><select value={p.segment} onChange={e => set("segment", e.target.value)} data-testid="cm-segment">{SEG.map(k => <option key={k} value={k}>{t(`cm.seg_${k}`)}</option>)}</select></Field>
+          <Field label={t("fr.p_year")}><select value={p.year} onChange={e => set("year", e.target.value)}>{[Y - 1, Y].map(y => <option key={y} value={y}>{y}</option>)}</select></Field>
+          <Field label={t("cm.to_month")}><select value={p.month} onChange={e => set("month", e.target.value)}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></Field>
+          <Field label={t("cm.currency")}><select value={p.currency} onChange={e => set("currency", e.target.value)}>{["SYP", "USD", "EUR"].map(k => <option key={k} value={k}>{k}</option>)}</select></Field>
+          <ExportMenu path={`/api/fiscal/restatement?${qs}`} name={`restatement-${p.segment}`} title={t("cm.title")} />
+        </div>
+        <ErrorNote error={r.error} />
+        {!r.data ? <Loading /> : <>
+          <div className="tbl" tabIndex={0} role="region" aria-label={t("cm.title")}><table>
+            <thead><tr><th>{t("cm.code")}</th><th>{t("cm.from_codes")}</th><th className="num">{String(r.data.year)}</th><th className="num">{t("cm.restated", { y: String(r.data.previousYear) })}</th><th className="num">{t("cm.change")}</th><th className="num">%</th></tr></thead>
+            <tbody>{r.data.rows.map((x: any) => <tr key={x.code}><td dir="ltr">{x.code}</td><td dir="ltr" className="small">{x.from_codes ?? ""}</td><td className="num">{fmt(x.current)}</td><td className="num">{fmt(x.previous_restated)}</td><td className="num">{fmt(x.change)}</td><td className="num">{x.change_pct ?? "—"}</td></tr>)}
+              <tr className="total"><td colSpan={2}>{t("cm.total")}</td><td className="num">{fmt(r.data.totals.current)}</td><td className="num">{fmt(r.data.totals.previous_restated)}</td><td className="num">{fmt(r.data.totals.current - r.data.totals.previous_restated)}</td><td /></tr></tbody>
+          </table></div>
+          {r.data.excluded.length > 0 && <p className="small">{t("cm.excluded")}: {r.data.excluded.map((x: any) => `${x.previous_code} (${fmt(x.amount)})`).join(", ")}</p>}
+          {p.currency !== "SYP" && <p className="small muted">{t("cm.rates", { a: String(r.data.year), ra: r.data.rates[r.data.year], b: String(r.data.previousYear), rb: r.data.rates[r.data.previousYear] })}</p>}
+        </>}
+      </div>
+      <div className="panel stack">
+        <h2>{t("cm.maps", { y: p.year })}</h2>
+        {maps.data && <div className="tbl" tabIndex={0} role="region" aria-label={t("cm.maps", { y: p.year })}><table>
+          <thead><tr><th>{t("cm.previous")}</th><th>{t("cm.kind")}</th><th>{t("cm.code")}</th><th>{t("cm.share")}</th><th>{t("cm.note")}</th><th /></tr></thead>
+          <tbody>{maps.data.map((m: any) => <tr key={m.id}><td dir="ltr">{m.previous_code}</td><td>{t(`cm.kind_${m.kind}`)}</td><td dir="ltr">{m.code ?? "—"}</td><td>{Math.round(m.share * 100)}%</td><td className="small">{m.note}</td>
+            <td>{canEdit && <button className="btn" onClick={() => post(`/api/fiscal/code-maps/${m.id}/delete`).then(() => { maps.reload(); r.reload(); }).catch(setErr)}>{t("common.remove")}</button>}</td></tr>)}</tbody>
+        </table></div>}
+        {canEdit && <div className="row-end ctrl">
+          <Field label={t("cm.previous")}><input dir="ltr" size={8} value={f.previousCode} onChange={e => setF({ ...f, previousCode: e.target.value.trim() })} data-testid="cm-prev" /></Field>
+          <Field label={t("cm.kind")}><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{["RENAMED", "SPLIT", "MERGED", "EXCLUDED"].map(k => <option key={k} value={k}>{t(`cm.kind_${k}`)}</option>)}</select></Field>
+          {f.kind !== "EXCLUDED" && <Field label={t("cm.code")}><input dir="ltr" size={8} value={f.code} onChange={e => setF({ ...f, code: e.target.value.trim() })} data-testid="cm-code" /></Field>}
+          {f.kind === "SPLIT" && <Field label={t("cm.share")}><input dir="ltr" size={5} value={f.share} onChange={e => setF({ ...f, share: e.target.value })} /></Field>}
+          <Field label={t("cm.note")}><input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
+          <button className="btn primary" data-testid="cm-add" onClick={() => { setErr(null); post("/api/fiscal/code-maps", { ...f, segment: p.segment, year: Number(p.year), share: Number(f.share) }).then(() => { maps.reload(); r.reload(); setF({ ...f, previousCode: "", code: "" }); }).catch(setErr); }}>{t("cm.add")}</button>
+        </div>}
+        <ErrorNote error={err} />
+      </div>
     </div>
   );
 }

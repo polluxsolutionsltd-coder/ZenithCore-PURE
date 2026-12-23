@@ -1,3 +1,4 @@
+import { Attachments } from "./System";
 import React, { useState } from "react";
 import { PrintButton } from "../components/PrintButton";
 import { get, post } from "../api";
@@ -170,6 +171,9 @@ export function DocumentDetail({ id, role }: { id: number; role: string }) {
           ))}</tbody>
         </table></div>
       </div>
+
+      {/* scanned invoices, LPOs and other supporting documents on the content server (GS 1.5.13) */}
+      <Attachments entity="document" entityRef={d.ref} canAdd={["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "REGIONAL_TREASURY", "TREASURY_HQ", "ADMIN"].includes(role)} />
 
       <div className="panel">
         <div className="eyebrow">{t("doc.audit")}</div>

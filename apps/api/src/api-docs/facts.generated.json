@@ -16,6 +16,69 @@
    "query": [],
    "csv": false
   },
+  "POST /api/auth/logout": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/auth/sso/start": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/auth/sso/callback": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/sessions": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [
+    "active"
+   ],
+   "csv": false
+  },
+  "POST /api/security/sessions/:sid/end": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/workstations": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/security/workstations/:id/unlock": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/trail": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
   "GET /api/me": {
    "who": "signed-in",
    "query": [],
@@ -6265,26 +6328,7 @@
    "csv": false
   },
   "GET /api/config": {
-   "who": [
-    "ACCOUNTANT",
-    "ADMIN",
-    "AUDITOR",
-    "BUDGET_DIRECTOR",
-    "DEBT_OFFICER",
-    "FIN_CONTROLLER",
-    "HELPDESK",
-    "HR_OFFICER",
-    "MINISTRY_APPROVER",
-    "PENSION_OFFICER",
-    "PROCUREMENT_OFFICER",
-    "REGIONAL_TREASURY",
-    "REVENUE_OFFICER",
-    "SPENDING_UNIT",
-    "STORES_OFFICER",
-    "SUPER_USER",
-    "TOP_MANAGEMENT",
-    "TREASURY_HQ"
-   ],
+   "who": "public",
    "query": [],
    "csv": false
   },
@@ -7472,6 +7516,534 @@
   },
   "GET /api/metrics": {
    "who": "metrics-token",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/role-matrix": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/security/threshold-matrix": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/messaging/templates": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/messaging/templates": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/messaging/templates/preview": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/me/contact": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/me/contact": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/me/calendar": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/me/calendar": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/me/calendar/stop": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/public/calendar/:token": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/me/signing-key": {
+   "who": "signed-in",
+   "query": [],
+   "csv": false
+  },
+  "POST /api/security/users/:id/signing-key/retire": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/certificates": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/security/certificates": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/security/certificates/:id/retire": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/public/pki/ca.pem": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/public/pki/crl.pem": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/edm/documents": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/edm/documents": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/edm/documents/:id/content": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "download"
+   ],
+   "csv": false
+  },
+  "GET /api/edm/meta": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/servicedesk/kb": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/servicedesk/kb": {
+   "who": [
+    "ADMIN",
+    "HELPDESK"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/servicedesk/kb/:id": {
+   "who": [
+    "ADMIN",
+    "HELPDESK"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/servicedesk/kb/:id/feedback": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/servicedesk/tickets": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/servicedesk/tickets": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/servicedesk/tickets/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/servicedesk/tickets/:id/act": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/servicedesk/dashboard": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "HELPDESK",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/servicedesk/sweep": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/fiscal/code-maps": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/fiscal/code-maps": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/fiscal/code-maps/:id/delete": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/fiscal/restatement": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/v1/reference": {
+   "who": "api-key",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/v1/reference/:dataset": {
+   "who": "api-key",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/integration/webhooks": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/integration/webhooks": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/integration/webhooks/:id/stop": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/integration/webhooks/run": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/integration/interfaces": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/masking": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/security/access-reviews": {
+   "who": [
+    "ADMIN",
+    "AUDITOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/security/access-reviews": {
+   "who": [
+    "ADMIN",
+    "AUDITOR"
+   ],
    "query": [],
    "csv": false
   },

@@ -5,7 +5,7 @@ import { Lang } from "../i18n/messages";
 import { ErrorNote, Field } from "../components/common";
 import { Brand } from "../components/Brand";
 
-export function Login({ onLogin }: { onLogin: () => void }) {
+export function Login({ onLogin, notice }: { onLogin: () => void; notice?: string | null }) {
   const { t, lang, setLang, name } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -14,7 +14,8 @@ export function Login({ onLogin }: { onLogin: () => void }) {
   const [demo, setDemo] = useState<any[]>([]);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [code, setCode] = useState("");
-  useEffect(() => { get("/api/demo-users").then(setDemo).catch(() => setDemo([])); }, []);
+  const [cfg, setCfg] = useState<any>(null);
+  useEffect(() => { get("/api/demo-users").then(setDemo).catch(() => setDemo([])); get("/api/config").then(setCfg).catch(() => setCfg(null)); }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,10 +62,16 @@ export function Login({ onLogin }: { onLogin: () => void }) {
         ) : (
         <form onSubmit={submit} className="form">
           <h2>{t("login.title")}</h2>
+          {notice && <div className="note warn" role="status">{t(`error.${notice}`)}</div>}
           <Field label={t("login.username")}><input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required dir="ltr" /></Field>
           <Field label={t("login.password")}><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required dir="ltr" /></Field>
           <ErrorNote error={error} />
           <button className="btn primary" disabled={busy}>{t("login.submit")}</button>
+          {cfg?.sso && <>
+            <div className="login-or" aria-hidden="true"><span>{t("login.or")}</span></div>
+            {/* single sign-on through the government identity provider (GS 1.5.3) */}
+            <a className="btn" data-testid="sso" href={`/api/auth/sso/start`}>{t("login.sso")}{cfg.sso.sandbox ? ` (${t("login.sandbox")})` : ""}</a>
+          </>}
         </form>
         )}
         <p className="portal-link"><a href="#/public">{t("pub.link")}</a></p>

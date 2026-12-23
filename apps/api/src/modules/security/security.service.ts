@@ -18,22 +18,24 @@ import { decryptSecret, encryptSecret, hashRecovery, newSecret, otpauthUri, reco
 import { audit } from "../audit/audit.service.js";
 import { getRule } from "../rules/rules.service.js";
 import { profile } from "../auth/auth.service.js";
+import { ClientInfo, checkWorkstation, openSession, policy, workstationFailed } from "./sessions.service.js";
 
 export type SecurityRule = { passwordMinLength: number; passwordHistory: number; passwordMaxAgeDays: number; mfaRequiredRoles: string[] };
 const DEFAULT: SecurityRule = { passwordMinLength: 10, passwordHistory: 5, passwordMaxAgeDays: 0, mfaRequiredRoles: [] };
 export async function securityRule(c: Db = db()): Promise<SecurityRule> { return { ...DEFAULT, ...((await getRule("SECURITY", [], undefined, c)) ?? {}) }; }
 
-const MAX_FAILED = () => Number(process.env.LOGIN_MAX_FAILED ?? 5);
+
 const LOCK_MINUTES = () => Number(process.env.LOGIN_LOCK_MINUTES ?? 15);
 const ISSUER = () => process.env.TOTP_ISSUER ?? "ZenithCore FMIS";
 
-export const sessionToken = (u: any, enroll = false) =>
-  signToken({ sub: u.id, username: u.username, role: u.role, org: u.org_id, name: u.full_name_en, ...(enroll ? { enroll: true } : {}) });
+export const sessionToken = (u: any, enroll = false, sid?: string) =>
+  signToken({ sub: u.id, username: u.username, role: u.role, org: u.org_id, name: u.full_name_en, ...(sid ? { sid } : {}), ...(enroll ? { enroll: true } : {}) });
 
 /** Counts a failed attempt, locking the account at the limit. */
-export async function failAttempt(c: Db, u: any, action: string) {
+export async function failAttempt(c: Db, u: any, action: string, info?: ClientInfo) {
   const n = u.failed_logins + 1;
-  const lock = n >= MAX_FAILED();
+  const lock = n >= (await policy(c)).maxFailedLogins;
+  if (info) await workstationFailed(c, info, u.username);
   await c.query("UPDATE users SET failed_logins = $2, locked_until = $3 WHERE id = $1", [u.id, lock ? 0 : n, lock ? new Date(Date.now() + LOCK_MINUTES() * 60_000) : null]);
   if (lock) await audit(c, { actor: u.username, action: "auth.account_locked", entity: "user", entityId: u.id, data: { minutes: LOCK_MINUTES() } });
   await audit(c, { actor: u.username, action, entity: "user", entityId: u.id });
@@ -43,27 +45,39 @@ export async function failAttempt(c: Db, u: any, action: string) {
  * After the password is accepted: either a second step is needed (a short-lived token for it),
  * or the session starts, flagged when the password has expired or two-step sign-in must be set up.
  */
-export async function afterPassword(u: any) {
+export async function afterPassword(u: any, info?: ClientInfo) {
   const rule = await securityRule();
+  // a remote user signs in with a separate access code: the second step (GS 1.5.10)
+  if (info?.remote && (await policy()).remoteSecondStep && !u.totp_enabled_at) {
+    await tx(c => audit(c, { actor: u.username, action: "auth.remote_refused", entity: "user", entityId: u.id, data: { ip: info.ip } }));
+    throw forbidden("auth.remote_needs_second_step");
+  }
   if (u.totp_enabled_at) {
     await tx(c => audit(c, { actor: u.username, action: "auth.password_ok_second_step", entity: "user", entityId: u.id }));
     return { mfaRequired: true, mfaToken: signToken({ mfa: u.id }, 300) };
   }
-  return startSession(u, rule);
+  return startSession(u, rule, info);
 }
 
-async function startSession(u: any, rule: SecurityRule) {
-  const enroll = rule.mfaRequiredRoles.includes(u.role) && !u.totp_enabled_at;
-  const expired = rule.passwordMaxAgeDays > 0 && Date.now() - new Date(u.password_changed_at).getTime() > rule.passwordMaxAgeDays * 86_400_000;
-  await tx(async c => {
+export async function startSession(u: any, rule: SecurityRule, info?: ClientInfo, method: "PASSWORD" | "SSO" = "PASSWORD") {
+  // with single sign-on the government identity provider authenticates the user (its own password and
+  // second factor); the password rules of this system then do not apply
+  const sso = method === "SSO";
+  const enroll = !sso && rule.mfaRequiredRoles.includes(u.role) && !u.totp_enabled_at;
+  const expired = !sso && rule.passwordMaxAgeDays > 0 && Date.now() - new Date(u.password_changed_at).getTime() > rule.passwordMaxAgeDays * 86_400_000;
+  const sid = await tx(async c => {
     await c.query("UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1", [u.id]);
-    await audit(c, { actor: u.username, action: "auth.login", entity: "user", entityId: u.id, data: { secondStep: !!u.totp_enabled_at || undefined, mustEnrol: enroll || undefined, passwordExpired: expired || undefined } });
+    const sid = await openSession(c, u.id, info, method);
+    await audit(c, { actor: u.username, action: "auth.login", entity: "user", entityId: u.id, data: { secondStep: !!u.totp_enabled_at || undefined, mustEnrol: enroll || undefined, passwordExpired: expired || undefined,
+      method: method === "SSO" ? "sso" : undefined, workstation: info?.workstation, ip: info?.ip, remote: info?.remote || undefined } });
+    return sid;
   });
-  return { token: sessionToken(u, enroll), user: await profile(u.id), mustChangePassword: u.must_change_password || expired, mustEnrollMfa: enroll };
+  return { token: sessionToken(u, enroll, sid), user: await profile(u.id), mustChangePassword: (!sso && u.must_change_password) || expired, mustEnrollMfa: enroll };
 }
 
 /** The second step: a code from the app, or a recovery code (used once). */
-export async function loginSecondStep(mfaToken: string, code: string) {
+export async function loginSecondStep(mfaToken: string, code: string, info?: ClientInfo) {
+  if (info) await checkWorkstation(info);
   const p = verifyToken(String(mfaToken ?? ""));
   if (!p?.mfa) throw unauthorized("auth.mfa_expired");
   const u = (await db().query("SELECT * FROM users WHERE id = $1 AND active", [p.mfa])).rows[0];
@@ -88,10 +102,10 @@ export async function loginSecondStep(mfaToken: string, code: string) {
         ok = true; usedRecovery = true;
       }
     }
-    if (!ok) await failAttempt(c, u, "auth.second_step_failed");
+    if (!ok) await failAttempt(c, u, "auth.second_step_failed", info);
   });
   if (!ok) throw unauthorized("auth.invalid_code");
-  const res = await startSession(u, await securityRule());
+  const res = await startSession(u, await securityRule(), info);
   return { ...res, recoveryCodeUsed: usedRecovery || undefined };
 }
 
@@ -129,7 +143,7 @@ export async function enableMfa(u: AuthUser, code: string) {
       [u.id, counter, JSON.stringify(codes.map(hashRecovery))]);
     await audit(c, { actor: u.username, action: "auth.mfa_enabled", entity: "user", entityId: u.id });
     // other sessions end; this one continues with a fresh token, no longer limited to enrolment
-    return { recoveryCodes: codes, token: sessionToken(r) };
+    return { recoveryCodes: codes, token: sessionToken(r, false, u.sid) };
   });
 }
 
@@ -191,7 +205,7 @@ export async function changePassword(u: AuthUser, current: string, next: string)
     await c.query("INSERT INTO password_history (user_id, hash) VALUES ($1,$2)", [u.id, row.password_hash]);
     await c.query("UPDATE users SET password_hash = $2, must_change_password = FALSE, password_changed_at = now(), sessions_valid_after = clock_timestamp() WHERE id = $1", [u.id, hashPassword(next)]);
     await audit(c, { actor: u.username, action: "auth.password_changed", entity: "user", entityId: u.id });
-    return { ok: true, token: sessionToken(row, !!u.enroll) };
+    return { ok: true, token: sessionToken(row, !!u.enroll, u.sid) };
   });
 }
 

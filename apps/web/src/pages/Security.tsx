@@ -2,6 +2,7 @@
  * Security: every user's own two-step sign-in, password status and sessions; for
  * administrators and auditors, the access review and the sign-in policy.
  */
+import { AccountExtras } from "./System";
 import React, { useState } from "react";
 import { get, post, session } from "../api";
 import { useI18n } from "../i18n";
@@ -156,7 +157,7 @@ export function SecurityPage({ role }: { role: string }) {
         <button role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>{t("sec.tab_mine")}</button>
         <button role="tab" aria-selected={tab === "review"} className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}>{t("sec.tab_review")}</button>
       </div>}
-      {tab === "mine" ? <MySecurity /> : <AccessReview role={role} />}
+      {tab === "mine" ? <><MySecurity /><AccountExtras /></> : <AccessReview role={role} />}
     </section>
   );
 }

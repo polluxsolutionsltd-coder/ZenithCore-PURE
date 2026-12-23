@@ -31,7 +31,7 @@ export async function seedFiscalStage8(c: Q, year: number, demo: boolean) {
     ('1402','Fees and service charges (classification until last year)','الرسوم وبدلات الخدمات (التصنيف حتى العام الماضي)','Redevances et droits de service (classification jusqu’à l’an dernier)','SY-CBS-COL-0001','NON_TAX','SHARED','AUTO',FALSE)
     ON CONFLICT (code) DO NOTHING`);
   await c.query("INSERT INTO gfs_map (scheme, national_code, gfs_code, effective_from, note, created_by) VALUES ('REVENUE','1402','1422',$1,'Sample: former code of 1401','seed')", [`${year - 1}-01-01`]);
-  await c.query("INSERT INTO revenue_code_map (year, code, previous_code, note, created_by) VALUES ($1,'1401','1402','SAMPLE – reclassification of fees and service charges',$2)", [year, hq]);
+  await c.query("INSERT INTO code_maps (segment, year, code, previous_code, kind, note, created_by) VALUES ('REVENUE',$1,'1401','1402','RENAMED','SAMPLE – reclassification of fees and service charges','treasury.hq')", [year]);
   for (const code of ["REV:1101", "REV:1201", "EXP:2111", "EXP:2221"]) await c.query("INSERT INTO fiscal_watchlist (code, added_by) VALUES ($1,$2)", [code, hq]);
   // income tax plan revised upwards from July (version 2)
   const it = (await c.query("SELECT months FROM revenue_plans WHERE year = $1 AND revenue_code = '1201' AND governorate IS NULL AND current", [year])).rows[0];

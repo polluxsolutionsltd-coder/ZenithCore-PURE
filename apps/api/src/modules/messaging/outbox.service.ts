@@ -2,7 +2,8 @@
  * Outbound email and SMS. Messages are queued in the database inside the transaction that
  * creates them, then sent by a worker through the government gateways:
  *   EMAIL_GATEWAY_URL / SMS_GATEWAY_URL – HTTP endpoints that accept
- *     POST { to, subject?, body, reference } with "authorization: Bearer $MESSAGING_TOKEN"
+ *     POST { to, subject?, body, reference, attachments?: [{ filename, contentType, content (base64) }] }
+ *     with "authorization: Bearer $MESSAGING_TOKEN"
  *     and answer 2xx with an optional { id }.
  * A failed send is retried with exponential back-off (1, 2, 4 … minutes, up to 8 attempts),
  * then marked FAILED for an administrator to look at. With no gateway configured:
@@ -13,6 +14,7 @@
 import { db, Db } from "../../db/index.js";
 import { AuthUser, badRequest, forbidden, notFound, conflict } from "../../lib/http.js";
 import { audit } from "../audit/audit.service.js";
+import { renderAttachments } from "./templates.service.js";
 
 const MAX_ATTEMPTS = 8;
 export const isEmail = (s: any) => typeof s === "string" && /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(s.trim());
@@ -33,13 +35,14 @@ function gateway(channel: string) {
 
 async function sendOne(m: any): Promise<{ ok: boolean; provider: string; ref?: string; error?: string }> {
   const url = gateway(m.channel);
-  if (!url) {
-    if (process.env.DEMO_MODE === "1") return { ok: true, provider: "sandbox", ref: `SBX-${m.id}` };
-    return { ok: false, provider: "none", error: "no gateway configured" };
-  }
+  if (!url && process.env.DEMO_MODE !== "1") return { ok: false, provider: "none", error: "no gateway configured" };
+  // the printed form, rendered for the recipient now (GS 1.5.6)
+  const { files, notes } = m.channel === "EMAIL" ? await renderAttachments(m) : { files: [], notes: [] };
+  if (notes.length) await db().query("UPDATE outbound_messages SET attachments = $2 WHERE id = $1", [m.id, JSON.stringify(notes)]);
+  if (!url) return { ok: true, provider: "sandbox", ref: `SBX-${m.id}` };
   try {
     const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.MESSAGING_TOKEN ?? ""}` },
-      body: JSON.stringify({ to: m.recipient, subject: m.subject ?? undefined, body: m.body, reference: `MSG-${m.id}` }), signal: AbortSignal.timeout(15_000) });
+      body: JSON.stringify({ to: m.recipient, subject: m.subject ?? undefined, body: m.body, reference: `MSG-${m.id}`, attachments: files.length ? files : undefined }), signal: AbortSignal.timeout(30_000) });
     if (!r.ok) return { ok: false, provider: "gateway", error: `HTTP ${r.status}` };
     const j: any = await r.json().catch(() => ({}));
     return { ok: true, provider: "gateway", ref: j?.id ? String(j.id) : undefined };
@@ -79,7 +82,7 @@ const READERS = ["ADMIN", "REVENUE_OFFICER", "TREASURY_HQ", "AUDITOR", "HELPDESK
 export async function listMessages(u: AuthUser, q: { status?: string; entityRef?: string }) {
   if (!READERS.includes(u.role)) throw forbidden();
   return (await db().query(
-    `SELECT id, channel, recipient, subject, body, entity, entity_ref, status, attempts, last_error, provider, provider_ref, created_by, created_at, sent_at
+    `SELECT id, channel, recipient, subject, body, entity, entity_ref, status, attempts, last_error, provider, provider_ref, created_by, created_at, sent_at, attachments, template_id
        FROM outbound_messages WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR entity_ref = $2) ORDER BY id DESC LIMIT 300`,
     [q.status ?? null, q.entityRef ?? null])).rows;
 }

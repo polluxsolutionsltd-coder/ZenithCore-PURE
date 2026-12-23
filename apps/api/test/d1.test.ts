@@ -141,9 +141,16 @@ test("audit trail is complete and tamper-evident", async () => {
   assert.ok(v.body.entries > 20);
   assert.equal((await (await app.as("su.health")).get("/api/audit/verify")).status, 403);
 
-  // tamper with one entry directly in the database: verification must catch it
-  const { db } = await import("../src/db/index.js");
-  await db().query("UPDATE audit_log SET data = jsonb_set(data, '{amount}', '1') WHERE id = (SELECT id FROM audit_log WHERE action = 'document.create' ORDER BY id LIMIT 1)");
+  // the database refuses changes to the trail (GS 1.5.10) …
+  const { db, tx } = await import("../src/db/index.js");
+  const sql = "UPDATE audit_log SET data = jsonb_set(data, '{amount}', '1') WHERE id = (SELECT id FROM audit_log WHERE action = 'document.create' ORDER BY id LIMIT 1)";
+  await assert.rejects(db().query(sql), /audit\.read_only/);
+  // … and if the table's owner switches that protection off to tamper with an entry, verification still catches it
+  await tx(async c => {
+    await c.query("ALTER TABLE audit_log DISABLE TRIGGER audit_log_read_only");
+    await c.query(sql);
+    await c.query("ALTER TABLE audit_log ENABLE TRIGGER audit_log_read_only");
+  });
   const broken = await aud.get("/api/audit/verify");
   assert.equal(broken.body.valid, false);
   assert.ok(broken.body.brokenAt > 0);

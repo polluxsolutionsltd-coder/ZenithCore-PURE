@@ -40,6 +40,10 @@ services:
     build: { context: ., args: { GIT_SHA: "${GIT_SHA:-dev}" } }
     restart: unless-stopped
     command: ["npm", "run", "start:cbs"]
+    # also the identity-provider sandbox (/idp) and the document content-server sandbox (/store)
+    environment:
+      CONTENT_STORE_DIR: /app/content-store
+    volumes: ["content:/app/content-store"]
     ports: ["8090:8090"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/sandbox/state').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -51,3 +55,4 @@ services:
 volumes:
   pgdata: {}
   backups: {}
+  content: {}

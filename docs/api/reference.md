@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-663 operations in 35 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+717 operations in 37 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -12,6 +12,9 @@ Sign in (with the optional second step), your profile and two-step sign-in.
 |---|---|---|---|
 | `POST` | `/api/auth/login` | Sign in; returns a token, or a second-step challenge when two-step sign-in is on | Anyone (no sign-in) |
 | `POST` | `/api/auth/login/second-step` | Complete sign-in with the six-digit code (or a recovery code) | Anyone (no sign-in) |
+| `POST` | `/api/auth/logout` | Sign out: ends the session on the server; after a government sign-in, returns the provider's sign-out address | Any signed-in user |
+| `GET` | `/api/auth/sso/start` | Single sign-on: sends the browser to the government identity provider (OpenID Connect, PKCE) | Anyone (no sign-in) |
+| `GET` | `/api/auth/sso/callback` | Single sign-on: the provider's return; checks the ID token and opens a session | Anyone (no sign-in) |
 | `GET` | `/api/me` | Your profile: name, role, organisation | Any signed-in user |
 | `GET` | `/api/me/security` | Your two-step sign-in status and recent sign-ins | Any signed-in user |
 | `POST` | `/api/me/mfa/setup` | Start setting up two-step sign-in (returns the secret and QR code) | Any signed-in user |
@@ -21,6 +24,12 @@ Sign in (with the optional second step), your profile and two-step sign-in.
 | `POST` | `/api/me/sign-out-everywhere` | End all your sessions on every device | Any signed-in user |
 | `GET` | `/api/demo-users` | Demonstration accounts (demonstration mode only; refused otherwise) | Anyone (no sign-in) |
 | `POST` | `/api/me/password` | Change your password | Any signed-in user |
+| `GET` | `/api/me/contact` | Your e-mail and mobile number for notifications, and the channels you receive | Any signed-in user |
+| `POST` | `/api/me/contact` | Change your notification addresses and channels | Any signed-in user |
+| `GET` | `/api/me/calendar` | Whether your calendar feed is active | Any signed-in user |
+| `POST` | `/api/me/calendar` | Create or replace your private iCalendar feed address (shown once) | Any signed-in user |
+| `POST` | `/api/me/calendar/stop` | Stop your calendar feed | Any signed-in user |
+| `GET` | `/api/me/signing-key` | Your signing key, its X.509 certificate and earlier keys | Any signed-in user |
 
 ## Security
 
@@ -28,8 +37,21 @@ Access review and second-step resets.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/security/sessions` | Sessions: who is signed in, from which workstation and address, and how sessions ended <br><small>query: `active`</small> | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `POST` | `/api/security/sessions/{sid}/end` | End a user's session | Administrator |
+| `GET` | `/api/security/workstations` | Workstations, their failed sign-ins and whether they are disabled | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `POST` | `/api/security/workstations/{id}/unlock` | Enable a disabled workstation, with the reason | Administrator |
 | `GET` | `/api/security/access-review` | Access review: accounts, roles, last sign-in, two-step status, dormant accounts <br><small>query: `format`</small> | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
 | `POST` | `/api/users/{id}/mfa-reset` | Reset a user's two-step sign-in (reason required, audited) | Administrator |
+| `GET` | `/api/security/role-matrix` | Role–permission matrix generated from the configuration, with what each role used <br><small>query: `format`</small> | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `GET` | `/api/security/threshold-matrix` | Approval threshold matrix from the rules in force on a date <br><small>query: `format`</small> | Administrator, Auditor, Budget Directorate, Financial Controller, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/security/users/{id}/signing-key/retire` | Rotate or revoke a user's signing key and certificate | Administrator |
+| `GET` | `/api/security/certificates` | Certificate register: signing, TLS, VPN, 802.1X and partner certificates with their expiry | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `POST` | `/api/security/certificates` | Register a certificate from its PEM | Administrator |
+| `POST` | `/api/security/certificates/{id}/retire` | Mark a certificate replaced or revoked | Administrator |
+| `GET` | `/api/security/masking` | Masking of personal data in this database: the runs recorded and a check of its state | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `GET` | `/api/security/access-reviews` | Signed access reviews of the backups and user accounts, and when the next is due | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `POST` | `/api/security/access-reviews` | Sign an access review | Administrator, Auditor |
 
 ## Payment requests
 
@@ -680,6 +702,7 @@ Audit trail, chain and signature verification, exceptions.
 
 | Method | Path | What it does | Who may call it |
 |---|---|---|---|
+| `GET` | `/api/security/trail` | The audit trail by date: every access, every change to data (before and after) or every business event <br><small>query: `format`</small> | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
 | `GET` | `/api/audit` | Audit trail (filter by entity) <br><small>query: `entity`, `entityId`</small> | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
 | `GET` | `/api/audit/verify` | Verify the hash chain of the whole audit trail | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
 | `GET` | `/api/signatures/verify` | Verify every electronic signature | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
@@ -711,7 +734,7 @@ Users, organisations, rules, country pack, data loading.
 | `POST` | `/api/rules` | Add a rule value from a date (validated, audited) | Administrator |
 | `GET` | `/api/messages` | Outbound emails and SMS with their status <br><small>query: `ref`, `status`</small> | Any signed-in user |
 | `POST` | `/api/messages/{id}/retry` | An administrator sends a message again | Administrator |
-| `GET` | `/api/config` | Client configuration (demonstration mode, sandbox link) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/config` | Client configuration, read before sign-in: demonstration mode, sandbox link, single sign-on, inactivity time | Anyone (no sign-in) |
 | `GET` | `/api/users` | User accounts | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
 | `POST` | `/api/users` | Create a user account | Administrator |
 | `GET` | `/api/orgs` | Organisations: ministries, units, treasuries | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
@@ -722,6 +745,9 @@ Users, organisations, rules, country pack, data loading.
 | `POST` | `/api/access-profiles` | Create an access profile | Administrator |
 | `POST` | `/api/access-profiles/{code}` | Change an access profile's names or rights | Administrator |
 | `POST` | `/api/access-profiles/{code}/delete` | Delete an access profile that no account uses | Administrator |
+| `GET` | `/api/messaging/templates` | E-mail and SMS templates by event, channel and language | Any signed-in user |
+| `POST` | `/api/messaging/templates` | Create or change a template | Administrator |
+| `POST` | `/api/messaging/templates/preview` | Preview a template with sample values | Administrator |
 
 ## Data migration
 
@@ -754,6 +780,13 @@ Interfaces: OAuth 2.0 client credentials, keys and their rotation, versioning, i
 | `GET` | `/api/v1/transparency/budget-execution` | Syria Budget Transparency Portal: original and revised budget, commitments and payments by ministry and economic chapter (OAuth token or API key, scope transparency.read) | Anyone (no sign-in) |
 | `POST` | `/api/integration/messages/{id}/retry` | Retry a failed message | Administrator, Treasury HQ |
 | `GET` | `/api/moad/match` | Match personnel records against payroll | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/v1/reference` | Reference datasets available to partner systems (scope reference.read) | Interface client with an API key |
+| `GET` | `/api/v1/reference/{dataset}` | One reference dataset with its version (ETag; If-None-Match answers 304) | Interface client with an API key |
+| `GET` | `/api/integration/webhooks` | Webhook subscriptions and their deliveries | Administrator, Auditor, SUPER_USER, TOP_MANAGEMENT |
+| `POST` | `/api/integration/webhooks` | Subscribe a partner to events; the signing secret is shown once | Administrator |
+| `POST` | `/api/integration/webhooks/{id}/stop` | Stop a subscription | Administrator |
+| `POST` | `/api/integration/webhooks/run` | Announce reference-data changes and deliver due webhooks now | Administrator |
+| `GET` | `/api/integration/interfaces` | The interface catalogue (RFP Section 2.17) with each interface's status | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 
 ## Offline
 
@@ -831,6 +864,10 @@ Daily, five-day and monthly fiscal reports, funds and commitment reports by type
 | `POST` | `/api/fiscal/watchlist/{code}/delete` | Remove a classification from the watch list | Treasury HQ |
 | `GET` | `/api/fiscal/code-map` | Revenue codes paired with last year's codes <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/fiscal/code-map` | Pair a revenue code with last year's code | Administrator, Budget Directorate, Revenue officer (cashier) |
+| `GET` | `/api/fiscal/code-maps` | Code maps of a year: how last year's codes became this year's, by segment | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/fiscal/code-maps` | Record a renamed, split, merged or excluded code | Accountant (general ledger), Administrator, Budget Directorate, Revenue officer (cashier) |
+| `POST` | `/api/fiscal/code-maps/{id}/delete` | Remove a code map | Accountant (general ledger), Administrator, Budget Directorate, Revenue officer (cashier) |
+| `GET` | `/api/fiscal/restatement` | Year against the previous year restated in this year's codes, by segment, in pounds or another currency <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 
 ## Accounting core
 
@@ -884,6 +921,34 @@ Supplier and citizen enquiries.
 | `GET` | `/api/helpdesk/tickets` | Enquiries from suppliers and citizens <br><small>query: `status`</small> | Administrator, Auditor, Help desk, SUPER_USER, TOP_MANAGEMENT |
 | `POST` | `/api/helpdesk/tickets/{id}/answer` | Answer an enquiry | Help desk |
 
+## Service desk
+
+Incidents and service requests from SIFMIS users: knowledge base, priorities, routing to support groups, service levels, reminders and escalation (GS 1.6.1).
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/servicedesk/kb` | Knowledge-base articles, best matches first | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/servicedesk/kb` | Add a knowledge-base article (three languages) | Administrator, Help desk |
+| `POST` | `/api/servicedesk/kb/{id}` | Change a knowledge-base article | Administrator, Help desk |
+| `POST` | `/api/servicedesk/kb/{id}/feedback` | Record that an article was read, helpful or answered the question | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/servicedesk/tickets` | Tickets: yours, your support queue or all | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/servicedesk/tickets` | Log an incident or request; priority, group and due times are set from the rules | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/servicedesk/tickets/{id}` | A ticket with its history | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/servicedesk/tickets/{id}/act` | Assign, start, wait, resolve, close, reopen, transfer or add a note | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/servicedesk/dashboard` | Service levels: targets, results, late tickets, knowledge-base deflection | Administrator, Auditor, Help desk, SUPER_USER, TOP_MANAGEMENT |
+| `POST` | `/api/servicedesk/sweep` | Run the reminders and escalations now (they also run every few minutes) | Administrator |
+
+## Documents
+
+Scanned and uploaded supporting documents on the content server, with their metadata and search (GS 1.5.13).
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/edm/documents` | Search documents by text, type, year, month, ministry, transaction or tag | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/edm/documents` | Upload a document to the content server with its metadata | Accountant (general ledger), Administrator, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, HR officer, Ministry approver, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/edm/documents/{id}/content` | The file, checked against its hash <br><small>query: `download`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/edm/meta` | Document types and the transactions documents attach to | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+
 ## Public
 
 The public portal: no sign-in.
@@ -900,6 +965,9 @@ The public portal: no sign-in.
 | `POST` | `/api/public/helpdesk` | Send an enquiry to the help desk | Anyone (no sign-in) |
 | `POST` | `/api/public/helpdesk/status` | Follow an enquiry | Anyone (no sign-in) |
 | `POST` | `/api/public/receipts/verify` | Verify a receipt | Anyone (no sign-in) |
+| `GET` | `/api/public/calendar/{token}` | A user's private calendar feed (iCalendar), by its secret address | Anyone (no sign-in) |
+| `GET` | `/api/public/pki/ca.pem` | The certification authority's certificate | Anyone (no sign-in) |
+| `GET` | `/api/public/pki/crl.pem` | The certificate revocation list | Anyone (no sign-in) |
 
 ## Monitoring
 

@@ -27,7 +27,8 @@
     "verify:db": "node --import tsx scripts/verify-db.ts",
     "load": "node --import tsx scripts/load.ts",
     "docs:api": "node --import tsx scripts/gen-api-docs.ts",
-    "docs:guide": "node --import tsx scripts/user-guide.ts"
+    "docs:guide": "node --import tsx scripts/user-guide.ts",
+    "mask": "tsx scripts/mask-data.ts"
   },
   "dependencies": {
     "react": "^19.2.0",

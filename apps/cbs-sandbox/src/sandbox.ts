@@ -4,10 +4,15 @@
  * Accepts pacs.008 credit transfers from the Treasury, answers with pacs.002,
  * publishes pacs.004 returns and camt.053 statements, and lets an operator
  * inject faults (timeout, rejection, return) from /sandbox.
+ *
+ * The same process also serves the government identity provider sandbox (/idp) and the document
+ * content server sandbox (/store), so the demonstration needs one extra service, not three.
  */
 import http from "node:http";
 import crypto from "node:crypto";
 import { camt053, ibanValid, pacs002, pacs004, readPacs008, StatementEntry } from "./iso20022.js";
+import { handleIdp } from "./idp.js";
+import { handleStore } from "./content-store.js";
 
 type Fault = "none" | "timeout" | "reject" | "return";
 interface Payment { msgId: string; endToEndId: string; amount: number; currency: string; account: string; creditorIban: string; creditorName: string; status: "ACSC" | "RJCT"; reason?: string; settledAt?: string; bookingDate?: string }
@@ -99,9 +104,13 @@ export function createSandbox(opts: SandboxOptions = {}) {
     const url = new URL(req.url ?? "/", "http://localhost");
     const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c as Buffer);
-    const body = Buffer.concat(chunks).toString("utf8");
+    const raw = Buffer.concat(chunks);
+    const body = raw.toString("utf8");
     const json = (s: number, o: any) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
     try {
+      // the other government sandboxes run beside the bank: identity provider (GS 1.5.3) and content server (GS 1.5.13)
+      if (await handleIdp(req, res, url, body)) return;
+      if (await handleStore(req, res, url, raw)) return;
       if (req.method === "POST" && url.pathname === "/iso20022/pacs.008") return await onTransfer(body, res);
       let m = /^\/iso20022\/payments\/([^/]+)\/status$/.exec(url.pathname);
       if (req.method === "GET" && m) {

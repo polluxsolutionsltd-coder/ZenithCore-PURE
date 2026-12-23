@@ -58,6 +58,17 @@ import * as regional from "./modules/accounting/regional.service.js";
 import * as daily from "./modules/accounting/daily.service.js";
 import * as glYears from "./modules/accounting/years.service.js";
 import * as fiscal from "./modules/fiscal/reports.service.js";
+import * as sec from "./modules/security/sessions.service.js";
+import * as sso from "./modules/security/sso.service.js";
+import * as matrices from "./modules/security/matrices.service.js";
+import * as templates from "./modules/messaging/templates.service.js";
+import * as calendar from "./modules/users/calendar.service.js";
+import * as pki from "./modules/security/pki.service.js";
+import * as edm from "./modules/edm/edm.service.js";
+import * as sd from "./modules/helpdesk/servicedesk.service.js";
+import * as codemaps from "./modules/fiscal/codemaps.service.js";
+import * as reference from "./modules/integration/reference.service.js";
+import * as masking from "./modules/security/masking.service.js";
 import * as analytics from "./modules/fiscal/analytics.service.js";
 import * as openPortal from "./modules/fiscal/portal.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units, setFramework, approveFramework, prefillFromBaseline, mtefReport } from "./modules/budgetprep/budgetprep.service.js";
@@ -125,8 +136,37 @@ export function buildRoutes(): Router {
   r.get("/api/health", () => ({ ok: true, product: "ZenithCore FMIS", version: process.env.npm_package_version ?? "4.0.0-dev", build: process.env.GIT_SHA ?? "dev" }), { auth: false });
 
   // Auth
-  r.post("/api/auth/login", ctx => login(ctx.body.username, ctx.body.password), { auth: false });
-  r.post("/api/auth/login/second-step", ctx => loginSecondStep(ctx.body.mfaToken, ctx.body.code), { auth: false });
+  r.post("/api/auth/login", async ctx => login(ctx.body.username, ctx.body.password, await sec.clientInfo(ctx.req)), { auth: false });
+  r.post("/api/auth/login/second-step", async ctx => loginSecondStep(ctx.body.mfaToken, ctx.body.code, await sec.clientInfo(ctx.req)), { auth: false });
+  r.post("/api/auth/logout", async ctx => {
+    const method = ctx.user!.sid ? (await db().query("SELECT method FROM sessions WHERE sid = $1", [ctx.user!.sid])).rows[0]?.method : null;
+    await sec.signOut(ctx.user!);
+    return { ok: true, ssoLogout: method === "SSO" ? await sso.ssoLogoutUrl(ctx.req) : null };
+  });
+  // single sign-on (GS 1.5.3): the browser is sent to the identity provider and back; the token returns in the address fragment
+  r.get("/api/auth/sso/start", async ctx => {
+    const to = await sso.ssoStart(ctx.req);
+    ctx.res.writeHead(302, { location: to, "cache-control": "no-store" }); ctx.res.end();
+  }, { auth: false });
+  r.get("/api/auth/sso/callback", async ctx => {
+    let frag: string;
+    try {
+      const s = await sso.ssoCallback(ctx.req, ctx.query);
+      frag = `sso=${encodeURIComponent(s.token)}${s.mustEnrollMfa ? "&enrol=1" : ""}`;
+    } catch (e: any) { frag = `sso_error=${encodeURIComponent(e instanceof AppError ? e.code : "sso.failed")}`; }
+    ctx.res.writeHead(302, { location: `/#${frag}`, "cache-control": "no-store", "referrer-policy": "no-referrer" }); ctx.res.end();
+  }, { auth: false });
+  r.get("/api/security/sessions", ctx => sec.listSessions(ctx.user!, { active: ctx.query.get("active") ?? undefined }));
+  r.post("/api/security/sessions/:sid/end", ctx => sec.endSession(ctx.user!, ctx.params.sid));
+  r.get("/api/security/workstations", ctx => sec.listWorkstations(ctx.user!));
+  r.post("/api/security/workstations/:id/unlock", ctx => sec.unlockWorkstation(ctx.user!, decodeURIComponent(ctx.params.id), ctx.body?.reason));
+  r.get("/api/security/trail", async ctx => {
+    await sec.flushAccess();
+    const q = Object.fromEntries([...ctx.query.entries()]);
+    const x = await sec.trail(ctx.user!, q);
+    const cols: Record<string, string[]> = { access: ["ts", "username", "role", "workstation", "ip", "function", "mode", "status", "ms"], changes: ["ts", "actor", "workstation", "ip", "function", "table_name", "row_key", "op", "before", "after"], events: ["ts", "actor", "action", "entity", "entity_id", "data"] };
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows.map((r: any) => ({ ...r, before: r.before ? JSON.stringify(r.before) : "", after: r.after ? JSON.stringify(r.after) : "", data: r.data ? JSON.stringify(r.data) : "" })), `audit-trail-${x.kind}-${x.from}-${x.to}`, cols[x.kind]) : x;
+  });
   r.get("/api/me", ctx => profile(ctx.user!.id));
   r.get("/api/me/security", ctx => mySecurity(ctx.user!));
   r.post("/api/me/mfa/setup", ctx => setupMfa(ctx.user!));
@@ -939,7 +979,11 @@ export function buildRoutes(): Router {
     return sendPaymentOrder(ctx.user!, po.id, ctx.correlationId);
   }, { roles: ["ADMIN", "TREASURY_HQ"] });
   r.get("/api/moad/match", () => payrollMatch(), { roles: ["ADMIN", "AUDITOR", "TREASURY_HQ"] });
-  r.get("/api/config", () => ({ demoMode: process.env.DEMO_MODE === "1", cbsSandboxUrl: process.env.DEMO_MODE === "1" ? (process.env.CBS_PUBLIC_URL ?? cbsUrl()) + "/sandbox" : null }));
+  r.get("/api/config", async () => {
+    const cfg = sso.ssoConfig(), pol = await sec.policy();
+    return { demoMode: process.env.DEMO_MODE === "1", cbsSandboxUrl: process.env.DEMO_MODE === "1" ? (process.env.CBS_PUBLIC_URL ?? cbsUrl()) + "/sandbox" : null,
+      sso: cfg ? { label: cfg.label, sandbox: cfg.sandbox } : null, idleMinutes: pol.idleMinutes };
+  }, { auth: false }); // read by the sign-in screen (single sign-on button)
 
   // D3 – payment execution and reconciliation
   r.get("/api/payment-orders", ctx => listPaymentOrders(ctx.user!, ctx.query.get("status") ?? undefined));
@@ -1108,6 +1152,94 @@ export function buildRoutes(): Router {
     ctx.res.writeHead(200, { "content-type": "text/plain; version=0.0.4" });
     ctx.res.end(await metrics());
   }, { auth: false });
+
+  /* ---------------- stage 9: system-wide requirements (GS 1.5.x, 1.6.1, IN 1.1.16) ---------------- */
+  const qa = (ctx: any) => Object.fromEntries([...ctx.query.entries()]) as Record<string, string>;
+  // GS 1.5.9: the matrices, generated from configuration
+  r.get("/api/security/role-matrix", async ctx => {
+    const m = await matrices.roleMatrix(ctx.user!, qa(ctx));
+    if (!wantsExport(ctx)) return m;
+    const rows = m.rows.map(x => ({ module: x.module, routes: x.routes, ...Object.fromEntries(m.roles.map(r => [r.role, x.rights[r.role] || ""])) }));
+    return maybeCsv(ctx, rows, "role-permission-matrix", ["module", "routes", ...m.roles.map(r => r.role)]);
+  });
+  r.get("/api/security/threshold-matrix", async ctx => {
+    const m = await matrices.thresholdMatrix(ctx.user!, qa(ctx));
+    return wantsExport(ctx) ? maybeCsv(ctx, m.rows.map(x => ({ ...x, detail: x.detail ? JSON.stringify(x.detail) : "" })), `approval-threshold-matrix-${m.date}`,
+      ["area", "rule", "scope", "effective_from", "from_amount", "to_amount", "authority", "detail"]) : m;
+  });
+  // GS 1.5.6: message templates and each user's addresses
+  r.get("/api/messaging/templates", ctx => templates.listTemplates(ctx.user!));
+  r.post("/api/messaging/templates", ctx => templates.saveTemplate(ctx.user!, ctx.body ?? {}));
+  r.post("/api/messaging/templates/preview", ctx => templates.previewTemplate(ctx.user!, ctx.body ?? {}));
+  r.get("/api/me/contact", ctx => templates.myContact(ctx.user!));
+  r.post("/api/me/contact", ctx => templates.saveMyContact(ctx.user!, ctx.body ?? {}));
+  // GS 1.5.7: calendar feed
+  r.get("/api/me/calendar", ctx => calendar.calendarStatus(ctx.user!));
+  r.post("/api/me/calendar", ctx => calendar.newCalendarFeed(ctx.user!));
+  r.post("/api/me/calendar/stop", ctx => calendar.stopCalendarFeed(ctx.user!));
+  r.get("/api/public/calendar/:token", async ctx => {
+    const tok = ctx.params.token.replace(/\.ics$/, "");
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(tok)) throw badRequest("request.invalid_id");
+    const ics = await calendar.calendarFeed(tok);
+    ctx.res.writeHead(200, { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="sifmis.ics"', "cache-control": "private, max-age=300" });
+    ctx.res.end(ics);
+  }, { auth: false });
+  // GS 1.5.14: PKI
+  r.get("/api/me/signing-key", ctx => pki.mySigningKey(ctx.user!));
+  r.post("/api/security/users/:id/signing-key/retire", ctx => pki.retireKey(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.get("/api/security/certificates", ctx => pki.listCertificates(ctx.user!, qa(ctx)));
+  r.post("/api/security/certificates", ctx => pki.registerCertificate(ctx.user!, ctx.body ?? {}));
+  r.post("/api/security/certificates/:id/retire", ctx => pki.retireCertificate(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  for (const [path, run, type] of [["/api/public/pki/ca.pem", () => pki.caCertificate(), "application/x-pem-file"], ["/api/public/pki/crl.pem", () => pki.crl(), "application/x-pem-file"]] as const)
+    r.get(path, async ctx => { const pem = await run(); ctx.res.writeHead(200, { "content-type": type, "cache-control": "max-age=300" }); ctx.res.end(pem); }, { auth: false });
+  // GS 1.5.13: document management
+  r.get("/api/edm/documents", ctx => edm.search(ctx.user!, qa(ctx)));
+  r.post("/api/edm/documents", ctx => edm.upload(ctx.user!, ctx.body ?? {}));
+  r.get("/api/edm/documents/:id/content", async ctx => {
+    const f = await edm.content(ctx.user!, id(ctx.params.id));
+    ctx.res.writeHead(200, { "content-type": f.mime, "content-length": f.bytes.length, "content-disposition": `${ctx.query.get("download") ? "attachment" : "inline"}; filename="${f.filename.replace(/"/g, "")}"`,
+      "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "sandbox" });
+    ctx.res.end(f.bytes);
+  });
+  r.get("/api/edm/meta", () => ({ types: edm.DOC_TYPES, entities: edm.entities() }));
+  // GS 1.6.1: service desk
+  r.get("/api/servicedesk/kb", ctx => sd.searchKb(ctx.user!, qa(ctx)));
+  r.post("/api/servicedesk/kb", ctx => sd.saveKb(ctx.user!, null, ctx.body ?? {}));
+  r.post("/api/servicedesk/kb/:id", ctx => sd.saveKb(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.post("/api/servicedesk/kb/:id/feedback", ctx => sd.kbFeedback(ctx.user!, id(ctx.params.id), String(ctx.body?.kind ?? "")));
+  r.get("/api/servicedesk/tickets", ctx => sd.listTickets(ctx.user!, qa(ctx)));
+  r.post("/api/servicedesk/tickets", ctx => sd.createTicket(ctx.user!, ctx.body ?? {}));
+  r.get("/api/servicedesk/tickets/:id", ctx => sd.getTicket(ctx.user!, id(ctx.params.id)));
+  r.post("/api/servicedesk/tickets/:id/act", ctx => sd.act(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.get("/api/servicedesk/dashboard", ctx => sd.dashboard(ctx.user!));
+  r.post("/api/servicedesk/sweep", async ctx => { if (ctx.user!.role !== "ADMIN") throw forbidden(); return sd.slaSweep(); });
+  // GS 1.5.8: code maps and prior-year restatement
+  r.get("/api/fiscal/code-maps", ctx => codemaps.listMaps(ctx.user!, qa(ctx)));
+  r.post("/api/fiscal/code-maps", ctx => codemaps.addMap(ctx.user!, ctx.body ?? {}));
+  r.post("/api/fiscal/code-maps/:id/delete", ctx => codemaps.removeMap(ctx.user!, id(ctx.params.id)));
+  r.get("/api/fiscal/restatement", async ctx => {
+    const x = await codemaps.restatement(ctx.user!, qa(ctx));
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `restatement-${x.segment}-${x.year}`, ["code", "from_codes", "current", "previous_restated", "change", "change_pct"]) : x;
+  });
+  // GS 1.5.5: reference data, webhooks, interface catalogue
+  r.get("/api/v1/reference", async ctx => { await clientFromKey(ctx.req, "reference.read"); return { datasets: reference.datasetNames().map(n => ({ name: n, url: `/api/v1/reference/${n}` })) }; }, { auth: false });
+  r.get("/api/v1/reference/:dataset", async ctx => {
+    await clientFromKey(ctx.req, "reference.read");
+    const d = await reference.dataset(ctx.params.dataset);
+    const etag = `"${d.version}"`;
+    if (ctx.req.headers["if-none-match"] === etag) { ctx.res.writeHead(304, { etag }); ctx.res.end(); return; }
+    ctx.res.setHeader("etag", etag);
+    return d;
+  }, { auth: false });
+  r.get("/api/integration/webhooks", ctx => reference.listSubscriptions(ctx.user!));
+  r.post("/api/integration/webhooks", ctx => reference.subscribe(ctx.user!, ctx.body ?? {}));
+  r.post("/api/integration/webhooks/:id/stop", ctx => reference.unsubscribe(ctx.user!, id(ctx.params.id)));
+  r.post("/api/integration/webhooks/run", async ctx => { if (ctx.user!.role !== "ADMIN") throw forbidden(); const changed = await reference.announceReferenceChanges(); return { changed, ...(await reference.deliverDue()) }; });
+  r.get("/api/integration/interfaces", ctx => reference.interfaces(ctx.user!));
+  // IN 1.1.16: masking status and access reviews
+  r.get("/api/security/masking", ctx => masking.maskingStatus(ctx.user!));
+  r.get("/api/security/access-reviews", ctx => masking.listReviews(ctx.user!));
+  r.post("/api/security/access-reviews", ctx => masking.signReview(ctx.user!, ctx.body ?? {}));
 
   // Results indicators
   r.get("/api/indicators", () => computeIndicators());

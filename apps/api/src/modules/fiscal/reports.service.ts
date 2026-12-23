@@ -385,23 +385,25 @@ async function revenueSummary(c: Db, p: P): Promise<Report> {
     rows: grouped(rows, [r => ({ key: r.cat, label: { code: r.cat, name_en: cats[r.cat]?.name_en ?? r.cat, name_ar: cats[r.cat]?.name_ar ?? r.cat, name_fr: cats[r.cat]?.name_fr ?? r.cat } })], sum) }] };
 }
 
-/** Net revenue of a month against the same month of the previous year; codes that changed are paired through revenue_code_map. */
+/** Net revenue of a month against the same month of the previous year; codes that changed (renamed, split, merged or excluded) are paired through the code maps. */
 async function revenueComparison(c: Db, p: P): Promise<Report> {
   const m = ymParam(p);
+  const used = new Set<string>();
   const scope = ["central", "local", "state"].includes(p.scope ?? "") ? p.scope! : "state";
   const col = scope === "central" ? "central" : scope === "local" ? "local" : "central + local";
   const py = m.year - 1, pFrom = `${py}-${F.pad2(m.month)}-01`, pTo = F.monthEnd(py, m.month);
   const cur = new Map((await c.query(`SELECT code, SUM(${col})::float8 AS n FROM (${F.REVENUE_SQL}) x WHERE d BETWEEN $1 AND $2 GROUP BY 1`, [m.mFrom, m.to])).rows.map((r: any) => [r.code, money(r.n)]));
   const prev = new Map((await c.query(`SELECT code, SUM(${col})::float8 AS n FROM (${F.REVENUE_SQL}) x WHERE d BETWEEN $1 AND $2 GROUP BY 1`, [pFrom, pTo])).rows.map((r: any) => [r.code, money(r.n)]));
-  const map = (await c.query("SELECT code, previous_code FROM revenue_code_map WHERE year = $1", [m.year])).rows;
+  const map = (await c.query("SELECT code, previous_code, share::float8 AS share FROM code_maps WHERE segment = 'REVENUE' AND year = $1", [m.year])).rows;
+  for (const x of map) if (!x.code) used.add(x.previous_code); // excluded from the comparison
   const codes = await revenueCodes(c);
-  const used = new Set<string>();
   const rows: Row[] = [];
   for (const rc of codes) {
-    const olds = map.filter((x: any) => x.code === rc.code).map((x: any) => x.previous_code);
-    const pairs = olds.length ? olds : (map.some((x: any) => x.previous_code === rc.code) ? [] : [rc.code]);
-    const prevAmt = money(pairs.reduce((s: number, k: string) => s + (prev.get(k) ?? 0), 0));
-    pairs.forEach((k: string) => used.add(k));
+    const mine = map.filter((x: any) => x.code === rc.code);
+    const olds = mine.map((x: any) => x.previous_code);
+    const pairs: [string, number][] = mine.length ? mine.map((x: any) => [x.previous_code, x.share]) : (map.some((x: any) => x.previous_code === rc.code) ? [] : [[rc.code, 1]]);
+    const prevAmt = money(pairs.reduce((s: number, [k, sh]) => s + (prev.get(k) ?? 0) * sh, 0));
+    pairs.forEach(([k]) => used.add(k));
     const now = cur.get(rc.code) ?? 0;
     if (!now && !prevAmt) continue;
     rows.push({ code: rc.code, previous_code: olds.length ? olds.join(", ") : rc.code, name_en: rc.name_en, name_ar: rc.name_ar, name_fr: rc.name_fr, mapped: olds.length > 0,
@@ -546,17 +548,17 @@ export async function listCodeMap(u: AuthUser, y?: any) {
   if (!REV_ROLES.includes(u.role)) throw forbidden();
   const year = Number(y ?? new Date().getFullYear());
   return (await db().query(
-    `SELECT m.year, m.code, c.name_en, c.name_ar, c.name_fr, m.previous_code, p.name_en AS previous_en, p.name_ar AS previous_ar, p.name_fr AS previous_fr, m.note
-       FROM revenue_code_map m JOIN revenue_codes c ON c.code = m.code JOIN revenue_codes p ON p.code = m.previous_code WHERE m.year = $1 ORDER BY m.code`, [year])).rows;
+    `SELECT m.year, m.code, c.name_en, c.name_ar, c.name_fr, m.previous_code, p.name_en AS previous_en, p.name_ar AS previous_ar, p.name_fr AS previous_fr, m.kind, m.share::float8 AS share, m.note
+       FROM code_maps m LEFT JOIN revenue_codes c ON c.code = m.code LEFT JOIN revenue_codes p ON p.code = m.previous_code WHERE m.segment = 'REVENUE' AND m.year = $1 ORDER BY m.code NULLS LAST, m.previous_code`, [year])).rows;
 }
 export async function addCodeMap(u: AuthUser, body: { year?: number; code?: string; previousCode?: string; note?: string }) {
   if (!["REVENUE_OFFICER", "BUDGET_DIRECTOR", "ADMIN"].includes(u.role)) throw forbidden();
   const year = Number(body?.year ?? new Date().getFullYear());
   const c = db();
   for (const k of [body?.code, body?.previousCode]) if (!(await c.query("SELECT 1 FROM revenue_codes WHERE code = $1", [k])).rows[0]) throw badRequest("fiscal.unknown_revenue_code", { code: k });
-  await c.query("INSERT INTO revenue_code_map (year, code, previous_code, note, created_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING", [year, body.code, body.previousCode, body?.note ?? null, u.id]);
+  await c.query("INSERT INTO code_maps (segment, year, code, previous_code, kind, note, created_by) VALUES ('REVENUE',$1,$2,$3,'RENAMED',$4,$5) ON CONFLICT DO NOTHING", [year, body.code, body.previousCode, body?.note ?? null, u.username]);
   const { audit } = await import("../audit/audit.service.js");
-  await audit(c, { actor: u.username, action: "fiscal.code_map_add", entity: "revenue_code_map", entityId: `${year}:${body.code}`, data: { previous: body.previousCode } });
+  await audit(c, { actor: u.username, action: "fiscal.code_map_add", entity: "code_maps", entityId: `${year}:${body.code}`, data: { previous: body.previousCode } });
   return { year, code: body.code, previousCode: body.previousCode };
 }
 

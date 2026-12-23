@@ -1,6 +1,6 @@
 # Runs on every push and pull request: type checks, translation/RTL checks, API tests on both
 # database drivers, a dependency audit, every browser rehearsal, a passive OWASP ZAP scan, the
-# backup and restore drill, and the Docker stack.
+# backup and restore drill, the cross-browser and mobile check, and the Docker stack.
 name: CI
 on:
   push:
@@ -113,6 +113,39 @@ jobs:
           name: load-smoke
           path: |
             load-results/
+            *.log
+
+  browsers:
+    # GS 1.5.7: the same journey in Chromium (Chrome, Edge), Firefox and WebKit (Safari), and on
+    # iPhone and Android screens, in Arabic and English
+    needs: test
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: zc, POSTGRES_PASSWORD: zc, POSTGRES_DB: zenithcore }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zc" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run build:web
+      - name: Start the sandboxes and the API
+        run: |
+          npm run start:cbs > cbs.log 2>&1 &
+          npm run db:seed
+          DEMO_MODE=1 CBS_URL=http://localhost:8090 JWT_SECRET=ci-only-secret npm start > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/api/health/deep && break; sleep 2; done
+      - run: node scripts/browsers-smoke.mjs http://localhost:8080 browsers
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browsers
+          path: |
+            browsers/
             *.log
 
   docker:

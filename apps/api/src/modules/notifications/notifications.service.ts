@@ -1,5 +1,6 @@
 import { Db, db } from "../../db/index.js";
 import { AuthUser } from "../../lib/http.js";
+import { deliver } from "../messaging/templates.service.js";
 
 /** Notification keys are translated by the client; params fill the placeholders. */
 export async function notify(c: Db, n: { userId?: number; role?: string; orgId?: string; key: string; params?: any; documentId?: number }) {
@@ -7,6 +8,8 @@ export async function notify(c: Db, n: { userId?: number; role?: string; orgId?:
     "INSERT INTO notifications (recipient_user_id, recipient_role, recipient_org_id, key, params, document_id) VALUES ($1,$2,$3,$4,$5,$6)",
     [n.userId ?? null, n.role ?? null, n.orgId ?? null, n.key, n.params ?? {}, n.documentId ?? null],
   );
+  // and by email / SMS where the Ministry has a template for the event (GS 1.5.6)
+  await deliver(c, n);
 }
 
 const MINE = `(recipient_user_id = $1 OR (recipient_user_id IS NULL AND recipient_role = $2 AND (recipient_org_id IS NULL OR recipient_org_id = $3)))`;
