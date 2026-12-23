@@ -57,6 +57,9 @@ import * as cal from "./modules/accounting/calendar.service.js";
 import * as regional from "./modules/accounting/regional.service.js";
 import * as daily from "./modules/accounting/daily.service.js";
 import * as glYears from "./modules/accounting/years.service.js";
+import * as fiscal from "./modules/fiscal/reports.service.js";
+import * as analytics from "./modules/fiscal/analytics.service.js";
+import * as openPortal from "./modules/fiscal/portal.service.js";
 import { createCall, decide as decideSubmission, enact, getSubmission, listCalls, ministries, saveLines, submit as submitBudget, units, setFramework, approveFramework, prefillFromBaseline, mtefReport } from "./modules/budgetprep/budgetprep.service.js";
 import { bridge, referenceCodes, setMapping, cashStatement as gfsStatement, economic as gfsEconomic, functional as gfsFunctional, matrix as gfsMatrix, GFS_READERS } from "./modules/gfs/gfs.service.js";
 import { closeCommitment, createCommitment, decideVisa, getCommitment, listCommitments } from "./modules/commitments/commitments.service.js";
@@ -183,6 +186,27 @@ export function buildRoutes(): Router {
     return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `local-ledger-${x.governorate}-${x.to}`, ["account", "class", "name_en", "name_ar", "opening", "debits", "credits", "closing"]) : x;
   });
   r.get("/api/accounting/regional/sample", async ctx => ({ csv: await regional.sampleBatch(ctx.user!, { date: ctx.query.get("date") ?? undefined, governorate: ctx.query.get("governorate") ?? undefined, batchNo: ctx.query.get("batchNo") ?? undefined }) }));
+  // Stage 8 – fiscal reports (FP 7)
+  r.get("/api/fiscal/reports", ctx => fiscal.REPORTS.filter(k => fiscal.rolesOf(k).includes(ctx.user!.role)));
+  r.get("/api/fiscal/reports/:report", async ctx => {
+    const p = Object.fromEntries([...ctx.query.entries()]);
+    const x = await fiscal.fiscalReport(ctx.user!, ctx.params.report, p);
+    if (!wantsExport(ctx)) return x;
+    const sec = x.sections.find(s => s.key === p.section) ?? x.sections[0];
+    const rows = fiscal.flatRows(sec, p.lang ?? "en");
+    return maybeCsv(ctx, rows, `fiscal-${x.report}-${Object.values(x.params).filter(v => typeof v === "string" || typeof v === "number").join("-")}`, ["kind", ...sec.columns.map(c => c.key)]);
+  });
+  r.get("/api/analytics", ctx => analytics.datasets(ctx.user!));
+  r.get("/api/analytics/:dataset", async ctx => {
+    const x = await analytics.analyse(ctx.user!, ctx.params.dataset, { by: ctx.query.get("by") ?? undefined, by2: ctx.query.get("by2") ?? undefined, measures: ctx.query.get("measures") ?? undefined, filters: ctx.query.get("filters") ?? undefined });
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `analytics-${x.dataset}-${x.by}${x.by2 ? `-${x.by2}` : ""}`, [x.by, ...(x.by2 ? [x.by2] : []), ...x.measures]) : x;
+  });
+  r.get("/api/fiscal/units", ctx => fiscal.listUnits(ctx.user!));
+  r.get("/api/fiscal/watchlist", ctx => fiscal.listWatch(ctx.user!));
+  r.post("/api/fiscal/watchlist", ctx => fiscal.addWatch(ctx.user!, ctx.body ?? {}));
+  r.post("/api/fiscal/watchlist/:code/delete", ctx => fiscal.removeWatch(ctx.user!, decodeURIComponent(ctx.params.code)));
+  r.get("/api/fiscal/code-map", ctx => fiscal.listCodeMap(ctx.user!, ctx.query.get("year") ?? undefined));
+  r.post("/api/fiscal/code-map", ctx => fiscal.addCodeMap(ctx.user!, ctx.body ?? {}));
   r.get("/api/accounting/years", ctx => glYears.listYears(ctx.user!));
   r.post("/api/accounting/years/:year/prepare", ctx => glYears.prepareYear(ctx.user!, ctx.params.year, ctx.body ?? {}));
   r.get("/api/accounting/years/:year/revenue-months", async ctx => {
@@ -973,6 +997,22 @@ export function buildRoutes(): Router {
   // Public portal (no sign-in): budget data, helpdesk, receipt verification
   r.get("/api/public/contracts", () => publicContracts(), { auth: false });
   r.get("/api/public/budget", () => publicBudget(), { auth: false });
+  // Budget Transparency Portal – open data (FP 7.3): aggregates only, machine-readable
+  r.get("/api/public/open-data", async ctx => {
+    const x = await openPortal.openData({ dataset: ctx.query.get("dataset") ?? undefined, by: ctx.query.get("by") ?? undefined, by2: ctx.query.get("by2") ?? undefined, year: ctx.query.get("year") ?? undefined, filters: ctx.query.get("filters") ?? undefined });
+    const f = ctx.query.get("format");
+    if (!f) return x;
+    if (!["csv", "xml", "json"].includes(f)) throw badRequest("portal.format_not_offered");
+    const rows = x.rows.map((r: any) => ({ ...r, ...Object.fromEntries([x.by, ...(x.by2 ? [x.by2] : [])].map(k => [`${k}_name`, x.names[k]?.[r[k]]?.en ?? ""])) }));
+    return maybeCsv(ctx, rows, `open-data-${x.dataset}-${x.by}${x.by2 ? `-${x.by2}` : ""}`, [x.by, `${x.by}_name`, ...(x.by2 ? [x.by2, `${x.by2}_name`] : []), ...x.measures]);
+  }, { auth: false });
+  r.get("/api/public/regions", ctx => openPortal.regions(ctx.query.get("year") ?? undefined), { auth: false });
+  r.get("/api/public/indicators", () => openPortal.publicIndicators(), { auth: false });
+  r.get("/api/public/iati.xml", async ctx => {
+    const xml = await openPortal.iati();
+    ctx.res.writeHead(200, { "content-type": "application/xml; charset=utf-8", "content-disposition": "attachment; filename=\"iati-activities-SY-MOF.xml\"" });
+    ctx.res.end(xml);
+  }, { auth: false });
   r.post("/api/public/forms/verify", ctx => { publicRateLimit("verify:" + clientIp(ctx.req), 60); return verifyPrinted(ctx.body.code); }, { auth: false });
   r.post("/api/public/helpdesk", ctx => { publicRateLimit(clientIp(ctx.req)); return submitQuestion(ctx.body); }, { auth: false });
   r.post("/api/public/helpdesk/status", ctx => { publicRateLimit("status:" + clientIp(ctx.req), 60); return questionStatus(ctx.body.ref, ctx.body.accessCode); }, { auth: false });

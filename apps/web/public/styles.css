@@ -269,3 +269,28 @@ td.dc-W, td.dc-H { background: var(--sunk); color: var(--muted); }
 ul.tree { list-style: none; margin: 0; padding-inline-start: 18px; border-inline-start: 1px dashed var(--line, #d4dbe6); }
 ul.tree > li { margin: 6px 0; }
 .panel > ul.tree { border: 0; padding-inline-start: 0; }
+
+/* fiscal reports: sub-totals and totals; analytics: slicers and horizontal bars; portal: governorate map */
+tr.subtotal th, tr.subtotal td { font-weight: 600; background: var(--sunk); }
+tr.total th, tr.total td { font-weight: 700; border-top: 2px solid var(--line-strong, var(--line)); }
+tr.note-row th, tr.note-row td { font-style: italic; }
+.slicers { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.slicer { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 4px 10px; }
+.slicer summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
+.slicer-list { display: grid; gap: 4px; padding: 6px 0; max-height: 240px; overflow: auto; min-width: 220px; }
+.hbars { display: grid; gap: 6px; }
+.hbar { display: grid; grid-template-columns: minmax(140px, 32%) 1fr minmax(110px, auto); gap: 10px; align-items: center; font-size: .86rem; }
+.hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { height: 14px; background: var(--sunk); border-radius: 4px; overflow: hidden; }
+.hbar-fill { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+[dir="rtl"] .hbar-fill { border-radius: 4px 0 0 4px; margin-inline-start: auto; margin-inline-end: 0; }
+.hbar-value { text-align: end; font-variant-numeric: tabular-nums; }
+.tilemap { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 560px; }
+.tile { aspect-ratio: 1.25; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; justify-content: space-between; font-size: .74rem; border: 1px solid var(--line); color: var(--ink); background: var(--surface); text-align: start; }
+.tile b { font-size: .8rem; }
+.tile.on { outline: 2px solid var(--accent); }
+.legend-ramp { display: flex; gap: 0; height: 10px; width: 200px; border-radius: 4px; overflow: hidden; }
+.legend-ramp span { flex: 1; }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }
+.note.warn a, .note.bad a { color: var(--accent-strong, var(--accent)); }

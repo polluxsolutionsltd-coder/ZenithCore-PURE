@@ -28,6 +28,7 @@ import { PayablesPage } from "./pages/Payables";
 import { SupplierPortalPage } from "./pages/SupplierPortal";
 import { CashPage } from "./pages/Cash";
 import { AccountingPage } from "./pages/Accounting";
+import { FiscalPage } from "./pages/Fiscal";
 import { ContractPage, ContractsPage } from "./pages/Contracts";
 import { HelpPage } from "./pages/Help";
 import { AssetsPage } from "./pages/Assets";
@@ -89,6 +90,7 @@ function App() {
   const apMatch = /^\/payables(?:\/([a-z]+))?$/.exec(route);
   const cashMatch = /^\/cash(?:\/([a-z]+))?$/.exec(route);
   const accMatch = /^\/accounting(?:\/([a-z]+))?$/.exec(route);
+  const fiscalMatch = /^\/fiscal(?:\/([a-z]+))?$/.exec(route);
   let page: React.ReactNode;
   if ((route === "/inbox" || route === "/portal") && me.role === "EMPLOYEE") page = <PortalPage me={me} />;
   else if (me.role === "SUPPLIER") page = <SupplierPortalPage />; // the claims portal is all a supplier's account reaches
@@ -107,6 +109,7 @@ function App() {
   else if (procMatch) page = <ProcurementPage key={route} role={me.role} tab={procMatch[1] as any} />;
   else if (cashMatch) page = <CashPage key={route} role={me.role} tab={cashMatch[1]} />;
   else if (accMatch) page = <AccountingPage key={route} role={me.role} tab={accMatch[1]} />;
+  else if (fiscalMatch) page = <FiscalPage key={route} role={me.role} tab={fiscalMatch[1]} />;
   else if (apMatch) page = <PayablesPage key={route} role={me.real_role === "SUPER_USER" ? "SUPER_USER" : me.role} tab={apMatch[1]} />;
   else if (drawMatch) page = <NewDocument key={route} commitmentId={Number(drawMatch[1])} />;
   else if (route === "/ledger") page = <LedgerPage role={me.role} />;

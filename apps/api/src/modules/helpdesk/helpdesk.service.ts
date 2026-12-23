@@ -102,7 +102,7 @@ export async function publicBudget() {
   const rows = (await db().query(
     `SELECT m.id AS ministry_id, m.name_en, m.name_ar, m.name_fr,
             SUM(${sypSql("b.allotment", "b.currency", rates)})::float8 AS allotment,
-            COALESCE(SUM((SELECT SUM(p.amount * COALESCE(p.fx_rate, 1)) FROM payment_orders p JOIN documents d ON d.id = p.document_id WHERE d.budget_line_id = b.id AND p.status = 'SETTLED')), 0)::float8 AS paid
+            COALESCE(SUM((SELECT SUM(l.debit - l.credit) FROM ledger_entries l WHERE l.budget_line_id = b.id AND l.account LIKE 'EXP:%' AND l.source <> 'year_end')), 0)::float8 AS paid
        FROM budget_lines b JOIN orgs m ON m.id = b.ministry_id WHERE b.year = $1 GROUP BY m.id, m.name_en, m.name_ar, m.name_fr ORDER BY m.id`, [year])).rows;
   const revenue = (await db().query(
     `SELECT c.code, c.name_en, c.name_ar, c.name_fr, COALESCE(SUM(e.amount), 0)::float8 AS collected

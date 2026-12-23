@@ -246,6 +246,8 @@ function Periods({ role }: { role: string }) {
   const list = useAsync(() => get<any[]>("/api/ledger/periods"), []);
   const [error, setError] = useState<any>(null);
   const close = async (p: string) => { setError(null); try { await post(`/api/ledger/periods/${p}/close`); list.reload(); } catch (e) { setError(e); } };
+  // periods close in order: the earliest open period that has ended (adjustment periods close with their year)
+  const nextToClose = [...(list.data ?? [])].reverse().find((p: any) => p.status === "OPEN" && !p.current && !p.adjustment)?.period;
   return (
     <div className="stack">
       <ErrorNote error={error || list.error} />
@@ -256,7 +258,7 @@ function Periods({ role }: { role: string }) {
             <td className="mono">{p.period}{p.adjustment && <span className="chip warn"> {t("gl.adjustment_period")}</span>}</td><td className="nowrap small">{p.start} … {p.end ?? t("gl.open_ended")}</td><td className="n">{p.entries}</td><td className="n">{money(p.debits)}</td><td className="n">{money(p.credits)}</td>
             <td>{p.status === "CLOSED" ? <span className="chip ok">{t("gl.closed_by", { who: p.closed.closed_by, at: date(p.closed.closed_at) })}</span>
               : p.current ? <span className="chip quiet">{t("gl.current")}</span> : <span className="chip warn">{t("gl.open")}{p.pendingVouchers ? ` · ${t("gl.pending", { n: p.pendingVouchers })}` : ""}</span>}</td>
-            <td>{role === "TREASURY_HQ" && p.status === "OPEN" && !p.current && <button className="btn" onClick={() => close(p.period)}>✒ {t("gl.close")}</button>}</td>
+            <td>{role === "TREASURY_HQ" && p.period === nextToClose && <button className="btn" onClick={() => close(p.period)}>✒ {t("gl.close")}</button>}</td>
           </tr>
         ))}</tbody>
       </table></div>}

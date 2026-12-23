@@ -3,6 +3,7 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { Lang } from "../i18n/messages";
 import { ErrorNote, Field, Loading, useAsync } from "../components/common";
+import { Indicators, OpenData, RegionsMap } from "./PublicData";
 
 /** Transparency Portal and Citizen's Budget Helpdesk – open to everyone, no account needed. */
 export function PublicPortal() {
@@ -93,6 +94,10 @@ export function PublicPortal() {
                   <td>{day(c.signed_on)}</td><td>{t(`ct.status_${c.status}`)}</td></tr>))}</tbody>
             </table></div>)}
         </section>
+
+        <OpenData />
+        <RegionsMap />
+        <Indicators />
 
         <div className="grid2">
           <section className="panel stack" aria-labelledby="ask-h">

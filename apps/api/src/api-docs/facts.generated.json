@@ -355,6 +355,179 @@
    ],
    "csv": false
   },
+  "GET /api/fiscal/reports": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/fiscal/reports/:report": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "GET /api/analytics": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/analytics/:dataset": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "by",
+    "by2",
+    "filters",
+    "format",
+    "measures"
+   ],
+   "csv": true
+  },
+  "GET /api/fiscal/units": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/fiscal/watchlist": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/fiscal/watchlist": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/fiscal/watchlist/:code/delete": {
+   "who": [
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/fiscal/code-map": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "POST /api/fiscal/code-map": {
+   "who": [
+    "ADMIN",
+    "BUDGET_DIRECTOR",
+    "REVENUE_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
   "GET /api/accounting/years": {
    "who": [
     "ACCOUNTANT",
@@ -6531,6 +6704,35 @@
    "csv": false
   },
   "GET /api/public/budget": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/public/open-data": {
+   "who": "public",
+   "query": [
+    "by",
+    "by2",
+    "dataset",
+    "filters",
+    "format",
+    "year"
+   ],
+   "csv": true
+  },
+  "GET /api/public/regions": {
+   "who": "public",
+   "query": [
+    "year"
+   ],
+   "csv": false
+  },
+  "GET /api/public/indicators": {
+   "who": "public",
+   "query": [],
+   "csv": false
+  },
+  "GET /api/public/iati.xml": {
    "who": "public",
    "query": [],
    "csv": false

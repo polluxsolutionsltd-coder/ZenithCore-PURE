@@ -285,7 +285,7 @@ function SubWarrants({ role }: { role: string }) {
         lines: Object.entries(amounts).filter(([, v]) => v.trim()).map(([lineId, v]) => ({ lineId, amount: Number(v) })) }).then(() => setAmounts({})), t("bm.submitted")); }}>
         <div className="eyebrow">{t(tier === 2 ? "bm.new_sw" : "bm.new_ssw")}</div>
         <div className="grid4">
-          <Field label={t("bm.kind")}><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="ISSUE">{t("wr.kind_ISSUE")}</option><option value="WITHDRAWAL">{t("wr.kind_WITHDRAWAL")}</option></select></Field>
+          <Field label={t("bm.kind")}><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="ISSUE">{t("wr.kind_ISSUE")}</option><option value="WITHDRAWAL">{t("wr.kind_WITHDRAWAL")}</option><option value="OFFSET">{t("wr.kind_OFFSET")}</option></select></Field>
           <Field label={t("bm.recipient")}><select required value={f.recipientId} onChange={e => { setF({ ...f, recipientId: e.target.value }); setAmounts({}); }}><option value="" />{recipients.map((o: any) => <option key={o.id} value={o.id}>{name(o)}</option>)}</select></Field>
           <Field label={t("bm.month")}><select value={f.month} onChange={e => setF({ ...f, month: e.target.value })}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></Field>
           <Field label={t("bm.note")}><input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
@@ -293,10 +293,11 @@ function SubWarrants({ role }: { role: string }) {
         {f.recipientId && <div className="tbl"><table><thead><tr><th>{t("bm.line")}</th><th className="n">{t("bm.released")}</th><th className="n">{t("bm.available")}</th><th>{t("bm.amount")}</th></tr></thead>
           <tbody>{myLines.map((l: any) => <tr key={l.id}><td><span className="mono small">{l.id}</span> {name(l)}</td><td className="n">{money(l.released)}</td><td className="n">{money(l.available)}</td>
             <td><input className="n" size={10} aria-label={`${t("bm.amount")} ${l.id}`} value={amounts[l.id] ?? ""} onChange={e => setAmounts({ ...amounts, [l.id]: e.target.value })} /></td></tr>)}</tbody></table></div>}
+        {f.kind === "OFFSET" && <p className="small muted">{t("bm.offset_hint")}</p>}
         <div className="ctrl"><button className="btn primary">{t("bm.submit")}</button></div>
       </form>}
       {!list.data ? <Loading /> : !list.data.length ? <p className="muted">{t("common.none")}</p> : list.data.map(s => <article key={s.id} className="panel stack" data-testid={`sw-${s.ref}`}>
-        <div className="row-between"><div><b className="mono">{s.ref}</b> · {t(s.tier === 2 ? "bm.sw" : "bm.ssw")} · {name(s, "issuer_")} → {name(s, "recipient_")} · <b>{s.kind === "WITHDRAWAL" ? "−" : ""}{money(s.total)}</b>{s.kind === "WITHDRAWAL" && <> <span className="chip warn">{t("wr.kind_WITHDRAWAL")}</span></>}</div>
+        <div className="row-between"><div><b className="mono">{s.ref}</b> · {t(s.tier === 2 ? "bm.sw" : "bm.ssw")} · {name(s, "issuer_")} → {name(s, "recipient_")} · <b>{s.kind === "WITHDRAWAL" ? "−" : ""}{money(s.total)}</b>{s.kind !== "ISSUE" && <> <span className="chip warn">{t(`wr.kind_${s.kind}`)}</span></>}</div>
           <div className="ctrl"><span className={`chip ${s.status === "APPROVED" ? "ok" : s.status === "REJECTED" ? "bad" : "warn"}`}>{t(`wr.status_${s.status}`)}</span><PrintButton form="sub-warrant" id={s.id} compact /></div></div>
         <div className="tbl"><table><tbody>{s.lines.map((l: any) => <tr key={l.line}><td>{l.programme}</td><td>{l.economic}</td><td><span className="mono small">{l.line}</span> {name(l)}</td><td className="n">{money(l.amount)}</td></tr>)}</tbody></table></div>
         <div className="small muted">{t("gl.prepared_by", { who: s.created_by_name, at: date(s.created_at) })}{s.decided_by_name && ` · ${t("gl.decided_by", { who: s.decided_by_name, at: date(s.decided_at) })}`}{s.batch_ref && ` · ${s.batch_ref}`}</div>

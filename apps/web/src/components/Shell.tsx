@@ -88,6 +88,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/gfs", "nav.gfs", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/ledger", "nav.ledger", ["ACCOUNTANT", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/accounting", "nav.accounting", accountingTabs(me.role).length > 0],
+    ["/fiscal", "nav.fiscal", ["TREASURY_HQ", "BUDGET_DIRECTOR", "ACCOUNTANT", "AUDITOR", "ADMIN", "TOP_MANAGEMENT", "REVENUE_OFFICER", "MINISTRY_APPROVER", "FIN_CONTROLLER", "SPENDING_UNIT", "DEBT_OFFICER", "PROCUREMENT_OFFICER", "HR_OFFICER", "PENSION_OFFICER", "STORES_OFFICER"].includes(me.role)],
     ["/hr", "nav.hr", ["HR_OFFICER", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/releases", "nav.releases", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/budget", "nav.budget", ["BUDGET_DIRECTOR", "TREASURY_HQ", "MINISTRY_APPROVER", "ADMIN", "AUDITOR", "SPENDING_UNIT"].includes(me.role)],

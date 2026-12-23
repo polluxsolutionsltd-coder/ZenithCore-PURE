@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-649 operations in 34 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+663 operations in 35 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -815,6 +815,23 @@ Item Master, invoices and the supplier claims portal, commitment increases, vend
 | `POST` | `/api/year-end/purge` | Move a past year's finished invoices off line, keeping a summary | Treasury HQ |
 | `POST` | `/api/year-end/carry-forward` | Carry the balances of asset and liability accounts to the new year | Treasury HQ |
 
+## Fiscal reporting
+
+Daily, five-day and monthly fiscal reports, funds and commitment reports by type of sub-warrant, vendor and contract reports, and analytics with slicers (FP 7).
+
+| Method | Path | What it does | Who may call it |
+|---|---|---|---|
+| `GET` | `/api/fiscal/reports` | The fiscal reports the user may run | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/fiscal/reports/{report}` | A fiscal report (sections with headings, sub-totals and totals); ?format= downloads a section (?section=) as CSV, Excel, Word, HTML, XML, JSON or PDF/A <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/analytics` | Datasets the user may analyse, with their dimensions and measures | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/analytics/{dataset}` | Figures of a dataset by one or two dimensions, filtered by slicers (?filters= JSON), with slicer values and names <br><small>query: `by`, `by2`, `filters`, `format`, `measures`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/fiscal/units` | Spending units the user may report on | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Financial Controller, Ministry approver, Procurement officer, Spending unit, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/fiscal/watchlist` | Classifications under continuous monitoring | Accountant (general ledger), Administrator, Auditor, Budget Directorate, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/fiscal/watchlist` | Add a classification to the watch list (Treasury HQ) | Treasury HQ |
+| `POST` | `/api/fiscal/watchlist/{code}/delete` | Remove a classification from the watch list | Treasury HQ |
+| `GET` | `/api/fiscal/code-map` | Revenue codes paired with last year's codes <br><small>query: `year`</small> | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Revenue officer (cashier), SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/fiscal/code-map` | Pair a revenue code with last year's code | Administrator, Budget Directorate, Revenue officer (cashier) |
+
 ## Accounting core
 
 Accounting calendar and adjustment period, chart maintenance and roll-up, regional batches, the daily close and daily trial balance, the balance of budget execution and fiscal years (GS 1.1, 1.2, 1.4).
@@ -875,6 +892,10 @@ The public portal: no sign-in.
 |---|---|---|---|
 | `GET` | `/api/public/contracts` | Contract awards | Anyone (no sign-in) |
 | `GET` | `/api/public/budget` | The budget and its execution, by ministry | Anyone (no sign-in) |
+| `GET` | `/api/public/open-data` | Open data: budget, revenue or payments by a BC-CoA segment; ?format=csv|xml|json <br><small>query: `by`, `by2`, `dataset`, `filters`, `format`, `year`</small> | Anyone (no sign-in) |
+| `GET` | `/api/public/regions` | Budget, payments and revenue by governorate <br><small>query: `year`</small> | Anyone (no sign-in) |
+| `GET` | `/api/public/indicators` | Results indicators (monitoring and evaluation) | Anyone (no sign-in) |
+| `GET` | `/api/public/iati.xml` | Externally financed activities as an IATI 2.03 activity file | Anyone (no sign-in) |
 | `POST` | `/api/public/forms/verify` | Verify a printed form's code | Anyone (no sign-in) |
 | `POST` | `/api/public/helpdesk` | Send an enquiry to the help desk | Anyone (no sign-in) |
 | `POST` | `/api/public/helpdesk/status` | Follow an enquiry | Anyone (no sign-in) |

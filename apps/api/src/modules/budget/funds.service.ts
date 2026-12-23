@@ -10,7 +10,10 @@
  *     agency. Commitments and payment requests drawn in the agency's name use that allocation; the
  *     unit's own spending cannot touch it.
  *
- * Every tier can be withdrawn in full or in part, within what is unspent at that tier. Each
+ * Every tier can be withdrawn in full or in part, within what is unspent at that tier. An OFFSET moves
+ * funds between classifications of the same recipient in one approval: its lines are signed and net to
+ * zero; a negative line is checked like a withdrawal and a positive one like an issue. The reports analyse
+ * allocations by these types: authorized (issues), recovered (withdrawals) and offset. Each
  * sub-warrant is prepared by one person and approved by another of the issuing body, signed.
  * Whether a ministry works in two tiers (Treasury warrant straight to the unit, as before) or
  * three is a dated rule, FUNDS_RELEASE_TIERS, so it can be switched ministry by ministry.
@@ -69,17 +72,25 @@ async function check(c: Db, sw: { tier: number; kind: string; issuer: string; re
     if (b.released === null) { errors.push({ row, code: "release.line_not_controlled" }); continue; }
     if (seen.has(l.lineId)) { errors.push({ row, code: "release.duplicate_line" }); continue; }
     seen.add(l.lineId);
-    if (!isMoney(l.amount)) { errors.push({ row, code: "release.invalid_amount" }); continue; }
-    const amount = Number(l.amount);
-    if (sw.tier === 2 && sw.kind === "ISSUE") {
-      if (Number(b.released) + amount + await pendingOn(c, b.id, 2, "ISSUE", null, exclude) > Number(b.allotment)) { errors.push({ row, code: "release.over_allotment", open: money(Number(b.allotment) - Number(b.released)) }); continue; }
+    const signed = Number(l.amount);
+    if (!isMoney(sw.kind === "OFFSET" ? Math.abs(signed) : signed)) { errors.push({ row, code: "release.invalid_amount" }); continue; }
+    const amount = Math.abs(signed);
+    const kind = sw.kind === "OFFSET" ? (signed < 0 ? "WITHDRAWAL" : "ISSUE") : sw.kind;
+    if (sw.tier === 2 && sw.kind === "OFFSET") {   // net per classification: a move within one classification needs no warrant room
       const k = perKey.get(keyOf(b)) ?? { line: b, amount: 0, rows: [] };
-      k.amount += amount; k.rows.push(row); perKey.set(keyOf(b), k);
+      k.amount += signed; k.rows.push(row); perKey.set(keyOf(b), k);
+    }
+    if (sw.tier === 2 && kind === "ISSUE") {
+      if (Number(b.released) + amount + await pendingOn(c, b.id, 2, "ISSUE", null, exclude) > Number(b.allotment)) { errors.push({ row, code: "release.over_allotment", open: money(Number(b.allotment) - Number(b.released)) }); continue; }
+      if (sw.kind !== "OFFSET") {
+        const k = perKey.get(keyOf(b)) ?? { line: b, amount: 0, rows: [] };
+        k.amount += amount; k.rows.push(row); perKey.set(keyOf(b), k);
+      }
     } else if (sw.tier === 2) { // withdrawal from a unit: what it has not reserved nor passed on
       const a = await lineAvailability(c, b.id);
       const open = money(Math.min(Number(b.released), a.available) - await pendingOn(c, b.id, 2, "WITHDRAWAL", null, exclude));
       if (amount > open) errors.push({ row, code: "release.over_unspent", open });
-    } else if (sw.kind === "ISSUE") { // to an agency: from what the unit itself has free
+    } else if (kind === "ISSUE") { // to an agency: from what the unit itself has free
       const a = await lineAvailability(c, b.id);
       const open = money(a.available - await pendingOn(c, b.id, 3, "ISSUE", null, exclude));
       if (amount > open) errors.push({ row, code: "funds.over_available", open });
@@ -91,8 +102,14 @@ async function check(c: Db, sw: { tier: number; kind: string; issuer: string; re
   }
   // tier 2 issues: within what the Treasury warranted for each classification, net of other pending sub-warrants
   for (const k of perKey.values()) {
+    if (k.amount <= 0) continue;
     const p = await classificationPosition(c, k.line, exclude);
     if (k.amount > p.open) for (const row of k.rows) errors.push({ row, code: "funds.over_warrant", open: p.open });
+  }
+  if (sw.kind === "OFFSET") {
+    const net = money(lines.reduce((t, l) => t + Number(l.amount || 0), 0));
+    if (net !== 0) errors.push({ row: 0, code: "funds.offset_not_balanced", open: net });
+    if (!lines.some(l => Number(l.amount) < 0) || !lines.some(l => Number(l.amount) > 0)) errors.push({ row: 0, code: "funds.offset_two_sides" });
   }
   return errors;
 }
@@ -113,13 +130,13 @@ async function parties(c: Db, u: AuthUser, tier: number, recipientId: string) {
 
 async function insertSubWarrant(c: Db, u: AuthUser, x: { tier: number; kind: string; month: number; issuer: string; recipient: string; note?: string | null; batch?: string | null }, lines: Line[]) {
   const seq = (await c.query("SELECT nextval('sub_warrant_seq') AS n")).rows[0].n;
-  const ref = `${x.tier === 2 ? "SW" : "SSW"}${x.kind === "WITHDRAWAL" ? "W" : ""}-${thisYear()}-${String(x.month).padStart(2, "0")}-${String(seq).padStart(5, "0")}`;
+  const ref = `${x.tier === 2 ? "SW" : "SSW"}${x.kind === "WITHDRAWAL" ? "W" : x.kind === "OFFSET" ? "O" : ""}-${thisYear()}-${String(x.month).padStart(2, "0")}-${String(seq).padStart(5, "0")}`;
   const s = (await c.query(
     `INSERT INTO sub_warrants (ref, tier, kind, year, month, issuer_id, recipient_id, note, batch_ref, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
     [ref, x.tier, x.kind, thisYear(), x.month, x.issuer, x.recipient, x.note ?? null, x.batch ?? null, u.id])).rows[0];
   for (const l of lines) await c.query("INSERT INTO sub_warrant_lines (sub_warrant_id, budget_line_id, amount) VALUES ($1,$2,$3)", [s.id, l.lineId, money(l.amount)]);
   const total = money(lines.reduce((t, l) => t + Number(l.amount), 0));
-  await audit(c, { actor: u.username, action: `funds.${x.tier === 2 ? "sub" : "subsub"}_${x.kind === "WITHDRAWAL" ? "withdrawal" : "warrant"}_submit`, entity: "sub_warrant", entityId: s.id,
+  await audit(c, { actor: u.username, action: `funds.${x.tier === 2 ? "sub" : "subsub"}_${x.kind === "WITHDRAWAL" ? "withdrawal" : x.kind === "OFFSET" ? "offset" : "warrant"}_submit`, entity: "sub_warrant", entityId: s.id,
     data: { ref, tier: x.tier, kind: x.kind, issuer: x.issuer, recipient: x.recipient, month: x.month, total, lines: lines.length, batch: x.batch } });
   return { id: s.id, ref, total };
 }
@@ -128,10 +145,10 @@ async function insertSubWarrant(c: Db, u: AuthUser, x: { tier: number; kind: str
 export async function createSubWarrant(u: AuthUser, x: { tier?: number; kind?: string; month?: number; recipientId?: string; note?: string; lines?: Line[] }) {
   const tier = Number(x.tier), kind = x.kind ?? "ISSUE", month = Number(x.month ?? new Date().getMonth() + 1);
   if (![2, 3].includes(tier)) throw badRequest("funds.invalid_tier");
-  if (!["ISSUE", "WITHDRAWAL"].includes(kind)) throw badRequest("release.invalid_kind");
+  if (!["ISSUE", "WITHDRAWAL", "OFFSET"].includes(kind)) throw badRequest("release.invalid_kind");
   if (!Number.isInteger(month) || month < 1 || month > 12) throw badRequest("funds.invalid_month");
   if (!Array.isArray(x.lines) || !x.lines.length) throw badRequest("release.lines_required");
-  if (kind === "WITHDRAWAL" && (x.note ?? "").trim().length < 10) throw badRequest("release.reason_required");
+  if (kind !== "ISSUE" && (x.note ?? "").trim().length < 10) throw badRequest("release.reason_required");
   return tx(async c => {
     const p = await parties(c, u, tier, String(x.recipientId));
     const errors = await check(c, { tier, kind, ...p }, x.lines!);
@@ -163,7 +180,7 @@ export async function decideSubWarrant(u: AuthUser, id: number, x: { decision?: 
     const errors = await check(c, { tier: s.tier, kind: s.kind, issuer: s.issuer_id, recipient: s.recipient_id }, lines, id);
     if (errors.length) throw conflict("release.invalid_lines", { errors });
     if (s.tier === 2) for (const l of lines)
-      await c.query("UPDATE budget_lines SET released = released + $2 WHERE id = $1", [l.lineId, s.kind === "WITHDRAWAL" ? -l.amount : l.amount]);
+      await c.query("UPDATE budget_lines SET released = released + $2 WHERE id = $1", [l.lineId, s.kind === "WITHDRAWAL" ? -l.amount : l.amount]);   // offsets are signed
     const total = money(lines.reduce((t: number, l: any) => t + l.amount, 0));
     const sig = await signDecision(c, u.id, { type: "sub_warrant", subWarrantId: id, ref: s.ref, tier: s.tier, kind: s.kind, recipient: s.recipient_id, total: total.toFixed(2),
       lines: lines.map((l: any) => `${l.lineId}:${l.amount.toFixed(2)}`).join("|") });
@@ -188,7 +205,7 @@ export async function listSubWarrants(u: AuthUser, f: { tier?: number; status?: 
        FROM sub_warrants s JOIN orgs i ON i.id = s.issuer_id JOIN orgs r ON r.id = s.recipient_id JOIN users cu ON cu.id = s.created_by LEFT JOIN users du ON du.id = s.decided_by
       WHERE ($1::text IS NULL OR s.issuer_id = $1 OR s.recipient_id = $1 OR i.parent_id = $1) AND ($2::int IS NULL OR s.tier = $2) AND ($3::text IS NULL OR s.status = $3)
       ORDER BY s.id DESC LIMIT 500`, [scope, f.tier ?? null, f.status ?? null])).rows;
-  return rows.map(({ signature, signed_payload, ...r }) => ({ ...r, signed: !!signature, total: money((r.lines ?? []).reduce((t: number, l: any) => t + l.amount, 0)),
+  return rows.map(({ signature, signed_payload, ...r }) => ({ ...r, signed: !!signature, total: money((r.lines ?? []).reduce((t: number, l: any) => t + (r.kind === "OFFSET" ? Math.max(l.amount, 0) : l.amount), 0)),
     actions: r.status === "SUBMITTED" && u.orgId === r.issuer_id && r.created_by !== u.id && ((r.tier === 2 && u.role === "MINISTRY_APPROVER") || (r.tier === 3 && u.role === "SPENDING_UNIT")) ? ["approve", "reject"] : [] }));
 }
 
@@ -300,7 +317,7 @@ export async function register(u: AuthUser, f: { ministryId?: string; year?: num
   const rows = (await db().query(
     `SELECT b.id AS line, b.ministry_id, b.spending_unit_id, b.fund, b.economic, b.programme, b.name_en, b.name_ar, b.name_fr, b.currency,
             b.allotment::float8 AS allotment, b.warranted::float8 AS warranted, b.released::float8 AS released,
-            COALESCE((SELECT SUM(CASE WHEN s.kind = 'ISSUE' THEN x.amount ELSE -x.amount END) FROM sub_warrant_lines x JOIN sub_warrants s ON s.id = x.sub_warrant_id
+            COALESCE((SELECT SUM(CASE WHEN s.kind = 'WITHDRAWAL' THEN -x.amount ELSE x.amount END) FROM sub_warrant_lines x JOIN sub_warrants s ON s.id = x.sub_warrant_id
                        WHERE x.budget_line_id = b.id AND s.tier = 3 AND s.status = 'APPROVED'), 0)::float8 AS to_agencies,
             COALESCE((SELECT SUM(k.amount - commitment_consumed(k.id)) FROM commitments k WHERE k.budget_line_id = b.id AND k.status IN ('PENDING_VISA','ACTIVE')), 0)::float8 AS committed,
             COALESCE(t.in_approval, 0)::float8 + COALESCE(t.authorised, 0)::float8 AS requested, COALESCE(t.paid, 0)::float8 AS paid,

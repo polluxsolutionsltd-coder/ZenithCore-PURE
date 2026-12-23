@@ -4,6 +4,8 @@ import http from "node:http";
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://zc:zc@localhost:5432/zenithcore_test";
 process.env.JWT_SECRET = "test-secret";
 process.env.DEMO_MODE = "1";
+// the SAMPLE fiscal activity (stage 8) is left out of unit tests unless a test asks for it
+process.env.SEED_FISCAL_SAMPLE ??= "0";
 
 export async function startApp() {
   const { seed, SAMPLE_SUPPLIER } = await import("../src/db/seed.js");

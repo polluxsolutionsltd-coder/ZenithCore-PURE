@@ -109,6 +109,11 @@ const plan = [
   ["treasury.hq", "ar", ["/cash/plans", "/cash/forecast", "/cash/revenue", "/cash/reports", "/cash/rollover"]],
   ["min.health", "fr", ["/cash/plans", ["/cash/plans", async function planForm() { await page.getByTestId("plan-0203-01-2121").getByRole("button").click(); await page.waitForSelector("[data-testid=plan-form]"); }], "/cash/forecast"]],
   ["rto.damascus", "en", ["/cash/revenue", "/cash/reports"]],
+  // stage 8: fiscal reporting (FP 7)
+  ["treasury.hq", "en", ["/fiscal/daily", "/fiscal/monthly", "/fiscal/vendors", "/fiscal/analytics", "/fiscal/settings"]],
+  ["treasury.hq", "ar", [["/fiscal/monthly", async function sgfo() { await page.getByTestId("fr-report").selectOption("sgfo"); await page.getByTestId("fr-run").click(); await page.waitForSelector("[data-testid=fr-view][data-report=sgfo]"); }]]],
+  ["min.education", "fr", ["/fiscal/funds", "/fiscal/analytics"]],
+  ["su.health", "en", [["/fiscal/funds", async function fundsMovement() { await page.getByTestId("fr-report").selectOption("funds_movement"); await page.getByTestId("fr-run").click(); await page.waitForSelector("[data-testid=fr-view][data-report=funds_movement]"); }]]],
   // stage 7: accounting core (GS 1.1, 1.2, 1.4)
   ["treasury.hq", "ar", ["/accounting/daily", "/accounting/regional", "/accounting/execution", "/accounting/calendar", "/accounting/years"]],
   ["gl.mof", "fr", ["/accounting/daily", "/accounting/calendar", ["/ledger", async function accountEdit() { await page.getByRole("tab").nth(2).click(); await page.getByTestId("accounts").getByRole("button").first().click(); await page.waitForSelector("[data-testid=account-edit]"); }]]],
