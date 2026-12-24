@@ -25,16 +25,18 @@ import { getPaymentOrder } from "../payments/payments.service.js";
 import { listWarrants } from "../releases/releases.service.js";
 import { getProcurement } from "../procurement/procurement.service.js";
 import { getRun } from "../payroll/payroll.service.js";
+import { getDoc as getStoreDoc } from "../assets/stores.service.js";
 import { listReceipts } from "../receipts/receipts.service.js";
 import { label, pick, STATUS, STEP, DECISION, METHOD, EXCLUSION, type Lang, type LabelKey } from "./labels.js";
 
 export const FORMS = ["payment-request", "payment-order", "commitment", "warrant", "sub-warrant", "purchase-order", "lpo", "payslip", "receipt",
-  "cheques", "cheque-usage", "cash-advice", "po-cancellation"] as const;
+  "cheques", "cheque-usage", "cash-advice", "po-cancellation", "goods-receipt", "store-voucher"] as const;
 export type FormName = typeof FORMS[number];
 const TITLE: Record<FormName, LabelKey> = {
   "payment-request": "pr_title", "payment-order": "po_title", commitment: "cm_title", warrant: "wr_title", "sub-warrant": "sw_title",
   "purchase-order": "pp_title", lpo: "lpo_title", payslip: "ps_title", receipt: "rc_title",
   cheques: "chq_title", "cheque-usage": "chq_usage_title", "cash-advice": "cda_title", "po-cancellation": "pc_title",
+  "goods-receipt": "grn_title", "store-voucher": "sv_title",
 };
 
 /* ---------- formatting ---------- */
@@ -58,6 +60,36 @@ const person = (a: any, lang: Lang) => (lang === "ar" ? a.full_name_ar : a.full_
 const iban = (s: string) => String(s ?? "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
 const st = (s: string, lang: Lang) => pick(STATUS, s, lang);
 
+
+/** A store document printed with its lines and the people who submitted, reviewed, approved and finalised it. */
+async function storeDocForm(u: AuthUser, id: string, lang: Lang, grn: boolean) {
+  const d = await getStoreDoc(u, Number(id));
+  if (grn !== (d.kind === "RECEIPT")) throw badRequest("print.wrong_form");
+  const L = (q: LabelKey, x?: any) => label(lang, q, x);
+  const cur = "SYP";
+  const value = d.lines.reduce((t: number, l: any) => t + (l.unit_cost ? l.qty * l.unit_cost : 0), 0);
+  return {
+    objectId: String(d.id), ref: d.ref, date: d.finalized_at ?? d.created_at, issuer: [country(lang), nm({ name_en: d.store_en, name_ar: d.store_ar, name_fr: d.store_fr }, lang)],
+    facts: { ref: d.ref, kind: d.kind, status: d.status, store: d.store_code, po: d.po_ref, delivery: d.delivery_note, lines: d.lines.map((l: any) => [l.code, l.qty, l.unit_cost]) },
+    stamp: d.status === "FINALIZED" ? undefined : pick(STATUS, d.status, lang),
+    body: (f: Form) => {
+      f.fields([
+        [{ label: L("sv_kind"), value: L(`sv_k_${d.kind}` as LabelKey), w: 0.3 }, { label: L("sv_store"), value: `${d.store_code}${d.to_store_code ? ` → ${d.to_store_code}` : ""}`, w: 0.3 }, { label: L("status"), value: pick(STATUS, d.status, lang), w: 0.4 }],
+        ...(d.kind === "RECEIPT" ? [[{ label: L("grn_po"), value: d.po_ref ?? "—", mono: true, w: 0.35 }, { label: L("supplier"), value: d.po?.supplier ?? "—", w: 0.35 }, { label: L("grn_delivery"), value: d.delivery_note ?? "—", w: 0.3 }]] : []),
+        ...(d.unit_id ? [[{ label: L("unit"), value: nm({ name_en: d.unit_en, name_ar: d.unit_ar, name_fr: d.unit_fr }, lang), w: 0.6 }, { label: L("sv_request"), value: d.request_ref ?? "—", w: 0.4 }]] : []),
+        ...(d.note ? [[{ label: L("wr_note"), value: d.note }]] : []),
+      ]);
+      f.table(grn
+        ? [{ title: L("grn_line"), w: 0.08 }, { title: L("lpo_item"), w: 0.44 }, { title: L("lpo_qty"), w: 0.14, align: "end" }, { title: L("lpo_unit_price"), w: 0.17, align: "end" }, { title: L("lpo_total"), w: 0.17, align: "end" }]
+        : [{ title: L("sv_code"), w: 0.18 }, { title: L("lpo_item"), w: 0.5 }, { title: d.kind === "ADJUSTMENT" ? L("sv_counted") : L("lpo_qty"), w: 0.16, align: "end" }, { title: L("sv_unit"), w: 0.16 }],
+        d.lines.map((l: any) => grn
+          ? [String(l.po_line ?? ""), `${l.code} – ${l.name}`, `${l.qty} ${l.unit}`, money(l.unit_cost, cur, lang), money(l.qty * l.unit_cost, cur, lang)]
+          : [l.code, l.name, String(d.kind === "ADJUSTMENT" ? `${l.counted_qty} (${l.qty > 0 ? "+" : ""}${l.qty})` : l.qty), l.unit]),
+        grn ? { total: ["", "", "", L("lpo_total"), money(value, cur, lang)] } : undefined);
+      f.signatures(d.steps.filter((s: any) => ["SUBMIT", "DONE"].includes(s.decision)).map((s: any) => ({ title: L(`sv_step_${s.step}` as LabelKey), name: person(s, lang), detail: when(s.at, lang) })));
+    },
+  };
+}
 
 /** The body of a printed sub-warrant (used alone, and for a batch printed together). */
 function subWarrantBody(s: any, lang: Lang) {
@@ -260,6 +292,11 @@ const builders: Record<FormName, Builder> = {
       },
     };
   },
+
+  /** FP 10.1.2: the goods receipt note of a receipt against a purchase order. */
+  async "goods-receipt"(u, id, lang) { return storeDocForm(u, id, lang, true); },
+  /** FP 10.2–10.5: request, issue voucher, transfer and adjustment. */
+  async "store-voucher"(u, id, lang) { return storeDocForm(u, id, lang, false); },
 
   /** FP 4.5.9: the cheques of a print batch, one per page, numbered in sequence. */
   async cheques(u, id, lang) {

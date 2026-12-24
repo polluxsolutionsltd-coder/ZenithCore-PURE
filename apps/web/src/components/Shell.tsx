@@ -50,7 +50,7 @@ function Notifications({ role }: { role: string }) {
     else if (["po.cheque", "cash.released", "pay.frozen"].includes(String(n.key))) window.location.hash = "/payables";
     else if (String(n.key) === "commit.frozen") window.location.hash = "/procurement/freezes";
     else if (String(n.key).startsWith("asset.")) window.location.hash = "/assets";
-    else if (String(n.key).startsWith("stock.")) window.location.hash = "/assets/stores";
+    else if (String(n.key).startsWith("stock.")) window.location.hash = "/stores/docs";
     else if (String(n.key).startsWith("commit.")) window.location.hash = "/procurement/commitments";
     else if (String(n.key).startsWith("contract.")) window.location.hash = n.params?.contractId ? `/contracts/${n.params.contractId}` : "/contracts";
   };
@@ -85,6 +85,7 @@ export function Shell({ me, route, onLogout, children }: { me: Me; route: string
     ["/procurement", "nav.procurement", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/contracts", "nav.contracts", ["SPENDING_UNIT", "MINISTRY_APPROVER", "FIN_CONTROLLER", "PROCUREMENT_OFFICER", "TREASURY_HQ", "BUDGET_DIRECTOR", "ADMIN", "AUDITOR"].includes(me.role)],
     ["/assets", "nav.assets", ["STORES_OFFICER", "MINISTRY_APPROVER", "ACCOUNTANT", "TREASURY_HQ", "AUDITOR", "ADMIN"].includes(me.role)],
+    ["/stores", "nav.stores", ["STORES_OFFICER", "MINISTRY_APPROVER", "ACCOUNTANT", "TREASURY_HQ", "AUDITOR", "ADMIN", "PROCUREMENT_OFFICER", "FIN_CONTROLLER", "SPENDING_UNIT"].includes(me.role)],
     ["/statements", "nav.statements", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/gfs", "nav.gfs", ["ACCOUNTANT", "TREASURY_HQ", "BUDGET_DIRECTOR", "AUDITOR", "ADMIN"].includes(me.role)],
     ["/ledger", "nav.ledger", ["ACCOUNTANT", "TREASURY_HQ", "ADMIN", "AUDITOR"].includes(me.role)],

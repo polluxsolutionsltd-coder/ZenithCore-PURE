@@ -98,6 +98,14 @@ const L = {
   // purchase order
   pp_title: ["أمر شراء", "Purchase order", "Bon de commande"],
   lpo_title: ["أمر شراء محلي", "Local purchase order", "Bon de commande local"],
+  grn_title: ["مذكرة استلام مواد", "Goods receipt note", "Bon de réception"],
+  sv_title: ["سند مستودع", "Store voucher", "Bon de magasin"],
+  grn_po: ["أمر الشراء", "Purchase order", "Bon de commande"], grn_delivery: ["إشعار التسليم", "Delivery note", "Bon de livraison"], grn_line: ["البند", "Line", "Ligne"],
+  sv_kind: ["نوع السند", "Voucher", "Type de bon"], sv_store: ["المستودع", "Store", "Magasin"], sv_request: ["طلب المواد", "Store request", "Demande de magasin"],
+  sv_code: ["الرمز", "Code", "Code"], sv_unit: ["الوحدة", "Unit", "Unité"], sv_counted: ["المعدود (الفرق)", "Counted (difference)", "Compté (écart)"],
+  sv_k_RECEIPT: ["استلام مواد", "Receipt", "Réception"], sv_k_REQUEST: ["طلب مواد", "Store request", "Demande de magasin"], sv_k_ISSUE: ["صرف مواد", "Issue voucher", "Bon de sortie"],
+  sv_k_TRANSFER: ["نقل مواد", "Transfer", "Transfert"], sv_k_ADJUSTMENT: ["تسوية جرد", "Stock adjustment", "Ajustement d’inventaire"],
+  sv_step_SUBMIT: ["قدّمه", "Submitted by", "Soumis par"], sv_step_REVIEW: ["دقّقه", "Reviewed by", "Revu par"], sv_step_APPROVE: ["وافق عليه", "Approved by", "Approuvé par"], sv_step_FINALIZE: ["اعتمده نهائياً", "Finalised by", "Finalisé par"],
   // cheques, cheque usage report, cash disbursement advice, cancelled payment order (FP 4.5)
   chq_title: ["شيكات", "Cheques", "Chèques"],
   chq_no: ["رقم الشيك", "Cheque number", "Numéro de chèque"], chq_pay: ["ادفعوا لأمر", "Pay to the order of", "Payez à l’ordre de"],
@@ -175,7 +183,7 @@ export function label(lang: Lang, key: LabelKey, params: Record<string, string |
 
 // statuses and codes already used on screen, in the three languages
 export const STATUS: Record<string, [string, string, string]> = {
-  DRAFT: ["مسودة", "Draft", "Brouillon"], SUBMITTED: ["مقدَّم", "Submitted", "Soumis"], AWAITING_VISA: ["بانتظار التأشيرة", "Awaiting visa", "En attente du visa"],
+  DRAFT: ["مسودة", "Draft", "Brouillon"], SUBMITTED: ["مقدَّم", "Submitted", "Soumis"], REVIEWED: ["مدقَّق", "Reviewed", "Revu"], FINALIZED: ["معتمد نهائياً", "Finalised", "Finalisé"], AWAITING_VISA: ["بانتظار التأشيرة", "Awaiting visa", "En attente du visa"],
   AWAITING_RTO: ["لدى مكتب الخزينة", "At the treasury office", "À la trésorerie régionale"], AWAITING_HQ: ["لدى الخزينة المركزية", "At Treasury HQ", "Au Trésor central"],
   AUTHORISED: ["مأذون بصرفه", "Authorised", "Autorisé"], REJECTED: ["مرفوض", "Rejected", "Rejeté"],
   SETTLED: ["مسدَّد", "Settled", "Réglé"], SENT: ["مرسَل", "Sent", "Envoyé"], ISSUED: ["صادر", "Issued", "Émis"], RETURNED: ["مُعاد", "Returned", "Retourné"], FAILED: ["فشل", "Failed", "Échec"],

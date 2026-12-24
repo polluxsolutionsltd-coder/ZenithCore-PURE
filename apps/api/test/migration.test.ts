@@ -7,7 +7,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { startApp } from "./helpers.js";
+import { startApp, finaliseStoreDoc } from "./helpers.js";
 
 let app: Awaited<ReturnType<typeof startApp>>;
 before(async () => { app = await startApp(); });
@@ -107,7 +107,8 @@ test("rollback: only the latest batch of a kind, only while nothing depends on i
   // stock that has moved since the load cannot be rolled back
   const st = await app.as("stores.health");
   const item = (await st.get("/api/stock/items")).body.find((i: any) => i.code === "MED-BND-10");
-  await st.post("/api/stock/issues", { itemId: item.id, qty: 10, issuedTo: "SU-0203-01" });
+  const iv = await st.post("/api/stock/issues", { itemId: item.id, qty: 10, issuedTo: "SU-0203-01" });
+  await finaliseStoreDoc(app, iv.body.id, "ISSUE");
   assert.equal((await admin.post(`/api/migration/batches/${byKind("stock").id}/rollback`, { reason: "Counts were from last quarter" })).body.error, "load.rollback_stock_moved");
   // a rolled-back file can be loaded again
   assert.equal((await load("budget", { ...file("3-budget.csv"), commit: true })).committed, false, "its units are gone, so the lines are invalid now");

@@ -15929,12 +15929,15 @@
      "Assets and stores"
     ],
     "summary": "Stock items and balances",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
+     "FIN_CONTROLLER",
      "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
      "STORES_OFFICER",
      "SUPER_USER",
      "TOP_MANAGEMENT",
@@ -16052,9 +16055,19 @@
      "Assets and stores"
     ],
     "summary": "Stores (units holding stock)",
-    "description": "**Who may call it:** Stores officer.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
-     "STORES_OFFICER"
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
     ],
     "responses": {
      "200": {
@@ -16106,12 +16119,15 @@
      "Assets and stores"
     ],
     "summary": "Movements of a stock item",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
      "ADMIN",
      "AUDITOR",
+     "FIN_CONTROLLER",
      "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
      "STORES_OFFICER",
      "SUPER_USER",
      "TOP_MANAGEMENT",
@@ -16176,25 +16192,10 @@
     "tags": [
      "Assets and stores"
     ],
-    "summary": "Receive stock",
-    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "summary": "Receive stock against a purchase order line (creates and submits a receipt document)",
+    "description": "**Who may call it:** Stores officer.",
     "x-who": [
-     "ACCOUNTANT",
-     "ADMIN",
-     "AUDITOR",
-     "BUDGET_DIRECTOR",
-     "DEBT_OFFICER",
-     "FIN_CONTROLLER",
-     "HELPDESK",
-     "HR_OFFICER",
-     "MINISTRY_APPROVER",
-     "PENSION_OFFICER",
-     "PROCUREMENT_OFFICER",
-     "REGIONAL_TREASURY",
-     "REVENUE_OFFICER",
-     "SPENDING_UNIT",
-     "STORES_OFFICER",
-     "TREASURY_HQ"
+     "STORES_OFFICER"
     ],
     "responses": {
      "200": {
@@ -16255,7 +16256,71 @@
     "tags": [
      "Assets and stores"
     ],
-    "summary": "Issue stock",
+    "summary": "Issue stock (creates and submits an issue voucher)",
+    "description": "**Who may call it:** Stores officer.",
+    "x-who": [
+     "STORES_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/adjustments": {
+   "post": {
+    "operationId": "postStockAdjustments",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Adjust stock after a count (creates and submits an adjustment; reason required)",
     "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
@@ -16328,13 +16393,476 @@
     }
    }
   },
-  "/api/stock/adjustments": {
-   "post": {
-    "operationId": "postStockAdjustments",
+  "/api/stock/stores": {
+   "get": {
+    "operationId": "getStockStores",
     "tags": [
      "Assets and stores"
     ],
-    "summary": "Adjust stock after a count (reason required)",
+    "summary": "Stores of the ministry",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postStockStores",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Add or change a store",
+    "description": "**Who may call it:** Administrator, Stores officer.",
+    "x-who": [
+     "ADMIN",
+     "STORES_OFFICER"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/duties": {
+   "get": {
+    "operationId": "getStockDuties",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Who holds each store duty (reviewer, approver, head of administration…)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postStockDuties",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Assign or remove a store duty",
+    "description": "**Who may call it:** Administrator.",
+    "x-who": [
+     "ADMIN"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/workflow": {
+   "get": {
+    "operationId": "getStockWorkflow",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Steps of each store document kind (rule STORES_WORKFLOW)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/purchase-orders": {
+   "get": {
+    "operationId": "getStockPurchaseOrders",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Approved purchase orders with what is ordered, received and remaining per line",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/docs": {
+   "get": {
+    "operationId": "getStockDocs",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Store documents: receipts, requests, issues, transfers, adjustments",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postStockDocs",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Create a store document (optionally submit it)",
     "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
     "x-who": [
      "ACCOUNTANT",
@@ -16401,6 +16929,518 @@
       "application/json": {
        "schema": {
         "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/docs/{id}": {
+   "get": {
+    "operationId": "getStockDocsById",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "A store document with its lines, signed steps and workflow",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postStockDocsById",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Change a draft store document",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/docs/{id}/submit": {
+   "post": {
+    "operationId": "postStockDocsByIdSubmit",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Submit a store document into its workflow",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/docs/{id}/act": {
+   "post": {
+    "operationId": "postStockDocsByIdAct",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Review, approve or finalise a store document, or return or reject it (signed)",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/docs/{id}/cancel": {
+   "post": {
+    "operationId": "postStockDocsByIdCancel",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Cancel a draft store document",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "BUDGET_DIRECTOR",
+     "DEBT_OFFICER",
+     "FIN_CONTROLLER",
+     "HELPDESK",
+     "HR_OFFICER",
+     "MINISTRY_APPROVER",
+     "PENSION_OFFICER",
+     "PROCUREMENT_OFFICER",
+     "REGIONAL_TREASURY",
+     "REVENUE_OFFICER",
+     "SPENDING_UNIT",
+     "STORES_OFFICER",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON)"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stock/reports/{report}": {
+   "get": {
+    "operationId": "getStockReportsByReport",
+    "tags": [
+     "Assets and stores"
+    ],
+    "summary": "Stores reports: balance, transactions, valuation, reorder, slow moving, consumption, receipts, pending",
+    "description": "**Who may call it:** Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ.\n\nAdd `?format=csv` for a CSV download.",
+    "x-who": [
+     "ACCOUNTANT",
+     "ADMIN",
+     "AUDITOR",
+     "FIN_CONTROLLER",
+     "MINISTRY_APPROVER",
+     "PROCUREMENT_OFFICER",
+     "STORES_OFFICER",
+     "SUPER_USER",
+     "TOP_MANAGEMENT",
+     "TREASURY_HQ"
+    ],
+    "parameters": [
+     {
+      "name": "report",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (JSON), or CSV with format=csv"
+     },
+     "400": {
+      "description": "The request is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the session has ended"
+     },
+     "403": {
+      "description": "Not allowed for this role, organisation or step",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in your scope"
+     },
+     "409": {
+      "description": "Refused by a business rule (funds, limits, state)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
        }
       }
      }

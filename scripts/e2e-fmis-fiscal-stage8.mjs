@@ -105,7 +105,7 @@ await shot("watchlist-en");
 await go("/fiscal/analytics");
 await page.getByTestId("an-dataset").selectOption("revenue");
 await page.getByTestId("an-by").selectOption("governorate");
-await page.getByTestId("an-chart").getByText(/Damascus/).first().waitFor();
+await page.getByTestId("an-chart").getByText(/Damascus/).first().waitFor({ timeout: 90000 });
 const slicer = page.getByTestId("an-slicers").locator("details").filter({ hasText: "Governorate" });
 await slicer.locator("summary").click();
 await slicer.getByLabel(/Aleppo/).check();

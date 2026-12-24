@@ -3,7 +3,7 @@
  *  - Register: assets from paid capital requests and the legacy register; disposal.
  *  - Capitalise: settled capital payments still to register as assets (stores officer).
  *  - Depreciation: monthly signed runs by the accountant.
- *  - Stores: items, receipts, issues to units, counts.
+ *  - Stores: the stage 11 stores documents and workflow (pages/Stores.tsx).
  */
 import React, { useState } from "react";
 import { get, post } from "../api";
@@ -11,12 +11,13 @@ import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, go, useAsync } from "../components/common";
 import { downloadCsv } from "./Governance";
 import { AssetDetail, AssetReports, Templates, Transactions } from "./AssetsMore";
+import { StoresPage } from "./Stores";
 
 const TABS = ["register", "capitalise", "depreciation", "transactions", "reports", "templates", "stores"] as const;
 type Tab = typeof TABS[number];
 const chip = (s: string) => s === "ACTIVE" ? "ok" : ["DISPOSED", "MERGED"].includes(s) ? "bad" : "warn";
 
-export function AssetsPage({ role, tab: initial }: { role: string; tab?: Tab }) {
+export function AssetsPage({ role, tab: initial, sub }: { role: string; tab?: Tab; sub?: string }) {
   const { t } = useI18n();
   const tab: Tab = initial ?? (role === "ACCOUNTANT" ? "depreciation" : "register");
   const [open, setOpen] = useState<number | null>(null);
@@ -34,7 +35,7 @@ export function AssetsPage({ role, tab: initial }: { role: string; tab?: Tab }) 
       {tab === "templates" && <Templates canEdit={["STORES_OFFICER", "ACCOUNTANT", "ADMIN"].includes(role)} />}
       {tab === "capitalise" && <Capitalise role={role} />}
       {tab === "depreciation" && <Depreciation role={role} />}
-      {tab === "stores" && <Stores role={role} />}
+      {tab === "stores" && <StoresPage role={role} tab={sub} base="/assets/stores" />}
     </section>
   );
 }
@@ -223,87 +224,6 @@ function Depreciation({ role }: { role: string }) {
               <td>{r.signatureValid ? <span className="chip ok">✓ {t("sig.valid")}</span> : <span className="chip bad">✕ {t("sig.invalid")}</span>}</td></tr>
           ))}</tbody>
         </table></div>
-      )}
-    </div>
-  );
-}
-
-function Stores({ role }: { role: string }) {
-  const { t, money, name, date } = useI18n();
-  const items = useAsync(() => get<any[]>("/api/stock/items"), []);
-  const units = useAsync(() => role === "STORES_OFFICER" ? get<any[]>("/api/stock/units") : Promise.resolve([]), [role]);
-  const [sel, setSel] = useState<number | null>(null);
-  const moves = useAsync(() => sel ? get<any>(`/api/stock/items/${sel}/moves`) : Promise.resolve(null), [sel]);
-  const [mode, setMode] = useState<"issue" | "receive" | "adjust">("issue");
-  const [f, setF] = useState({ qty: "", unitCost: "", issuedTo: "", note: "" });
-  const [ni, setNi] = useState({ code: "", name: "", unit: "", reorderLevel: "" });
-  const [error, setError] = useState<any>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const officer = role === "STORES_OFFICER";
-  const record = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(null); setMsg(null);
-    try {
-      const path = { issue: "/api/stock/issues", receive: "/api/stock/receipts", adjust: "/api/stock/adjustments" }[mode];
-      const body = mode === "issue" ? { itemId: sel, qty: Number(f.qty), issuedTo: f.issuedTo, note: f.note } : mode === "receive" ? { itemId: sel, qty: Number(f.qty), unitCost: Number(f.unitCost), note: f.note } : { itemId: sel, countedQty: Number(f.qty), note: f.note };
-      const r = await post<any>(path, body);
-      setMsg(t("st.recorded", { ref: r.ref })); setF({ ...f, qty: "", unitCost: "", note: "" }); items.reload(); moves.reload();
-    } catch (err) { setError(err); }
-  };
-  const addItem = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(null);
-    try { await post("/api/stock/items", { ...ni, reorderLevel: Number(ni.reorderLevel || 0) }); setNi({ code: "", name: "", unit: "", reorderLevel: "" }); items.reload(); } catch (err) { setError(err); }
-  };
-  const item = items.data?.find(i => i.id === sel);
-  return (
-    <div className="stack">
-      <p className="small muted">{t("st.help")}</p>
-      {msg && <div className="note ok" role="status">{msg}</div>}
-      <ErrorNote error={error || items.error} />
-      {!items.data ? <Loading /> : (
-        <div className="tbl"><table data-testid="stock">
-          <thead><tr><th>{t("st.item")}</th><th className="n">{t("st.qty")}</th><th className="n">{t("st.avg")}</th><th className="n">{t("st.value")}</th><th className="n">{t("st.reorder")}</th><th /></tr></thead>
-          <tbody>{items.data.map(i => (
-            <tr key={i.id} className={sel === i.id ? "group" : ""}>
-              <td><span className="mono small">{i.code}</span> · {i.name}</td>
-              <td className="n">{i.qty} {i.unit}{i.low && <> <span className="chip warn">{t("st.low")}</span></>}</td>
-              <td className="n">{money(i.avg)}</td><td className="n">{money(i.value)}</td><td className="n">{i.reorder_level}</td>
-              <td><button className="btn" aria-pressed={sel === i.id} onClick={() => setSel(sel === i.id ? null : i.id)}>{t("st.open")}</button></td>
-            </tr>))}</tbody>
-        </table></div>
-      )}
-      {item && officer && (
-        <form className="panel form" onSubmit={record} data-testid="stock-move">
-          <div className="row-between"><div className="eyebrow">{item.name}</div>
-            <div className="seg" role="tablist">{(["issue", "receive", "adjust"] as const).map(m => <button type="button" key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>{t(`st.${m}`)}</button>)}</div></div>
-          <div className="grid4">
-            <Field label={mode === "adjust" ? t("st.counted") : t("st.qty")}><input required dir="ltr" inputMode="decimal" value={f.qty} onChange={e => setF({ ...f, qty: e.target.value })} /></Field>
-            {mode === "receive" && <Field label={t("st.unit_cost")}><input required dir="ltr" inputMode="decimal" value={f.unitCost} onChange={e => setF({ ...f, unitCost: e.target.value })} /></Field>}
-            {mode === "issue" && <Field label={t("st.issue_to")}><select required value={f.issuedTo} onChange={e => setF({ ...f, issuedTo: e.target.value })}><option value="" />{(units.data ?? []).map(u => <option key={u.id} value={u.id}>{name(u)}</option>)}</select></Field>}
-            <Field label={mode === "adjust" ? t("gl.reason") : t("st.note")}><input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
-            <div className="ctrl"><button className="btn primary">{t(`st.record_${mode}`)}</button></div>
-          </div>
-        </form>
-      )}
-      {moves.data && (
-        <div className="tbl"><table data-testid="moves">
-          <thead><tr><th>{t("st.ref")}</th><th>{t("st.kind")}</th><th className="n">{t("st.qty")}</th><th className="n">{t("st.value")}</th><th className="n">{t("st.balance")}</th><th>{t("st.note")}</th></tr></thead>
-          <tbody>{moves.data.moves.map((m: any) => (
-            <tr key={m.ref}><td className="mono small">{m.ref}<div className="muted">{date(m.created_at)} · {m.by}</div></td><td>{t(`st.kind_${m.kind}`)}{m.issued_to && <div className="small muted">{name({ name_en: m.to_en, name_ar: m.to_ar, name_fr: m.to_fr })}</div>}</td>
-              <td className="n">{m.qty}</td><td className="n">{money(m.value)}</td><td className="n">{m.balanceQty} · {money(m.balanceValue)}</td><td className="small">{m.note}{m.commitment_ref && ` · ${m.commitment_ref}`}</td></tr>
-          ))}</tbody>
-        </table></div>
-      )}
-      {officer && (
-        <form className="panel form" onSubmit={addItem} data-testid="new-item">
-          <div className="eyebrow">{t("st.new_item")}</div>
-          <div className="grid4">
-            <Field label={t("st.code")}><input required dir="ltr" className="mono" value={ni.code} onChange={e => setNi({ ...ni, code: e.target.value })} /></Field>
-            <Field label={t("st.name")}><input required value={ni.name} onChange={e => setNi({ ...ni, name: e.target.value })} /></Field>
-            <Field label={t("st.unit")}><input required value={ni.unit} onChange={e => setNi({ ...ni, unit: e.target.value })} /></Field>
-            <Field label={t("st.reorder")}><input dir="ltr" inputMode="decimal" value={ni.reorderLevel} onChange={e => setNi({ ...ni, reorderLevel: e.target.value })} /></Field>
-          </div>
-          <div className="ctrl"><button className="btn">{t("st.add_item")}</button></div>
-        </form>
       )}
     </div>
   );

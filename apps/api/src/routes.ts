@@ -80,6 +80,8 @@ import { cancelProcurement, createSupplier, decideAward, getProcurement, listPro
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
 import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } from "./modules/assets/stores.service.js";
 import * as assetSvc from "./modules/assets/assets.service.js";
+import * as stores from "./modules/assets/stores.service.js";
+import * as stockRep from "./modules/assets/stores.reports.js";
 import * as assetTxn from "./modules/assets/assets.transactions.js";
 import * as assetRep from "./modules/assets/assets.reports.js";
 import { budgetStatement, cashStatement, closeYear, notes, yearEnd, years } from "./modules/statements/statements.service.js";
@@ -473,6 +475,27 @@ export function buildRoutes(): Router {
   r.post("/api/stock/receipts", ctx => receive(ctx.user!, ctx.body));
   r.post("/api/stock/issues", ctx => issue(ctx.user!, ctx.body));
   r.post("/api/stock/adjustments", ctx => adjust(ctx.user!, ctx.body));
+  // stage 11 (FP 10): stores, duties, store documents through their workflow, purchase orders to receive, reports
+  r.get("/api/stock/stores", ctx => stores.listStores(ctx.user!));
+  r.post("/api/stock/stores", ctx => stores.saveStore(ctx.user!, ctx.body ?? {}));
+  r.get("/api/stock/duties", ctx => stores.listDuties(ctx.user!));
+  r.post("/api/stock/duties", ctx => stores.setDuty(ctx.user!, ctx.body ?? {}));
+  r.get("/api/stock/workflow", async () => stores.workflow());
+  r.get("/api/stock/purchase-orders", ctx => stores.openPurchaseOrders(ctx.user!));
+  r.get("/api/stock/docs", async ctx => {
+    const rows = await stores.listDocs(ctx.user!, Object.fromEntries([...ctx.query.entries()]));
+    return maybeCsv(ctx, wantsExport(ctx) ? rows.map((d: any) => ({ ...d, awaiting: d.awaiting?.step ?? "" })) : rows, "store-documents", ["ref", "kind", "status", "store_code", "to_store_code", "unit_id", "po_ref", "delivery_note", "lines", "value", "awaiting", "created_by_name", "created_at", "finalized_at"]);
+  });
+  r.post("/api/stock/docs", ctx => stores.createDoc(ctx.user!, ctx.body ?? {}));
+  r.get("/api/stock/docs/:id", ctx => stores.getDoc(ctx.user!, id(ctx.params.id)));
+  r.post("/api/stock/docs/:id", ctx => stores.updateDoc(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.post("/api/stock/docs/:id/submit", ctx => stores.submitDoc(ctx.user!, id(ctx.params.id)));
+  r.post("/api/stock/docs/:id/act", ctx => stores.actDoc(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.post("/api/stock/docs/:id/cancel", ctx => stores.cancelDoc(ctx.user!, id(ctx.params.id)));
+  r.get("/api/stock/reports/:report", async ctx => {
+    const x = await stockRep.stockReport(ctx.user!, ctx.params.report, Object.fromEntries([...ctx.query.entries()]));
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `stores-${x.report}`, x.columns) : x;
+  });
 
   // FMIS 4 – Financial statements and year-end close
   r.get("/api/statements/years", ctx => years(ctx.user!));

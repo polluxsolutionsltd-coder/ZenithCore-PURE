@@ -25,6 +25,7 @@ import { lineAvailability } from "../budget/budget.service.js";
 import { assertNotFrozen, checkAgency, freezeFor, isMoney, loadCommitment, methodFor, raiseCommitment } from "./commitments.service.js";
 export { freezeFor, assertNotFrozen };
 import { createDocument } from "../documents/documents.service.js";
+import { autoReceipt } from "../assets/stores.service.js";
 
 const money = (n: any) => Math.round(Number(n) * 100) / 100;
 const thisYear = () => new Date().getFullYear();
@@ -187,6 +188,8 @@ async function commitIt(c: Db, u: AuthUser, id: number, deliverTo?: string, deli
     // the vendor database follows its purchase orders
     await c.query("UPDATE suppliers SET po_count = po_count + 1, po_total = po_total + $2, last_po_ref = $3, last_po_at = now() WHERE id = $1", [r.supplier_id, r.amount, ref]);
     await audit(c, { actor: u.username, action: "requisition.purchase_order", entity: "purchase_order", entityId: po.id, data: { ref, requisition: r.ref, commitment: k.ref, amount: Number(r.amount), advance } });
+    // lines that meet the Ministry's criteria open a draft goods receipt in stores (FP 10.1.1)
+    if (k.status === "ACTIVE") await autoReceipt(c, po.id, u);
     // an advance the vendor asks for goes to accounts payable as a payment request on the commitment
     if (advance > 0 && k.status === "ACTIVE") await raiseAdvance(c, u, po.id);
   }

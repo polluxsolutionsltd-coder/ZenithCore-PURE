@@ -6,7 +6,7 @@
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { startApp, startCbs } from "./helpers.js";
+import { startApp, startCbs, finaliseStoreDoc } from "./helpers.js";
 
 let app: Awaited<ReturnType<typeof startApp>>;
 let cbs: Awaited<ReturnType<typeof startCbs>>;
@@ -87,7 +87,7 @@ test("disposal is requested by stores and approved by the ministry (signed)", as
   assert.deepEqual([a.status, a.nbv, a.signed], ["DISPOSED", 0, true]);
 });
 
-test("stores: weighted average cost, issues to the ministry's units, counts and reorder alerts", async () => {
+test("stores: weighted average cost, issues to the ministry's units, counts and reorder alerts (through the stage 11 workflow)", async () => {
   const st = await app.as("stores.health");
   const items = (await st.get("/api/stock/items")).body;
   const ins = items.find((i: any) => i.code === "MED-INS-10"), syr = items.find((i: any) => i.code === "MED-SYR-5");
@@ -96,13 +96,27 @@ test("stores: weighted average cost, issues to the ministry's units, counts and 
   assert.equal((await st.post("/api/stock/issues", { itemId: ins.id, qty: 601, issuedTo: "SU-0203-01" })).body.error, "stock.insufficient");
   const i1 = await st.post("/api/stock/issues", { itemId: ins.id, qty: 100, issuedTo: "SU-0203-01", note: "Endocrinology ward" });
   assert.match(i1.body.ref, /^SIV-/);
-  assert.deepEqual([i1.body.balance.qty, i1.body.balance.value], [500, 21_000_000]);
-  const r = await st.post("/api/stock/receipts", { itemId: ins.id, qty: 200, unitCost: 45_000, note: "Delivery note 8812" });
-  assert.deepEqual([r.body.balance.qty, Math.round(r.body.balance.avg * 100) / 100], [700, 42_857.14]);
-  const adj = await st.post("/api/stock/adjustments", { itemId: ins.id, countedQty: 690, note: "Quarterly count: 10 vials expired" });
-  assert.deepEqual([adj.body.balance.qty, adj.body.balance.value], [690, 29_571_428.57]);
+  assert.equal(i1.body.status, "SUBMITTED");
+  await finaliseStoreDoc(app, i1.body.id, "ISSUE");
+  const bal = async () => (await st.get("/api/stock/items")).body.find((i: any) => i.id === ins.id);
+  assert.deepEqual([(await bal()).qty, (await bal()).value], [500, 21_000_000]);
+  // receipts are against an approved purchase order (FP 10.1.2)
+  assert.equal((await st.post("/api/stock/receipts", { itemId: ins.id, qty: 200, unitCost: 45_000, note: "Delivery note 8812" })).body.error, "stock.po_required");
+  const su = await app.as("su.health");
+  const rq = await su.post("/api/requisitions", { kind: "PURCHASE", budgetLineId: "0203-01-2221", supplierId: 1, description: "Insulin top-up order", items: [{ description: "Insulin 10 ml vial", quantity: 20, unitPrice: 45_000 }] });
+  assert.equal(rq.status, 200, JSON.stringify(rq.body));
+  const k = (await su.get("/api/commitments")).body.find((x: any) => x.description?.startsWith(rq.body.ref));
+  if (k?.status === "PENDING_VISA") await (await app.as("fc.health")).post(`/api/commitments/${k.id}/visa`, { decision: "grant" });
+  const r = await st.post("/api/stock/receipts", { itemId: ins.id, qty: 20, unitCost: 45_000, purchaseOrderId: rq.body.purchaseOrder.id, poLine: 1, deliveryNote: "Delivery note 8812" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await finaliseStoreDoc(app, r.body.id, "RECEIPT");
+  assert.deepEqual([(await bal()).qty, Math.round((await bal()).avg * 100) / 100], [520, 42_115.38]);
+  const adj = await st.post("/api/stock/adjustments", { itemId: ins.id, countedQty: 510, note: "Quarterly count: 10 vials expired" });
+  await finaliseStoreDoc(app, adj.body.id, "ADJUSTMENT");
+  assert.deepEqual([(await bal()).qty, (await bal()).value], [510, 21_478_846.15]);
 
-  await st.post("/api/stock/issues", { itemId: syr.id, qty: 3_100, issuedTo: "SU-0203-01" });
+  const i2 = await st.post("/api/stock/issues", { itemId: syr.id, qty: 3_100, issuedTo: "SU-0203-01" });
+  await finaliseStoreDoc(app, i2.body.id, "ISSUE");
   const n = (await st.get("/api/notifications")).body;
   assert.ok(n.some((x: any) => x.key === "stock.reorder" && x.params.qty === 1900), "below the reorder level of 2,000");
   const moves = (await st.get(`/api/stock/items/${ins.id}/moves`)).body.moves;
@@ -110,3 +124,4 @@ test("stores: weighted average cost, issues to the ministry's units, counts and 
   assert.equal((await (await app.as("stores.health")).post("/api/stock/items", { code: "MED-INS-10", name: "Duplicate", unit: "vial" })).body.error, "stock.duplicate_code");
   assert.equal((await (await app.as("min.health")).post("/api/stock/receipts", { itemId: ins.id, qty: 1, unitCost: 1 })).status, 403);
 });
+

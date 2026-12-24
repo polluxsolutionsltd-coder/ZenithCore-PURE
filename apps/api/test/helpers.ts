@@ -72,3 +72,20 @@ export async function authorised(app: Awaited<ReturnType<typeof startApp>>, amou
   if (a.body.status !== "AUTHORISED") throw new Error(JSON.stringify(a.body));
   return (await (await app.as("treasury.hq")).get(`/api/documents/${id}`)).body;
 }
+
+/** The demonstration holders of the Ministry of Health's store duties, step by step (stage 11 workflow). */
+export const STORE_STEPS: Record<string, string[]> = {
+  RECEIPT: ["stores.review.health", "asst.health", "dep.health"], REQUEST: ["stores.review.health", "asst.health", "dep.health"],
+  ISSUE: ["stores.review.health", "asst.health", "proc.health"], TRANSFER: ["stores.review.health", "asst.health", "proc.health"],
+  ADJUSTMENT: ["chief.stores.health", "proc.health", "fc.health"],
+};
+/** Takes a submitted store document through its review, approval and finalisation; returns the finalised document. */
+export async function finaliseStoreDoc(app: Awaited<ReturnType<typeof startApp>>, id: number, kind: string) {
+  let last: any;
+  for (const who of STORE_STEPS[kind]) {
+    last = await (await app.as(who)).post(`/api/stock/docs/${id}/act`, { decision: "done" });
+    if (last.status !== 200) throw new Error(`${who}: ${JSON.stringify(last.body)}`);
+  }
+  if (last.body.status !== "FINALIZED") throw new Error(JSON.stringify(last.body));
+  return (await (await app.as("stores.health")).get(`/api/stock/docs/${id}`)).body;
+}

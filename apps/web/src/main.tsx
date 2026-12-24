@@ -31,6 +31,7 @@ import { AccountingPage } from "./pages/Accounting";
 import { FiscalPage } from "./pages/Fiscal";
 import { ContractPage, ContractsPage } from "./pages/Contracts";
 import { HelpPage } from "./pages/Help";
+import { StoresRoute } from "./pages/Stores";
 import { AssetsPage } from "./pages/Assets";
 import { StatementsPage } from "./pages/Statements";
 import { MigrationPage } from "./pages/Migration";
@@ -122,7 +123,8 @@ function App() {
   const mtefMatch = /^\/budget-prep\/mtef\/(\d+)$/.exec(route);
   const gfsMatch = /^\/gfs(?:\/(statement|economic|functional|matrix|bridge))?$/.exec(route);
   const drawMatch = /^\/documents\/new\/commitment\/(\d+)$/.exec(route);
-  const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|transactions|reports|templates|stores))?$/.exec(route);
+  const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|transactions|reports|templates|stores))?(?:\/([a-z]+))?$/.exec(route);
+  const storesMatch = /^\/stores(?:\/([a-z]+))?$/.exec(route);
   const fsMatch = /^\/statements(?:\/(cash|budget|notes|yearend))?$/.exec(route);
   const contractMatch = /^\/contracts\/(\d+)$/.exec(route);
   const procMatch = /^\/procurement(?:\/(procurements|requisitions|commitments|freezes|suppliers))?$/.exec(route);
@@ -142,7 +144,8 @@ function App() {
   else if (route === "/inbox" && me.role === "STORES_OFFICER") page = <AssetsPage role={me.role} />;
   else if (route === "/inbox" && me.role === "PENSION_OFFICER") page = <PensionsPage role={me.role} />;
   else if (route === "/inbox" && me.role === "DEBT_OFFICER") page = <DebtPage role={me.role} />;
-  else if (assetMatch) page = <AssetsPage key={route} role={me.role} tab={assetMatch[1] as any} />;
+  else if (assetMatch) page = <AssetsPage key={route} role={me.role} tab={assetMatch[1] as any} sub={assetMatch[2]} />;
+  else if (storesMatch) page = <StoresRoute key={route} role={me.role} tab={storesMatch[1]} />;
   else if (fsMatch) page = <StatementsPage key={route} role={me.role} tab={fsMatch[1] as any} />;
   else if (route === "/contracts") page = <ContractsPage role={me.role} />;
   else if (contractMatch) page = <ContractPage key={route} id={Number(contractMatch[1])} role={me.role} />;

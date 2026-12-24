@@ -15,6 +15,7 @@
  *    to depend on what it loaded (a supplier with a commitment, an asset already depreciated,
  *    an opening balance in a closed period...).
  */
+import { ensureMainStore } from "../assets/stores.service.js";
 import { createHash } from "node:crypto";
 import { db, tx, Db } from "../../db/index.js";
 import { AuthUser, badRequest, conflict, forbidden, notFound } from "../../lib/http.js";
@@ -221,8 +222,9 @@ export const KINDS: Record<string, Kind> = {
         [r.ministry_id, r.code, r.name, r.unit, Number(r.reorder_level || 0), ctx.actor.id])).rows[0];
       if (Number(r.qty) > 0) {
         const n = (await c.query("SELECT nextval('stock_ref_seq') AS n")).rows[0].n;
-        await c.query("INSERT INTO stock_moves (ref, item_id, kind, qty, value, note, created_by) VALUES ($1,$2,'RECEIPT',$3,$4,$5,$6)",
-          [`GRN-${today().slice(0, 4)}-${String(n).padStart(6, "0")}`, it.id, Number(r.qty), money(Number(r.qty) * Number(r.unit_cost)), `Opening stock, migration batch ${batchId}`, ctx.actor.id]);
+        const store = await ensureMainStore(c, r.ministry_id);
+        await c.query("INSERT INTO stock_moves (ref, item_id, store_id, kind, qty, value, note, created_by) VALUES ($1,$2,$3,'RECEIPT',$4,$5,$6,$7)",
+          [`OPN-${today().slice(0, 4)}-${String(n).padStart(6, "0")}`, it.id, store, Number(r.qty), money(Number(r.qty) * Number(r.unit_cost)), `Opening stock, migration batch ${batchId}`, ctx.actor.id]);
       }
       return null;
     },

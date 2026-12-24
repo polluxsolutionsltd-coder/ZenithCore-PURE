@@ -157,6 +157,9 @@ export async function decideVisa(u: AuthUser, id: number, input: { decision: "gr
       [id, u.id, reason || null, sig.signature, sig.payload]);
     await audit(c, { actor: u.username, action: "commitment.visa_grant", entity: "commitment", entityId: id, data: { ref: k.ref, amount: k.amount, signature: sig.fingerprint } });
     await notify(c, { userId: k.created_by, key: "commit.visa_granted", params: { ref: k.ref } });
+    // a purchase order is approved once its commitment has the visa: its lines may open a draft receipt in stores (FP 10.1.1)
+    const { autoReceipt } = await import("../assets/stores.service.js");
+    for (const po of (await c.query("SELECT id FROM purchase_orders WHERE commitment_id = $1", [id])).rows) await autoReceipt(c, po.id, u);
     if (k.procurement_id) {
       const p = (await c.query("SELECT created_by FROM procurements WHERE id = $1", [k.procurement_id])).rows[0];
       if (p && p.created_by !== k.created_by) await notify(c, { userId: p.created_by, key: "commit.visa_granted", params: { ref: k.ref } });

@@ -2572,7 +2572,10 @@
     "ACCOUNTANT",
     "ADMIN",
     "AUDITOR",
+    "FIN_CONTROLLER",
     "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
     "STORES_OFFICER",
     "SUPER_USER",
     "TOP_MANAGEMENT",
@@ -2590,7 +2593,17 @@
   },
   "GET /api/stock/units": {
    "who": [
-    "STORES_OFFICER"
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
    ],
    "query": [],
    "csv": false
@@ -2600,7 +2613,10 @@
     "ACCOUNTANT",
     "ADMIN",
     "AUDITOR",
+    "FIN_CONTROLLER",
     "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
     "STORES_OFFICER",
     "SUPER_USER",
     "TOP_MANAGEMENT",
@@ -2611,44 +2627,14 @@
   },
   "POST /api/stock/receipts": {
    "who": [
-    "ACCOUNTANT",
-    "ADMIN",
-    "AUDITOR",
-    "BUDGET_DIRECTOR",
-    "DEBT_OFFICER",
-    "FIN_CONTROLLER",
-    "HELPDESK",
-    "HR_OFFICER",
-    "MINISTRY_APPROVER",
-    "PENSION_OFFICER",
-    "PROCUREMENT_OFFICER",
-    "REGIONAL_TREASURY",
-    "REVENUE_OFFICER",
-    "SPENDING_UNIT",
-    "STORES_OFFICER",
-    "TREASURY_HQ"
+    "STORES_OFFICER"
    ],
    "query": [],
    "csv": false
   },
   "POST /api/stock/issues": {
    "who": [
-    "ACCOUNTANT",
-    "ADMIN",
-    "AUDITOR",
-    "BUDGET_DIRECTOR",
-    "DEBT_OFFICER",
-    "FIN_CONTROLLER",
-    "HELPDESK",
-    "HR_OFFICER",
-    "MINISTRY_APPROVER",
-    "PENSION_OFFICER",
-    "PROCUREMENT_OFFICER",
-    "REGIONAL_TREASURY",
-    "REVENUE_OFFICER",
-    "SPENDING_UNIT",
-    "STORES_OFFICER",
-    "TREASURY_HQ"
+    "STORES_OFFICER"
    ],
    "query": [],
    "csv": false
@@ -2674,6 +2660,260 @@
    ],
    "query": [],
    "csv": false
+  },
+  "GET /api/stock/stores": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/stock/stores": {
+   "who": [
+    "ADMIN",
+    "STORES_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/stock/duties": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/stock/duties": {
+   "who": [
+    "ADMIN"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/stock/workflow": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/stock/purchase-orders": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/stock/docs": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/stock/docs": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/stock/docs/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/stock/docs/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/stock/docs/:id/submit": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/stock/docs/:id/act": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/stock/docs/:id/cancel": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/stock/reports/:report": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "FIN_CONTROLLER",
+    "MINISTRY_APPROVER",
+    "PROCUREMENT_OFFICER",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
   },
   "GET /api/statements/years": {
    "who": [

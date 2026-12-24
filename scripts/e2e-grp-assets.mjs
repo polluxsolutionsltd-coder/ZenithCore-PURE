@@ -3,7 +3,7 @@
 // The stores officer sees the register brought from the legacy system (Arabic) and
 // registers the monitors bought with the payment (English); the accountant runs last
 // month's depreciation and signs (French); a written-off ambulance is disposed with the
-// ministry's approval (English); the stores officer issues insulin to a directorate (Arabic).
+// ministry's approval (English); the stores officer submits an issue of insulin to a directorate (Arabic).
 // Usage: node scripts/e2e-grp-assets.mjs [baseUrl] [screenshotDir]
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -94,16 +94,18 @@ await page.locator("[data-testid^=fa-]", { hasText: "Ambulance" }).getByRole("bu
 await page.waitForSelector("text=disposed.");
 await shot("disposal-approved");
 
-// 5. Stores: issue insulin to the directorate (Arabic)
+// 5. Stores: an issue voucher for insulin to the directorate, submitted into the stores workflow (Arabic)
 await login("stores.health", "ar");
-await go("/assets/stores");
-await page.locator("[data-testid=stock] tr", { hasText: "MED-INS-10" }).getByRole("button").click();
-const m = page.getByTestId("stock-move");
-await m.getByLabel("الكمية").fill("100");
-await m.getByLabel("إخراج إلى").selectOption("SU-0203-01");
+await go("/assets/stores/new");
+const m = page.getByTestId("store-new");
+await m.getByRole("tab", { name: "صرف مواد" }).click();
+await m.getByLabel("الوحدة الإنفاقية").selectOption("SU-0203-01");
 await m.getByLabel("ملاحظة").fill("Endocrinology ward");
-await m.getByRole("button", { name: "تسجيل الإخراج" }).click();
-await page.waitForSelector("[data-testid=moves] tbody tr:nth-child(2)");
+await m.getByLabel("المادة 1").selectOption(await m.getByLabel("المادة 1").locator("option", { hasText: "MED-INS-10" }).getAttribute("value"));
+await m.getByLabel("الكمية 1").fill("100");
+await m.getByRole("button", { name: "إنشاء وتقديم" }).click();
+await page.waitForSelector("[data-testid=store-doc]");
+await page.getByTestId("store-doc").getByText("مقدَّم").first().waitFor();
 await shot("stores-issue-ar");
 
 await browser.close();

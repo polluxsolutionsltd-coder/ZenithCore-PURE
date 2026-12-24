@@ -118,6 +118,13 @@ const plan = [
   ["admin", "en", ["/system/sessions", "/system/trail", "/system/roles", "/system/thresholds", "/system/pki", "/system/messages", "/system/interfaces", "/system/masking"]],
   ["admin", "ar", ["/system/sessions", "/system/trail", "/system/roles", "/system/pki", "/system/messages", "/system/interfaces"]],
   ["auditor.cofc", "fr", ["/system/thresholds", "/system/masking", "/edm"]],
+  // stage 11: stores and inventory
+  ["stores.health", "en", ["/stores/docs", "/stores/new", "/stores/items", "/stores/stores", ["/stores/reports", async function pending() { await page.getByLabel("Report").selectOption("pending"); }],
+    ["/stores/docs", async function document() { const rows = page.locator("[data-testid=store-docs] tbody tr"); if (await rows.count()) { await rows.first().getByRole("button").click(); await page.waitForSelector("[data-testid=store-doc]"); } }]]],
+  ["stores.health", "ar", ["/stores/docs", "/stores/new", "/stores/reports"]],
+  ["su.health", "fr", ["/stores/new", "/stores/docs"]],
+  ["proc.health", "ar", ["/stores/docs", "/stores/items"]],
+  ["admin", "fr", ["/stores/stores"]],
   ["su.health", "ar", [["/servicedesk", async function newTicket() { await page.getByRole("tab").first().click(); await page.getByTestId("sd-subject").fill("الطباعة"); await page.getByTestId("sd-description").fill("لا تعمل الطباعة منذ الصباح على جهاز القسم"); await page.getByTestId("sd-next").click(); await page.waitForSelector("[data-testid=sd-log]"); }], "/edm", "/security"]],
   ["helpdesk.mof", "en", [["/servicedesk", async function queue() { await page.getByRole("tab", { name: "Service levels" }).click(); await page.waitForSelector("table"); }], "/security"]],
   ["budget.mof", "fr", ["/fiscal/restatement"]],
@@ -190,7 +197,7 @@ const plan = [
   ["budget.mof", "fr", ["/debt"]],
   ["budget.mof", "fr", ["/revenue"]],
   ["fc.health", "fr", ["/procurement/commitments"]],
-  ["stores.health", "ar", ["/assets/register", ["/assets/stores", async function item() { await page.locator("[data-testid=stock] tbody tr").first().getByRole("button").click(); await page.waitForSelector("[data-testid=moves]"); }], "/assets/capitalise"]],
+  ["stores.health", "ar", ["/assets/register", ["/assets/stores/items", async function item() { await page.locator("[data-testid=stock] tbody tr").first().getByRole("button").click(); await page.waitForSelector("[data-testid=moves]"); }], "/assets/capitalise"]],
   ["stores.health", "en", [["/assets/register", async function legacyForm() { await page.getByRole("button", { name: "Add an asset from the legacy register" }).click(); }]]],
   ["gl.mof", "fr", ["/ledger", "/assets/depreciation", "/statements"]],
   ["gl.mof", "ar", ["/ledger", "/statements"]],
@@ -207,7 +214,10 @@ const plan = [
   ["su.health", "fr", [["/security", async function mfaSetup() { await page.getByRole("button", { name: "Configurer la connexion en deux étapes" }).click(); await page.waitForSelector("svg.qr"); }]]],
   ["admin", "en", [["/migration", async function result() { await page.locator("[data-testid=mg-kinds] tr", { hasText: "Organisations" }).getByRole("button", { name: "Load", exact: true }).click(); await page.getByTestId("mg-load").locator("input[type=file]").setInputFiles({ name: "o.csv", mimeType: "text/csv", buffer: Buffer.from("id,kind,parent_id,governorate,name_en,name_ar,name_fr\nSU-0203-08,SPENDING_UNIT,MIN-0203,ZZZ,Homs,حمص,Homs\n") }); await page.getByRole("button", { name: "Check (dry run)" }).click(); await page.waitForSelector("[data-testid=mg-errors]"); }]]],
 ];
-for (const [user, lang, routes] of plan) {
+// A11Y_ONLY=/stores checks only the screens under that path (for working on one module)
+const only = process.env.A11Y_ONLY;
+const chosen = only ? plan.map(([u, l, rs]) => [u, l, rs.filter(r => (Array.isArray(r) ? r[0] : r).startsWith(only))]).filter(p => p[2].length) : plan;
+for (const [user, lang, routes] of chosen) {
   await login(user, lang);
   for (const r of routes) Array.isArray(r) ? await visit(user, lang, r[0], r[1]) : await visit(user, lang, r);
 }

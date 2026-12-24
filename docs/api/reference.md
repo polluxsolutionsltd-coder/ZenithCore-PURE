@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-726 operations in 37 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+740 operations in 37 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -361,13 +361,27 @@ Fixed assets, depreciation, stock items and movements.
 | `POST` | `/api/assets/{id}/disposal-decision` | Approve or reject a disposal | Ministry approver |
 | `GET` | `/api/depreciation` | Depreciation runs | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/depreciation/{period}/run` | Run depreciation for a period | Accountant (general ledger) |
-| `GET` | `/api/stock/items` | Stock items and balances | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/stock/items` | Stock items and balances | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/stock/items` | Add a stock item | Stores officer |
-| `GET` | `/api/stock/units` | Stores (units holding stock) | Stores officer |
-| `GET` | `/api/stock/items/{id}/moves` | Movements of a stock item | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
-| `POST` | `/api/stock/receipts` | Receive stock | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
-| `POST` | `/api/stock/issues` | Issue stock | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
-| `POST` | `/api/stock/adjustments` | Adjust stock after a count (reason required) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/stock/units` | Stores (units holding stock) | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/stock/items/{id}/moves` | Movements of a stock item | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/stock/receipts` | Receive stock against a purchase order line (creates and submits a receipt document) | Stores officer |
+| `POST` | `/api/stock/issues` | Issue stock (creates and submits an issue voucher) | Stores officer |
+| `POST` | `/api/stock/adjustments` | Adjust stock after a count (creates and submits an adjustment; reason required) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/stock/stores` | Stores of the ministry | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/stock/stores` | Add or change a store | Administrator, Stores officer |
+| `GET` | `/api/stock/duties` | Who holds each store duty (reviewer, approver, head of administration…) | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/stock/duties` | Assign or remove a store duty | Administrator |
+| `GET` | `/api/stock/workflow` | Steps of each store document kind (rule STORES_WORKFLOW) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/stock/purchase-orders` | Approved purchase orders with what is ordered, received and remaining per line | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/stock/docs` | Store documents: receipts, requests, issues, transfers, adjustments <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/stock/docs` | Create a store document (optionally submit it) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/stock/docs/{id}` | A store document with its lines, signed steps and workflow | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Spending unit, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/stock/docs/{id}` | Change a draft store document | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/stock/docs/{id}/submit` | Submit a store document into its workflow | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/stock/docs/{id}/act` | Review, approve or finalise a store document, or return or reject it (signed) | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `POST` | `/api/stock/docs/{id}/cancel` | Cancel a draft store document | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
+| `GET` | `/api/stock/reports/{report}` | Stores reports: balance, transactions, valuation, reorder, slow moving, consumption, receipts, pending <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Financial Controller, Ministry approver, Procurement officer, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 
 ## Human resources
 

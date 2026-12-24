@@ -15,6 +15,7 @@ import { seedAccountingStage7 } from "./accounting7.js";
 import { seedFiscalStage8 } from "./fiscal8.js";
 import { seedSystemStage9 } from "./system9.js";
 import { seedAssetsStage10 } from "./assets10.js";
+import { seedStoresStage11 } from "./stores11.js";
 import crypto from "node:crypto";
 import { sha256 } from "../../lib/security.js";
 import { computePension } from "../../modules/pensions/pensions.service.js";
@@ -83,6 +84,9 @@ const USERS: [string, string, string, string, string][] = [
   ["proc.health", "PROCUREMENT_OFFICER", "MIN-0203", "Tarek Sayegh", "طارق صايغ"],
   ["proc.education", "PROCUREMENT_OFFICER", "MIN-0410", "Reem Jabri", "ريم جابري"],
   ["stores.health", "STORES_OFFICER", "MIN-0203", "Hani Mardini", "هاني مارديني"],
+  // stage 11: the stores reviewer and the chief store officer (their duties are in store_duties)
+  ["stores.review.health", "STORES_OFFICER", "MIN-0203", "Rasha Darwish", "رشا درويش"],
+  ["chief.stores.health", "STORES_OFFICER", "MIN-0203", "Omar Haddad", "عمر حداد"],
   ["pension.mof", "PENSION_OFFICER", "MOF", "Nadia Halabi", "نادية حلبي"],
   ["debt.mof", "DEBT_OFFICER", "MOF", "Hala Khatib", "هالة الخطيب"],
   ["debt.head", "DEBT_OFFICER", "MOF", "Ziad Moualem", "زياد المعلم"],
@@ -208,6 +212,7 @@ export const syria: CountryPack = {
     await seedFiscalStage8(c, year, ctx.demo);
     await seedSystemStage9(c, ctx.demo);
     await seedAssetsStage10(c, ctx.demo);
+    await seedStoresStage11(c, ctx.demo);
     return { orgs: ORGS.length, users: ctx.demo ? USERS.length : 1, lines: LINES.length + 2 };
   },
 };
@@ -454,11 +459,13 @@ async function seedAssetsAndStores(c: any, year: number) {
     ["MED-GLV-100", "Surgical gloves, box of 100", "box", 50, 140, 38_500],
     ["MED-SYR-5", "Syringe 5 ml, sterile", "piece", 2_000, 5_000, 350],
   ];
+  const store = (await c.query(`INSERT INTO stores (ministry_id, code, name_en, name_ar, name_fr, location, governorate) VALUES ('MIN-0203','MAIN','Main store','المستودع الرئيسي','Magasin principal','Medical stores, Damascus','DAM') RETURNING id`)).rows[0].id;
+  const itemCodes: Record<string, string> = { "MED-GLV-100": "42132203" };
   for (const [code, name, unit, reorder, qty, cost] of items) {
-    const it = (await c.query("INSERT INTO stock_items (ministry_id, code, name, unit, reorder_level, created_by) VALUES ('MIN-0203',$1,$2,$3,$4,$5) RETURNING id", [code, name, unit, reorder, by.id])).rows[0];
+    const it = (await c.query("INSERT INTO stock_items (ministry_id, code, name, unit, reorder_level, created_by, item_code, category) VALUES ('MIN-0203',$1,$2,$3,$4,$5,$6,'MEDICAL') RETURNING id", [code, name, unit, reorder, by.id, itemCodes[code] ?? null])).rows[0];
     const n = (await c.query("SELECT nextval('stock_ref_seq') AS n")).rows[0].n;
-    await c.query("INSERT INTO stock_moves (ref, item_id, kind, qty, value, note, created_by) VALUES ($1,$2,'RECEIPT',$3,$4,'Opening stock count (sample)',$5)",
-      [`GRN-${year}-${String(n).padStart(6, "0")}`, it.id, qty, qty * cost, by.id]);
+    await c.query("INSERT INTO stock_moves (ref, item_id, store_id, kind, qty, value, note, created_by) VALUES ($1,$2,$3,'RECEIPT',$4,$5,'Opening stock count (sample)',$6)",
+      [`OPN-${year}-${String(n).padStart(6, "0")}`, it.id, store, qty, qty * cost, by.id]);
   }
 }
 
