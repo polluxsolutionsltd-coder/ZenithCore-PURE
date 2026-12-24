@@ -122,7 +122,7 @@ function App() {
   const mtefMatch = /^\/budget-prep\/mtef\/(\d+)$/.exec(route);
   const gfsMatch = /^\/gfs(?:\/(statement|economic|functional|matrix|bridge))?$/.exec(route);
   const drawMatch = /^\/documents\/new\/commitment\/(\d+)$/.exec(route);
-  const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|stores))?$/.exec(route);
+  const assetMatch = /^\/assets(?:\/(register|capitalise|depreciation|transactions|reports|templates|stores))?$/.exec(route);
   const fsMatch = /^\/statements(?:\/(cash|budget|notes|yearend))?$/.exec(route);
   const contractMatch = /^\/contracts\/(\d+)$/.exec(route);
   const procMatch = /^\/procurement(?:\/(procurements|requisitions|commitments|freezes|suppliers))?$/.exec(route);

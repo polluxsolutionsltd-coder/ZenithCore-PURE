@@ -109,6 +109,11 @@ const plan = [
   ["treasury.hq", "ar", ["/cash/plans", "/cash/forecast", "/cash/revenue", "/cash/reports", "/cash/rollover"]],
   ["min.health", "fr", ["/cash/plans", ["/cash/plans", async function planForm() { await page.getByTestId("plan-0203-01-2121").getByRole("button").click(); await page.waitForSelector("[data-testid=plan-form]"); }], "/cash/forecast"]],
   ["rto.damascus", "en", ["/cash/revenue", "/cash/reports"]],
+  // stage 10: fixed assets (FP 9)
+  ["stores.health", "en", ["/assets/transactions", "/assets/templates", ["/assets/reports", async function byLocation() { await page.getByTestId("fa-report").selectOption("by_location"); await page.waitForSelector("[data-testid=asset-map]"); }],
+    ["/assets/register", async function record() { await page.locator("[data-testid^=fa-FA-] button.link").first().click(); await page.waitForSelector("[data-testid=asset-detail]"); await page.getByTestId("fa-txn").click(); await page.waitForSelector("[data-testid=asset-txn]"); }]]],
+  ["min.health", "ar", ["/assets/transactions", ["/assets/reports", async function movements() { await page.getByTestId("fa-report").selectOption("movements"); await page.waitForSelector("[data-testid=fa-report-rows]"); }]]],
+  ["gl.mof", "fr", [["/assets/reports", async function revaluation() { await page.getByTestId("fa-report").selectOption("revaluation"); await page.waitForSelector("[data-testid=fa-report-rows]"); }], "/assets/templates"]],
   // stage 9: system-wide requirements (GS 1.5.x, 1.6.1, IN 1.1.16)
   ["admin", "en", ["/system/sessions", "/system/trail", "/system/roles", "/system/thresholds", "/system/pki", "/system/messages", "/system/interfaces", "/system/masking"]],
   ["admin", "ar", ["/system/sessions", "/system/trail", "/system/roles", "/system/pki", "/system/messages", "/system/interfaces"]],

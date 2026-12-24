@@ -2418,6 +2418,127 @@
    "query": [],
    "csv": false
   },
+  "GET /api/assets/templates": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "MINISTRY_APPROVER",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/assets/ministries": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "MINISTRY_APPROVER",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/assets/templates": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "STORES_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/assets/transactions": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "MINISTRY_APPROVER",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format"
+   ],
+   "csv": true
+  },
+  "POST /api/assets/transactions/:id/decision": {
+   "who": [
+    "MINISTRY_APPROVER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "GET /api/assets/reports/:report": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "MINISTRY_APPROVER",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [
+    "format",
+    "from",
+    "to"
+   ],
+   "csv": true
+  },
+  "GET /api/assets/:id": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "MINISTRY_APPROVER",
+    "STORES_OFFICER",
+    "SUPER_USER",
+    "TOP_MANAGEMENT",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/assets/:id/details": {
+   "who": [
+    "STORES_OFFICER"
+   ],
+   "query": [],
+   "csv": false
+  },
+  "POST /api/assets/:id/transactions": {
+   "who": [
+    "ACCOUNTANT",
+    "ADMIN",
+    "AUDITOR",
+    "BUDGET_DIRECTOR",
+    "DEBT_OFFICER",
+    "FIN_CONTROLLER",
+    "HELPDESK",
+    "HR_OFFICER",
+    "MINISTRY_APPROVER",
+    "PENSION_OFFICER",
+    "PROCUREMENT_OFFICER",
+    "REGIONAL_TREASURY",
+    "REVENUE_OFFICER",
+    "SPENDING_UNIT",
+    "STORES_OFFICER",
+    "TREASURY_HQ"
+   ],
+   "query": [],
+   "csv": false
+  },
   "POST /api/assets/:id/disposal-decision": {
    "who": [
     "MINISTRY_APPROVER"

@@ -185,7 +185,7 @@ export const KINDS: Record<string, Kind> = {
     },
     rollback: async (c, keys) => {
       for (const { key } of keys) {
-        const a = (await c.query("SELECT id, tag, status, (SELECT COUNT(*) FROM depreciation_lines l WHERE l.asset_id = a.id)::int AS dep FROM assets a WHERE legacy_ref = $1 FOR UPDATE", [key])).rows[0];
+        const a = (await c.query("SELECT id, tag, status, ((SELECT COUNT(*) FROM depreciation_lines l WHERE l.asset_id = a.id) + (SELECT COUNT(*) FROM asset_transactions t WHERE t.asset_id = a.id))::int AS dep FROM assets a WHERE legacy_ref = $1 FOR UPDATE", [key])).rows[0];
         if (!a) continue;
         if (a.dep > 0 || a.status !== "ACTIVE") throw conflict("load.rollback_depreciated", { key });
         const closed = (await c.query("SELECT 1 FROM ledger_entries l JOIN gl_periods p ON p.period = to_char(l.value_date,'YYYY-MM') WHERE l.journal = $1 LIMIT 1", [`FA-${a.tag}`])).rows.length;

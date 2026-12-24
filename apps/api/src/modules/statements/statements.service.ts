@@ -126,7 +126,7 @@ async function checklist(c: Db, year: number) {
   }
   const pendingVouchers = (await c.query("SELECT ref FROM journal_vouchers WHERE status = 'SUBMITTED' AND value_date BETWEEN $1 AND $2", [from, to])).rows.map((r: any) => r.ref);
   const inApproval = (await c.query("SELECT d.ref FROM documents d JOIN budget_lines b ON b.id = d.budget_line_id WHERE b.year = $1 AND d.status = ANY($2) ORDER BY d.id", [year, IN_APPROVAL])).rows.map((r: any) => r.ref);
-  const depreciationDue = (await c.query("SELECT COUNT(*)::int AS n FROM assets WHERE status <> 'DISPOSED' AND acquired_on <= $1 AND depreciated_to < $2", [to, `${year}-12`])).rows[0].n;
+  const depreciationDue = (await c.query("SELECT COUNT(*)::int AS n FROM assets WHERE status IN ('ACTIVE','DISPOSAL_REQUESTED') AND NOT memorandum AND acquired_on <= $1 AND depreciated_to < $2", [to, `${year}-12`])).rows[0].n;
   const commitments = (await c.query(
     `SELECT k.id, k.ref, k.status, k.budget_line_id, k.currency, (k.amount - commitment_consumed(k.id))::float8 AS remaining,
             (SELECT n.id FROM budget_lines b JOIN budget_lines n ON n.year = b.year + 1 AND n.ministry_id = b.ministry_id AND n.spending_unit_id = b.spending_unit_id AND n.economic = b.economic AND n.currency = b.currency

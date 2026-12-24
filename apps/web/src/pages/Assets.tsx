@@ -10,14 +10,16 @@ import { get, post } from "../api";
 import { useI18n } from "../i18n";
 import { ErrorNote, Field, Loading, go, useAsync } from "../components/common";
 import { downloadCsv } from "./Governance";
+import { AssetDetail, AssetReports, Templates, Transactions } from "./AssetsMore";
 
-const TABS = ["register", "capitalise", "depreciation", "stores"] as const;
+const TABS = ["register", "capitalise", "depreciation", "transactions", "reports", "templates", "stores"] as const;
 type Tab = typeof TABS[number];
-const chip = (s: string) => s === "ACTIVE" ? "ok" : s === "DISPOSED" ? "bad" : "warn";
+const chip = (s: string) => s === "ACTIVE" ? "ok" : ["DISPOSED", "MERGED"].includes(s) ? "bad" : "warn";
 
 export function AssetsPage({ role, tab: initial }: { role: string; tab?: Tab }) {
   const { t } = useI18n();
   const tab: Tab = initial ?? (role === "ACCOUNTANT" ? "depreciation" : "register");
+  const [open, setOpen] = useState<number | null>(null);
   return (
     <section className="view">
       <h1>{t("fa.title")}</h1>
@@ -25,7 +27,11 @@ export function AssetsPage({ role, tab: initial }: { role: string; tab?: Tab }) 
       <div className="seg" role="tablist">
         {TABS.map(k => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(`/assets/${k}`)}>{t(`fa.tab_${k}`)}</button>)}
       </div>
-      {tab === "register" && <Register role={role} />}
+      {open !== null && <AssetDetail key={open} id={open} role={role} onClose={() => setOpen(null)} onChanged={() => undefined} />}
+      {tab === "register" && <Register role={role} onOpen={setOpen} />}
+      {tab === "transactions" && <Transactions role={role} onOpen={setOpen} />}
+      {tab === "reports" && <AssetReports />}
+      {tab === "templates" && <Templates canEdit={["STORES_OFFICER", "ACCOUNTANT", "ADMIN"].includes(role)} />}
       {tab === "capitalise" && <Capitalise role={role} />}
       {tab === "depreciation" && <Depreciation role={role} />}
       {tab === "stores" && <Stores role={role} />}
@@ -33,7 +39,7 @@ export function AssetsPage({ role, tab: initial }: { role: string; tab?: Tab }) 
   );
 }
 
-function Register({ role }: { role: string }) {
+function Register({ role, onOpen }: { role: string; onOpen: (id: number) => void }) {
   const { t, money, day, lang } = useI18n();
   const list = useAsync(() => get<any[]>("/api/assets"), []);
   const [reasons, setReasons] = useState<Record<number, string>>({});
@@ -45,7 +51,7 @@ function Register({ role }: { role: string }) {
     try { await post(`/api/assets/${a.id}/${path}`, body); setMsg(t(m, { tag: a.tag })); list.reload(); } catch (e) { setError(e); }
   };
   const rows = list.data ?? [];
-  const live = rows.filter(a => a.status !== "DISPOSED");
+  const live = rows.filter(a => !["DISPOSED", "MERGED"].includes(a.status) && !a.memorandum);
   const tot = { cost: live.reduce((s, a) => s + a.cost, 0), acc: live.reduce((s, a) => s + a.accumulated, 0), nbv: live.reduce((s, a) => s + a.nbv, 0) };
   return (
     <div className="stack">
@@ -59,14 +65,14 @@ function Register({ role }: { role: string }) {
           <tbody>
             {rows.map(a => (
               <tr key={a.id} data-testid={`fa-${a.tag}`}>
-                <td><b className="mono">{a.tag}</b><div>{a.description}</div><div className="small muted">{a.location}{a.custodian && ` · ${a.custodian}`}</div>
+                <td><button className="link mono" onClick={() => onOpen(a.id)} aria-label={`${t("fa.details")} ${a.tag}`}><b>{a.tag}</b></button>{a.memorandum && <> <span className="chip warn">{t("fa.memorandum")}</span></>}<div>{a.description}</div><div className="small muted">{a.location}{a.custodian && ` · ${a.custodian}`}</div>
                   <div className="small muted">{a.source === "LEGACY" ? t("fa.from_legacy") : t("fa.from_payment", { ref: a.document_ref })}</div></td>
                 <td>{a.className?.[lang] ?? a.class}<div className="small muted">{t("fa.life", { n: a.life_years })}</div></td>
                 <td>{day(a.acquired_on)}</td>
-                <td className="n">{money(a.cost)}</td>
+                <td className="n">{money(a.gross)}{a.qty !== 1 && <div className="small muted">{a.qty} {a.unit}</div>}</td>
                 <td className="n">{money(a.accumulated)}<div className="small muted">{t("fa.to_period", { p: a.depreciated_to })}</div></td>
                 <td className="n"><b>{money(a.nbv)}</b></td>
-                <td><span className={`chip ${chip(a.status)}`}>{t(`fa.status_${a.status}`)}</span>{a.signed && <> <span className="chip ok">✓ {t("sig.valid")}</span></>}
+                <td><span className={`chip ${chip(a.status)}`}>{t(`fa.status_${a.status}`)}</span>{a.pending && <> <span className="chip warn">{t(`fa.k_${a.pending.kind}`)}…</span></>}{a.signed && <> <span className="chip ok">✓ {t("sig.valid")}</span></>}
                   {a.disposal_reason && <div className="small muted">{a.disposal_reason}</div>}</td>
                 <td>{a.actions.length > 0 && <div className="ctrl">
                   <input aria-label={`${t("gl.reason")} ${a.tag}`} placeholder={t("gl.reason")} value={reasons[a.id] ?? ""} onChange={e => setReasons({ ...reasons, [a.id]: e.target.value })} />
@@ -91,18 +97,22 @@ function LegacyForm({ onDone }: { onDone: (r: any) => void }) {
   const { t, lang } = useI18n();
   const classes = useAsync(() => get<any>("/api/assets/classes").then(r => r.classes), []);
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ class: "", description: "", location: "", custodian: "", cost: "", acquiredOn: "", accumulated: "" });
+  const templates = useAsync(() => get<any[]>("/api/assets/templates"), []);
+  const [f, setF] = useState<any>({ template: "", class: "", description: "", location: "", custodian: "", cost: "", acquiredOn: "", accumulated: "", memorandum: false, quantity: "", unit: "", model: "", serialNo: "", condition: "GOOD", insurer: "", insuredValue: "" });
   const [error, setError] = useState<any>(null);
-  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const useTemplate = (code: string) => { const x = (templates.data ?? []).find(y => y.code === code); setF({ ...f, template: code, ...(x ? { class: x.class, description: x.description, unit: x.unit, model: x.model ?? "", insurer: x.insurer ?? "", memorandum: x.memorandum } : {}) }); };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
-    try { const r = await post("/api/assets/legacy", { ...f, cost: Number(f.cost), accumulated: Number(f.accumulated || 0) }); setF({ ...f, description: "", location: "", custodian: "", cost: "", accumulated: "" }); onDone(r); } catch (err) { setError(err); }
+    try { const r = await post("/api/assets/legacy", { ...f, template: f.template || undefined, class: f.class || undefined, cost: Number(f.cost), accumulated: Number(f.accumulated || 0), quantity: f.quantity ? Number(f.quantity) : undefined, unit: f.unit || undefined, insuredValue: f.insuredValue ? Number(f.insuredValue) : undefined }); setF({ ...f, description: "", location: "", custodian: "", cost: "", accumulated: "" }); onDone(r); } catch (err) { setError(err); }
   };
   if (!open) return <div className="ctrl"><button className="btn" onClick={() => setOpen(true)}>{t("fa.add_legacy")}</button></div>;
   return (
     <form className="panel form" onSubmit={submit} data-testid="legacy-asset">
       <div className="eyebrow">{t("fa.add_legacy")}</div>
       <div className="grid2">
+        <Field label={t("fa.template")}><select value={f.template} onChange={e => useTemplate(e.target.value)} data-testid="legacy-template"><option value="">—</option>{(templates.data ?? []).map((x: any) => <option key={x.code} value={x.code}>{x.code} · {x.description}</option>)}</select></Field>
+        <label className="ctrl"><input type="checkbox" checked={f.memorandum} onChange={set("memorandum")} /> {t("fa.memorandum_hint")}</label>
         <Field label={t("fa.class")}><select required value={f.class} onChange={set("class")}><option value="" />{(classes.data ?? []).map((k: any) => <option key={k.code} value={k.code}>{k.name[lang]}</option>)}</select></Field>
         <Field label={t("fa.acquired")}><input required type="date" value={f.acquiredOn} onChange={set("acquiredOn")} /></Field>
       </div>
@@ -111,8 +121,17 @@ function LegacyForm({ onDone }: { onDone: (r: any) => void }) {
         <Field label={t("fa.location")}><input required value={f.location} onChange={set("location")} /></Field>
         <Field label={t("fa.custodian")}><input value={f.custodian} onChange={set("custodian")} /></Field>
         <Field label={t("fa.cost")}><input required dir="ltr" inputMode="decimal" value={f.cost} onChange={set("cost")} /></Field>
-        <Field label={t("fa.accumulated")} hint={t("fa.accumulated_hint")}><input dir="ltr" inputMode="decimal" value={f.accumulated} onChange={set("accumulated")} /></Field>
+        {!f.memorandum && <Field label={t("fa.accumulated")} hint={t("fa.accumulated_hint")}><input dir="ltr" inputMode="decimal" value={f.accumulated} onChange={set("accumulated")} /></Field>}
       </div>
+      <details><summary>{t("fa.more_details")}</summary><div className="grid4">
+        <Field label={t("fa.quantity")}><input dir="ltr" inputMode="decimal" value={f.quantity} onChange={set("quantity")} /></Field>
+        <Field label={t("fa.unit")}><input value={f.unit} onChange={set("unit")} /></Field>
+        <Field label={t("fa.model")}><input value={f.model} onChange={set("model")} /></Field>
+        <Field label={t("fa.serial")}><input dir="ltr" value={f.serialNo} onChange={set("serialNo")} /></Field>
+        <Field label={t("fa.condition")}><select value={f.condition} onChange={set("condition")}>{["GOOD", "FAIR", "POOR", "UNSERVICEABLE"].map(c => <option key={c} value={c}>{t(`fa.cond_${c}`)}</option>)}</select></Field>
+        <Field label={t("fa.insurer")}><input value={f.insurer} onChange={set("insurer")} /></Field>
+        <Field label={t("fa.insured_value")}><input dir="ltr" inputMode="decimal" value={f.insuredValue} onChange={set("insuredValue")} /></Field>
+      </div></details>
       <ErrorNote error={error} />
       <div className="ctrl"><button className="btn primary">{t("fa.register")}</button><button type="button" className="btn" onClick={() => setOpen(false)}>{t("common.cancel")}</button></div>
     </form>
@@ -130,7 +149,7 @@ function Capitalise({ role }: { role: string }) {
   const submit = async () => {
     setError(null); setMsg(null);
     try {
-      const r = await post<any>("/api/assets/capitalise", { documentId: sel.document_id, items: items.map(x => ({ ...x, cost: Number(x.cost) })) });
+      const r = await post<any>("/api/assets/capitalise", { documentId: sel.document_id, items: items.map((x: any) => ({ ...x, cost: Number(x.cost), quantity: x.quantity ? Number(x.quantity) : undefined, invoiceLine: x.invoiceLine ? Number(x.invoiceLine) : undefined })) });
       setMsg(t("fa.capitalised", { n: r.assets.length, tags: r.assets.map((a: any) => a.tag).join(", ") })); setSel(null); setItems([{ description: "", location: "", custodian: "", cost: "" }]); list.reload();
     } catch (e) { setError(e); }
   };
@@ -160,6 +179,12 @@ function Capitalise({ role }: { role: string }) {
               <Field label={t("fa.location")}><input value={x.location} onChange={e => setItem(i, "location", e.target.value)} /></Field>
               <Field label={t("fa.custodian")}><input value={x.custodian} onChange={e => setItem(i, "custodian", e.target.value)} /></Field>
               <Field label={t("fa.cost")} hint={errs[i]}><input dir="ltr" inputMode="decimal" value={x.cost} onChange={e => setItem(i, "cost", e.target.value)} /></Field>
+              <details className="span4"><summary>{t("fa.more_details")}{sel.invoice_ref ? ` · ${t("fa.invoice")}: ${sel.invoice_ref}` : ""}{sel.po_ref ? ` · ${t("fa.po")}: ${sel.po_ref}` : ""}</summary><div className="grid4">
+                <Field label={t("fa.quantity")}><input dir="ltr" inputMode="decimal" value={(x as any).quantity ?? ""} onChange={e => setItem(i, "quantity", e.target.value)} /></Field>
+                <Field label={t("fa.model")}><input value={(x as any).model ?? ""} onChange={e => setItem(i, "model", e.target.value)} /></Field>
+                <Field label={t("fa.serial")}><input dir="ltr" value={(x as any).serialNo ?? ""} onChange={e => setItem(i, "serialNo", e.target.value)} /></Field>
+                <Field label={t("fa.invoice_line")}><input dir="ltr" inputMode="numeric" value={(x as any).invoiceLine ?? ""} onChange={e => setItem(i, "invoiceLine", e.target.value)} /></Field>
+              </div></details>
             </div>
           ))}
           <div className="small">{t("fa.total_registered", { total: money(items.reduce((s, x) => s + (Number(x.cost) || 0), 0)), of: money(sel.remaining) })}</div>

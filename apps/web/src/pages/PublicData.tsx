@@ -15,8 +15,8 @@ const DIMS: Record<string, string[]> = {
   expenditure: ["economic", "ministry", "function", "governorate", "month"],
 };
 // one hue, light to dark (sequential); the two darkest steps carry white text
-const RAMP = ["#E3F4F1", "#B5E2DA", "#74C3B6", "#2E9A8E", "#11605A"];
-const TILES: [string, number, number][] = [
+export const RAMP = ["#E3F4F1", "#B5E2DA", "#74C3B6", "#2E9A8E", "#11605A"];
+export const TILES: [string, number, number][] = [
   ["IDL", 1, 0], ["ALE", 2, 0], ["RAQ", 3, 0], ["HAS", 4, 0],
   ["LAT", 0, 1], ["HAM", 1, 1], ["DEZ", 4, 1],
   ["TAR", 0, 2], ["HMS", 1, 2],

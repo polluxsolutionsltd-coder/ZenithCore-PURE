@@ -2,7 +2,7 @@
 
 Generated from the running code by `npm run docs:api`; do not edit. Who may call each route was found by calling it as every role on a test database.
 
-717 operations in 37 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
+726 operations in 37 groups. The same description is served by every server at `/api/openapi.json` and shown at `/api-docs.html`.
 
 ## Sign-in and session
 
@@ -349,6 +349,15 @@ Fixed assets, depreciation, stock items and movements.
 | `POST` | `/api/assets/capitalise` | Capitalise a paid capital purchase as an asset | Stores officer |
 | `POST` | `/api/assets/legacy` | Add an asset from the legacy register | Stores officer |
 | `POST` | `/api/assets/{id}/dispose` | Propose an asset disposal | Stores officer |
+| `GET` | `/api/assets/templates` | Asset templates | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/assets/templates` | Create or change an asset template | Accountant (general ledger), Administrator, Stores officer |
+| `GET` | `/api/assets/ministries` | Ministries an asset can be transferred to | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/assets/transactions` | Asset transactions: requests waiting for a decision and the history <br><small>query: `format`</small> | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/assets/transactions/{id}/decision` | Approve (signed) or reject an asset transaction | Ministry approver |
+| `GET` | `/api/assets/reports/{report}` | Asset reports: code listing, register details, by organisation, custodian, type, location (map), age, vendor, value, condition; revaluations; movements; insurance <br><small>query: `format`, `from`, `to`</small> | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `GET` | `/api/assets/{id}` | One asset: its full record, history of transactions, depreciation and parts | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
+| `POST` | `/api/assets/{id}/details` | Change an asset's descriptive details (location, custodian, condition, model, serial, insurance, order and invoice) | Stores officer |
+| `POST` | `/api/assets/{id}/transactions` | Request a transaction: disposal of part, retirement, reinstatement, transfer, merge, revaluation, reclassification, depreciation adjustment, reversal | Accountant (general ledger), Administrator, Auditor, Budget Directorate, Debt officer (Debt Management Department), Financial Controller, Help desk, HR officer, Ministry approver, Pension officer, Procurement officer, Regional Treasury, Revenue officer (cashier), Spending unit, Stores officer, Treasury HQ |
 | `POST` | `/api/assets/{id}/disposal-decision` | Approve or reject a disposal | Ministry approver |
 | `GET` | `/api/depreciation` | Depreciation runs | Accountant (general ledger), Administrator, Auditor, Ministry approver, Stores officer, SUPER_USER, TOP_MANAGEMENT, Treasury HQ |
 | `POST` | `/api/depreciation/{period}/run` | Run depreciation for a period | Accountant (general ledger) |

@@ -79,6 +79,9 @@ import { acceptMilestone, closeContract, createContract, decideVariation, getCon
 import { cancelProcurement, createSupplier, decideAward, getProcurement, listProcurements, listSuppliers, openProcurement, proposeAward, recordBid, requestProcurement, setSupplierStatus } from "./modules/procurement/procurement.service.js";
 import { assetRule, candidates, capitalise, decideDisposal, depreciationRuns, listAssets, registerLegacy, requestDisposal, runDepreciation } from "./modules/assets/assets.service.js";
 import { adjust, createItem, issue, issueUnits, itemMoves, listItems, receive } from "./modules/assets/stores.service.js";
+import * as assetSvc from "./modules/assets/assets.service.js";
+import * as assetTxn from "./modules/assets/assets.transactions.js";
+import * as assetRep from "./modules/assets/assets.reports.js";
 import { budgetStatement, cashStatement, closeYear, notes, yearEnd, years } from "./modules/statements/statements.service.js";
 import { batches as migrationBatches, kinds as migrationKinds, migrate, rollbackBatch, template as migrationTemplate } from "./modules/migration/migration.service.js";
 import http from "node:http";
@@ -438,12 +441,28 @@ export function buildRoutes(): Router {
   r.post("/api/commitments/:id/close", ctx => closeCommitment(ctx.user!, id(ctx.params.id), ctx.body));
   // GRP 4 – Fixed assets and stores
   r.get("/api/assets", async ctx => maybeCsv(ctx, await listAssets(ctx.user!), "asset-register",
-    ["tag", "class", "description", "ministry_id", "location", "custodian", "source", "document_ref", "acquired_on", "life_years", "cost", "accumulated", "nbv", "status", "disposed_on"]));
+    ["tag", "class", "description", "ministry_id", "location", "governorate", "custodian", "condition", "qty", "unit", "model", "serial_no", "supplier_name", "source", "document_ref", "acquired_on", "life_years", "method", "cost", "gross", "accumulated", "nbv", "status", "disposed_on", "memorandum"]));
   r.get("/api/assets/classes", () => assetRule());
   r.get("/api/assets/candidates", ctx => candidates(ctx.user!));
   r.post("/api/assets/capitalise", ctx => capitalise(ctx.user!, ctx.body));
   r.post("/api/assets/legacy", ctx => registerLegacy(ctx.user!, ctx.body));
   r.post("/api/assets/:id/dispose", ctx => requestDisposal(ctx.user!, id(ctx.params.id), ctx.body));
+  // stage 10 (FP 9): the full record, templates, transactions with approval and reversal, reports
+  r.get("/api/assets/templates", ctx => assetSvc.listTemplates(ctx.user!));
+  r.get("/api/assets/ministries", ctx => assetSvc.ministries(ctx.user!));
+  r.post("/api/assets/templates", ctx => assetSvc.saveTemplate(ctx.user!, ctx.body ?? {}));
+  r.get("/api/assets/transactions", async ctx => {
+    const rows = await assetTxn.listTxns(ctx.user!, Object.fromEntries([...ctx.query.entries()]));
+    return maybeCsv(ctx, rows.map((t: any) => ({ ...t, params: JSON.stringify(t.params) })), "asset-transactions", ["ref", "kind", "status", "tag", "description", "effective_date", "gross_delta", "acc_delta", "qty_delta", "related_tag", "requested_by", "decided_by", "params"]);
+  });
+  r.post("/api/assets/transactions/:id/decision", ctx => assetTxn.decideTxn(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.get("/api/assets/reports/:report", async ctx => {
+    const x = await assetRep.assetReport(ctx.user!, ctx.params.report, { from: ctx.query.get("from") ?? undefined, to: ctx.query.get("to") ?? undefined });
+    return wantsExport(ctx) ? maybeCsv(ctx, x.rows, `assets-${x.report}`, x.columns) : x;
+  });
+  r.get("/api/assets/:id", ctx => assetSvc.getAsset(ctx.user!, id(ctx.params.id)));
+  r.post("/api/assets/:id/details", ctx => assetSvc.updateDetails(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
+  r.post("/api/assets/:id/transactions", ctx => assetTxn.requestTxn(ctx.user!, id(ctx.params.id), ctx.body ?? {}));
   r.post("/api/assets/:id/disposal-decision", ctx => decideDisposal(ctx.user!, id(ctx.params.id), ctx.body));
   r.get("/api/depreciation", ctx => depreciationRuns(ctx.user!));
   r.post("/api/depreciation/:period/run", ctx => runDepreciation(ctx.user!, ctx.params.period));
